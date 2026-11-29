@@ -471,3 +471,21 @@ export class CreateExamVersionsDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean()
   generateAnswerSheet?: boolean;
 }
+
+/** Simulado adaptativo: início (prova opcional). */
+export class StartAdaptiveDto {
+  @ApiPropertyOptional() @IsOptional() @IsUUID()
+  examId?: string;
+}
+
+/** Simulado adaptativo: resposta de uma questão. */
+export class AnswerAdaptiveDto {
+  @ApiProperty() @IsUUID()
+  questionId!: string;
+
+  @ApiProperty({ minimum: 1, maximum: 10 }) @Type(() => Number) @IsInt() @Min(1) @Max(10)
+  selectedPosition!: number;
+
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(86_400)
+  timeSpentSeconds?: number;
+}

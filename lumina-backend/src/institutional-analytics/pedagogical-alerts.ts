@@ -116,6 +116,27 @@ export function planAlertSync(stored: StoredAlert[], signals: TeacherAnalyticsSi
   return plan;
 }
 
+/**
+ * Separa as atualizações que só renovam o `lastSeenAt` das que mudam algo.
+ * As primeiras são a maioria e cabem numa única escrita; uma por uma, cada
+ * alerta custaria uma ida ao banco.
+ */
+export function splitAlertUpdates(
+  rows: ({ id: string } & Omit<AlertWrite, 'lastSeenAt'>)[],
+  updates: AlertSyncPlan['update'],
+): { touched: string[]; changed: AlertSyncPlan['update'] } {
+  const byId = new Map(rows.map((row) => [row.id, row as unknown as Record<string, unknown>]));
+  const touched: string[] = [];
+  const changed: AlertSyncPlan['update'] = [];
+  for (const update of updates) {
+    const row = byId.get(update.id);
+    const same = !!row && !update.data.status && Object.entries(update.data).every(([key, value]) => key === 'lastSeenAt' || row[key] === value);
+    if (same) touched.push(update.id);
+    else changed.push(update);
+  }
+  return { touched, changed };
+}
+
 /** Mudança de estado feita pelo professor. */
 export function manualTransition(
   alert: StoredAlert,

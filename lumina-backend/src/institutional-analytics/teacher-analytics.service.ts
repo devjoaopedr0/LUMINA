@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { enrichSignals, type PeriodStats } from './extra-signals';
-import { manualTransition, planAlertSync, type AlertHistoryEntry, type AlertStatus, type StoredAlert } from './pedagogical-alerts';
+import { manualTransition, planAlertSync, splitAlertUpdates, type AlertHistoryEntry, type AlertStatus, type StoredAlert } from './pedagogical-alerts';
 import { PrismaService } from '../database/prisma.service';
 import { TeacherAnalyticsQueryDto } from './teacher-analytics.dto';
 import {
@@ -215,14 +215,18 @@ export class TeacherAnalyticsService {
    * 30 dias (todas as turmas), sincroniza a tabela e devolve os alertas.
    */
   async alerts(userId: string, now: Date = new Date()) {
-    const analytics = await this.teacherAnalytics(userId, { days: ALERT_WINDOW_DAYS }, now);
-    const stored = await this.prisma.pedagogicalAlert.findMany({ where: { teacherId: userId } });
+    const [analytics, stored] = await Promise.all([
+      this.teacherAnalytics(userId, { days: ALERT_WINDOW_DAYS }, now),
+      this.prisma.pedagogicalAlert.findMany({ where: { teacherId: userId } }),
+    ]);
     const plan = planAlertSync(stored.map(toStored), analytics.signals, now);
+    const { touched, changed } = splitAlertUpdates(stored, plan.update);
     await this.prisma.$transaction([
       ...plan.create.map((a) =>
         this.prisma.pedagogicalAlert.create({ data: { ...a, teacherId: userId, history: a.history as unknown as Prisma.InputJsonValue } }),
       ),
-      ...plan.update.map((u) =>
+      ...(touched.length ? [this.prisma.pedagogicalAlert.updateMany({ where: { id: { in: touched }, teacherId: userId }, data: { lastSeenAt: now } })] : []),
+      ...changed.map((u) =>
         this.prisma.pedagogicalAlert.update({
           where: { id: u.id },
           data: (({ history, ...rest }) => ({ ...rest, ...(history ? { history: history as unknown as Prisma.InputJsonValue } : {}) }))(u.data),

@@ -7,7 +7,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserWithProfile } from '../users/users.repository';
 import { QuestionsModule } from '../questions/questions.module';
 import { SchedulesModule } from '../schedules/schedules.module';
-import { AcceptClassInviteDto, ArchiveClassDto, ClassMemberEmailDto, CreateAcademicPeriodDto, CreateClassDto, CreateEnemSimulationDto, CreateExamVersionsDto, CreateSimulationDto, GenerateExamDto, GenerateListDto, JoinClassDto, SubmitSimulationDto, UpdateAcademicPeriodDto, UpdateClassDto, UpdateInstitutionMemberDto } from './simulations.dto';
+import { AcceptClassInviteDto, AnswerAdaptiveDto, ArchiveClassDto, ClassMemberEmailDto, CreateAcademicPeriodDto, CreateClassDto, CreateEnemSimulationDto, CreateExamVersionsDto, CreateSimulationDto, GenerateExamDto, GenerateListDto, JoinClassDto, StartAdaptiveDto, SubmitSimulationDto, UpdateAcademicPeriodDto, UpdateClassDto, UpdateInstitutionMemberDto } from './simulations.dto';
 import { SimulationsService } from './simulations.service';
 import { AdaptiveSimulationService } from './adaptive-simulation.service';
 import { AnswerSheetScanService } from './omr/answer-sheet-scan.service';
@@ -70,6 +70,8 @@ export class SimulationsController {
   @Post('lists/generate') generateList(@CurrentUser() user: UserWithProfile, @Body() dto: GenerateListDto) { return this.lists.generate(user.id, dto); }
   @Get() list(@CurrentUser() user: UserWithProfile) { return this.service.list(user.id); }
   @Post() create(@CurrentUser() user: UserWithProfile, @Body() dto: CreateSimulationDto) { return this.studentQuota(user, () => this.service.create(user.id, dto.title, dto.questionIds, dto.classId, dto.assessmentType, dto.dueAt, dto.durationMinutes, dto.isRealExam, user.accountType, dto.generateAnswerSheet)); }
+  // Rota fixa antes de `:id`, senão "adaptive" é lido como um id.
+  @Get('adaptive') adaptiveList(@CurrentUser() user: UserWithProfile) { return this.adaptiveService.list(user.id); }
   @Get(':id') get(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Query('answers') answers?: string) { return this.service.get(user.id, id, answers === 'true'); }
   @Post(':id/submission') async submit(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SubmitSimulationDto) {
     const result = await this.service.submit(user.id, id, dto.answers);
@@ -92,13 +94,12 @@ export class SimulationsController {
   }
 
   // Adaptive simulation endpoints
-  @Post('adaptive/start') adaptiveStart(@CurrentUser() user: UserWithProfile, @Body() dto: { examId?: string }) { return this.studentQuota(user, () => this.adaptiveService.start(user.id, dto.examId)); }
-  @Get('adaptive/:id/next') adaptiveNext(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) { return this.adaptiveService.nextQuestion(id); }
-  @Post('adaptive/:id/answer') adaptiveAnswer(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Body() dto: { questionId: string; selectedPosition: number; timeSpentSeconds?: number }) { return this.adaptiveService.answer(id, dto.questionId, dto.selectedPosition, dto.timeSpentSeconds); }
-  @Post('adaptive/:id/finish') adaptiveFinish(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) { return this.adaptiveService.finish(id); }
-  @Post('adaptive/:id/abandon') adaptiveAbandon(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) { return this.adaptiveService.abandon(id); }
-  @Get('adaptive/:id/summary') adaptiveSummary(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) { return this.adaptiveService.summary(id); }
-  @Get('adaptive') adaptiveList(@CurrentUser() user: UserWithProfile) { return this.adaptiveService.list(user.id); }
+  @Post('adaptive/start') adaptiveStart(@CurrentUser() user: UserWithProfile, @Body() dto: StartAdaptiveDto) { return this.studentQuota(user, () => this.adaptiveService.start(user.id, dto.examId)); }
+  @Get('adaptive/:id/next') adaptiveNext(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) { return this.adaptiveService.nextQuestion(user.id, id); }
+  @Post('adaptive/:id/answer') adaptiveAnswer(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AnswerAdaptiveDto) { return this.adaptiveService.answer(user.id, id, dto.questionId, dto.selectedPosition, dto.timeSpentSeconds); }
+  @Post('adaptive/:id/finish') adaptiveFinish(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) { return this.adaptiveService.finish(user.id, id); }
+  @Post('adaptive/:id/abandon') adaptiveAbandon(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) { return this.adaptiveService.abandon(user.id, id); }
+  @Get('adaptive/:id/summary') adaptiveSummary(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) { return this.adaptiveService.summary(user.id, id); }
 
   // Scanner de cartão-resposta (item 17): ver omr/answer-sheet.controller.ts (rota /answer-sheets).
 

@@ -81,12 +81,14 @@ export class ComparisonService {
     const current = rollingWindow(days, now);
     const previous = rollingWindow(days, new Date(now.getTime() - days * DAY_MS));
     // studentReport já confere o acesso: o próprio aluno, ou professor/coordenação dele.
-    const [cur, prev] = await Promise.all([
+    // Sem acesso, ela falha e nada do que foi lido junto sai daqui.
+    const [cur, prev, memberships] = await Promise.all([
       this.reports.studentReport(viewerId, studentId, current),
       this.reports.studentReport(viewerId, studentId, previous),
+      this.prisma.classMember.findMany({ where: { userId: studentId, class: { archived: false } }, select: { classId: true } }),
     ]);
 
-    let classIds = (await this.prisma.classMember.findMany({ where: { userId: studentId, class: { archived: false } }, select: { classId: true } })).map((m) => m.classId);
+    let classIds = memberships.map((m) => m.classId);
     if (viewerId !== studentId) {
       const scope = await this.reports.scope(viewerId);
       const allowed = new Set([...scope.teacherClasses, ...scope.institutionClasses].map((c) => c.id));

@@ -33,6 +33,10 @@ export const QUESTION_BANK_INSTITUTION_EMAIL = 'banco@lumina.app';
  */
 @Injectable()
 export class QuestionAccessService {
+  /** O banco central quase nunca muda e é lido em quase toda rota de questões. */
+  private static readonly BANK_TTL_MS = 5 * 60_000;
+  private bankCache: { workspace: Workspace; expiresAt: number } | null = null;
+
   constructor(private readonly workspacesRepository: WorkspacesRepository) {}
 
   /** Workspace pessoal do usuário, sem lançar erro quando não existir. */
@@ -51,8 +55,12 @@ export class QuestionAccessService {
 
   /** Workspace do banco central de questões (criado pelo seed). Nulo quando
    * o banco ainda não foi semeado. */
-  getBankWorkspace(): Promise<Workspace | null> {
-    return this.workspacesRepository.findBankWorkspace(QUESTION_BANK_INSTITUTION_EMAIL);
+  async getBankWorkspace(): Promise<Workspace | null> {
+    if (this.bankCache && Date.now() < this.bankCache.expiresAt) return this.bankCache.workspace;
+    const workspace = await this.workspacesRepository.findBankWorkspace(QUESTION_BANK_INSTITUTION_EMAIL);
+    // "Ainda não semeado" não fica guardado: o banco aparece assim que o seed rodar.
+    this.bankCache = workspace ? { workspace, expiresAt: Date.now() + QuestionAccessService.BANK_TTL_MS } : null;
+    return workspace;
   }
 
   /** true quando o workspace é o banco central público. */

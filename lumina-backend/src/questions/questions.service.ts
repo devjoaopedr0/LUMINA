@@ -195,17 +195,14 @@ export class QuestionsService {
 
     // Estatísticas agregadas de acerto de todas as questões da página — uma
     // única consulta, sem N+1.
-    const statsByQuestion = await this.questionAttemptsRepository.countsByQuestionIds(
-      rows.map((question) => question.id),
-    );
-
-    // Progresso do aluno nas questões da página (favorita, marcada para
-    // revisar, já respondeu) — outra consulta única, também sem N+1. É o que
-    // permite à interface mostrar o estado real de cada cartão.
-    const progressRows = await this.questionProgressRepository.findManyForQuestions(
-      userId,
-      rows.map((question) => question.id),
-    );
+    // Junto com ela, o progresso do aluno nas questões da página (favorita,
+    // marcada para revisar, já respondeu), também sem N+1. É o que permite à
+    // interface mostrar o estado real de cada cartão.
+    const questionIds = rows.map((question) => question.id);
+    const [statsByQuestion, progressRows] = await Promise.all([
+      this.questionAttemptsRepository.countsByQuestionIds(questionIds),
+      this.questionProgressRepository.findManyForQuestions(userId, questionIds),
+    ]);
     const progressByQuestion = new Map(progressRows.map((progress) => [progress.questionId, progress]));
 
     return {
