@@ -89,7 +89,7 @@ export function RoomPresenceBar() {
 
   if (!mine) {
     return message ? (
-      <div role="status" className="fixed bottom-4 left-4 z-40 max-w-sm rounded-2xl border bg-white p-3 text-sm shadow-lg">
+      <div role="status" className="print:hidden fixed bottom-4 left-4 z-40 max-w-sm rounded-2xl border bg-white p-3 text-sm shadow-lg">
         {message}
         <button type="button" onClick={() => setMessage('')} className="ml-2 font-semibold underline">OK</button>
       </div>
@@ -101,7 +101,7 @@ export function RoomPresenceBar() {
 
   const seconds = liveSeconds(mine.studiedSeconds, mine.ticking, receivedAt, now);
   return (
-    <div className="fixed bottom-4 left-4 z-40 flex items-center gap-3 rounded-full border bg-white py-2 pl-3 pr-2 text-sm shadow-lg">
+    <div className="print:hidden fixed bottom-4 left-4 z-40 flex items-center gap-3 rounded-full border bg-white py-2 pl-3 pr-2 text-sm shadow-lg">
       <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${mine.status === 'STUDYING' ? 'bg-emerald-500' : 'bg-amber-400'}`} />
       <Link to={mine.groupId ? `/app/grupos/${mine.groupId}` : '/app/grupos'} className="flex items-center gap-2 font-semibold">
         <Users size={14} />
@@ -184,7 +184,7 @@ export function ClassPresenceBar() {
   if (location.pathname === `/app/turmas/${mine.classId}/sala`) return null;
   const seconds = liveSeconds(mine.studiedSeconds, mine.ticking, receivedAt, now);
   return (
-    <div className="fixed bottom-4 left-4 z-40 flex items-center gap-3 rounded-full border bg-white py-2 pl-3 pr-2 text-sm shadow-lg">
+    <div className="print:hidden fixed bottom-4 left-4 z-40 flex items-center gap-3 rounded-full border bg-white py-2 pl-3 pr-2 text-sm shadow-lg">
       <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${mine.status === 'STUDYING' ? 'bg-emerald-500' : 'bg-amber-400'}`} />
       <Link to={`/app/turmas/${mine.classId}/sala`} className="flex items-center gap-2 font-semibold">
         <Users size={14} />

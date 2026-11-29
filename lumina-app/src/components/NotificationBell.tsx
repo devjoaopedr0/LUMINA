@@ -81,7 +81,7 @@ export function NotificationBell({ className = '', floating = false }: { classNa
 
   const badge = badgeCount(unread);
   return (
-    <div ref={box} className={`${floating ? 'fixed right-4 top-4 z-40 rounded-full shadow-sm' : 'relative'} ${className}`}>
+    <div ref={box} className={`${floating ? 'fixed right-4 top-4 z-40 rounded-full shadow-sm print:hidden' : 'relative'} ${className}`}>
       <button
         type="button"
         onClick={() => void toggle()}

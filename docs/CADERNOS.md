@@ -44,6 +44,14 @@ Teste com modelo real (13/11/2026, gemini-3.5-flash-lite, duas rodadas iguais): 
 
 Rota `/app/caderno-formulas`. Campos: nome, disciplina, assunto, fórmula (texto ou LaTeX), o que cada símbolo significa, quando usar, exemplo resolvido, anotações, favorita e "já sei de cor". Busca com filtros (disciplina, favoritas, "só as que faltam decorar", coleção, origem) e ordenação. Coleções. LuminIA: explicar a fórmula, exercício resolvido no estilo ENEM e dica para memorizar.
 
+**Novidades de 29/11/2026:**
+
+- **Desenho:** a fórmula aparece como no livro. LaTeX passa direto; o texto comum é convertido por `lumina-app/src/lib/formula-math.ts`. O desenho não pode mudar o sentido: divisão com duas leituras (`1/2mv²`, `sen x / 2`) mantém a barra, e o que não dá para interpretar aparece como foi digitado.
+- **Formulário:** prévia ao digitar e botões de símbolos.
+- **Treinar:** usa as fórmulas da lista filtrada (até 20, primeiro as que faltam decorar). Quem erra vê a fórmula de novo até acertar, e só a primeira tentativa conta. "Já sei de cor" só muda quando o aluno confirma no resultado; itens do acervo não mudam.
+- **Imprimir:** folha com as fórmulas da lista filtrada.
+- **Acervo no código:** 42 fórmulas. As 19 novas só aparecem no app depois de rodar `notebooks:seed-platform`.
+
 ## Acervo da plataforma
 
 Itens com `isPlatform = true`, criados pela administração (contas `ADMIN` veem "Publicar no acervo da Lumina" no formulário). Os alunos leem e podem "Salvar no meu caderno", que cria uma cópia (`origin = PLATFORM_COPY`, `platformSourceId`). Salvar de novo devolve a mesma cópia. **Acervo inicial publicado em 13/11/2026:** 23 fórmulas (Matemática, Física e Química) e 15 repertórios com fonte inequívoca (20 desde a especificação v2) (artigos 6º, 196, 205 e 225 da Constituição; ECA, Lei Maria da Penha, LBI, Marco Civil e LGPD com número e ano; Declaração Universal dos Direitos Humanos; Agenda 2030; Bauman, Arendt, Durkheim e Paulo Freire), sem citação literal. Conteúdo em `lumina-backend/src/notebooks/platform-content.ts`; publicar ou atualizar com `npm run build && npm run notebooks:seed-platform` (idempotente; `--dry-run` para conferir).
@@ -65,4 +73,5 @@ Para `formulas` e `repertoires`: `GET /` (busca), `GET /summary`, `GET /:id`, `P
 ## Testes
 
 - `lumina-backend/src/notebooks/notebooks.spec.ts` e `notebooks-complete.spec.ts`: validação, limites do plano, acervo, coleções, busca e LuminIA.
+- `lumina-app/test/formulas.check.ts`: desenho das fórmulas (casos ambíguos e todo o acervo) e regras do treino.
 - `lumina-app/test/cadernos.check.ts`: seções, campos faltando, texto inserido na redação, sugestão → rascunho, limites e query string.
