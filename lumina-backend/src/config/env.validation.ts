@@ -1,6 +1,7 @@
 import { Type, plainToInstance } from 'class-transformer';
 import {
   IsDateString,
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -80,8 +81,7 @@ class EnvironmentVariables {
   @Min(1)
   RATE_LIMIT_MAX?: number;
 
-  // Opcionais: sem RESEND_API_KEY o MailerService simula o envio no console
-  // (útil em dev), em vez de quebrar o boot da aplicação.
+  // Opcionais: provedor usado antes da Brevo, ainda disponível.
   @IsOptional()
   @IsString()
   RESEND_API_KEY?: string;
@@ -89,6 +89,52 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   RESEND_FROM_EMAIL?: string;
+
+  // E-mails (docs/EMAILS.md). Os liga/desliga ficam como texto: com a conversão
+  // automática de tipos, o texto "false" viraria true.
+  @IfSet('EMAIL_ENABLED')
+  @IsIn(['true', 'false'])
+  EMAIL_ENABLED?: string;
+
+  @IfSet('EMAIL_PROVIDER')
+  @IsIn(['brevo', 'resend', 'preview'])
+  EMAIL_PROVIDER?: string;
+
+  @IsOptional()
+  @IsString()
+  BREVO_API_KEY?: string;
+
+  @IfSet('EMAIL_FROM_NOTIFICATIONS')
+  @IsEmail()
+  EMAIL_FROM_NOTIFICATIONS?: string;
+
+  @IfSet('EMAIL_FROM_SUPPORT')
+  @IsEmail()
+  EMAIL_FROM_SUPPORT?: string;
+
+  @IfSet('EMAIL_FROM_CONTACT')
+  @IsEmail()
+  EMAIL_FROM_CONTACT?: string;
+
+  @IfSet('EMAIL_REPLY_TO')
+  @IsEmail()
+  EMAIL_REPLY_TO?: string;
+
+  @IfSet('EMAIL_REVIEW_REMINDER_ENABLED')
+  @IsIn(['true', 'false'])
+  EMAIL_REVIEW_REMINDER_ENABLED?: string;
+
+  @IfSet('EMAIL_WEEKLY_SUMMARY_ENABLED')
+  @IsIn(['true', 'false'])
+  EMAIL_WEEKLY_SUMMARY_ENABLED?: string;
+
+  @IfSet('EMAIL_REENGAGEMENT_ENABLED')
+  @IsIn(['true', 'false'])
+  EMAIL_REENGAGEMENT_ENABLED?: string;
+
+  @IfSet('EMAIL_MARKETING_ENABLED')
+  @IsIn(['true', 'false'])
+  EMAIL_MARKETING_ENABLED?: string;
 
   // Planos e cobrança (Asaas). Opcionais: sem ASAAS_API_KEY ou sem preço, o
   // app funciona e a assinatura aparece como "em breve".

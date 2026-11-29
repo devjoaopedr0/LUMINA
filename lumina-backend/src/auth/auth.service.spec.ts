@@ -14,6 +14,7 @@ describe('AuthService', () => {
   let passwordResetTokensRepository: any;
   let emailVerificationCodesRepository: any;
   let mailerService: any;
+  let emails: any;
   let baseUser: any;
 
   beforeEach(async () => {
@@ -114,6 +115,8 @@ describe('AuthService', () => {
       sendVerificationCodeEmail: vi.fn().mockResolvedValue(undefined),
     };
 
+    emails = { enqueue: vi.fn().mockResolvedValue(true) };
+
     service = new AuthService(
       prisma,
       usersRepository,
@@ -123,6 +126,8 @@ describe('AuthService', () => {
       passwordResetTokensRepository,
       emailVerificationCodesRepository,
       mailerService,
+      undefined,
+      emails,
     );
   });
 
@@ -523,8 +528,12 @@ describe('AuthService', () => {
       };
       passwordResetTokensRepository.findValidByTokenHash.mockResolvedValue(record);
 
+      const logoutAll = vi.spyOn(service, 'logoutAll').mockResolvedValue();
       await service.resetPassword('token-valido', 'NovaSenhaForte123');
 
+      // Quem estava dentro da conta sai dela.
+      expect(logoutAll).toHaveBeenCalledWith(baseUser.id);
+      expect(emails.enqueue).toHaveBeenCalledWith(expect.objectContaining({ kind: 'password_changed', userId: baseUser.id }));
       expect(passwordResetTokensRepository.markUsed).toHaveBeenCalledWith(record.id);
       expect(usersRepository.updatePasswordHash).toHaveBeenCalledWith(
         baseUser.id,
@@ -540,6 +549,43 @@ describe('AuthService', () => {
         UnauthorizedException,
       );
       expect(usersRepository.updatePasswordHash).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('proteções dos e-mails de conta', () => {
+    it('o mesmo link não serve para dois pedidos simultâneos', async () => {
+      passwordResetTokensRepository.findValidByTokenHash.mockResolvedValue({ id: 't', userId: baseUser.id });
+      passwordResetTokensRepository.markUsed.mockResolvedValue(false);
+      await expect(service.resetPassword('t', 'NovaSenhaForte123')).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(usersRepository.updatePasswordHash).not.toHaveBeenCalled();
+    });
+
+    it('limita os pedidos de senha por conta, com a mesma resposta, e mantém o último link', async () => {
+      usersRepository.findByEmail.mockResolvedValue(baseUser);
+      for (let i = 0; i < 7; i += 1) await expect(service.requestPasswordReset(baseUser.email)).resolves.toBeUndefined();
+      expect(mailerService.sendPasswordResetEmail).toHaveBeenCalledTimes(5);
+      expect(passwordResetTokensRepository.invalidateForUser).toHaveBeenCalledTimes(5);
+    });
+
+    it('a falha no envio não aparece para quem pediu', async () => {
+      usersRepository.findByEmail.mockResolvedValue(baseUser);
+      mailerService.sendPasswordResetEmail.mockRejectedValue(new Error('fora do ar'));
+      await expect(service.requestPasswordReset(baseUser.email)).resolves.toBeUndefined();
+    });
+
+    it('bloqueia a tentativa de adivinhar o código', async () => {
+      usersRepository.findById.mockResolvedValue(baseUser);
+      emailVerificationCodesRepository.findValidByCodeHash.mockResolvedValue(null);
+      for (let i = 0; i < 10; i += 1) await expect(service.verifyEmail(baseUser.id, '000000')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.verifyEmail(baseUser.id, '000000')).rejects.toMatchObject({ status: 429 });
+      expect(emailVerificationCodesRepository.findValidByCodeHash).toHaveBeenCalledTimes(10);
+    });
+
+    it('as boas-vindas saem só depois da confirmação', async () => {
+      usersRepository.findById.mockResolvedValue(baseUser);
+      emailVerificationCodesRepository.findValidByCodeHash.mockResolvedValue({ id: 'c', userId: baseUser.id });
+      await service.verifyEmail(baseUser.id, '123456');
+      expect(emails.enqueue).toHaveBeenCalledWith({ kind: 'welcome', userId: baseUser.id, dedupeKey: `welcome:${baseUser.id}` });
     });
   });
 

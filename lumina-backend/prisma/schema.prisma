@@ -26,6 +26,8 @@ model User {
   googleId                   String?                     @unique @map("google_id")
   sessionVersion             Int                         @default(0) @map("session_version")
   authSessions               AuthSession[]
+  emailPreference            EmailPreference?
+  emailMessages              EmailMessage[]
   classMemberships           ClassMember[]
   classesTeaching            ClassTeacher[]
   coordinatedClasses         Class[]                     @relation("ClassCoordinator")
@@ -3208,4 +3210,87 @@ model ClassSessionParticipant {
   @@index([sessionId, status])
   @@index([userId, status])
   @@map("class_session_participants")
+}
+
+/// Preferências de e-mail. Sem linha, valem os padrões do código: educacionais
+/// ligados, novidades e ofertas desligadas. Essenciais não têm opção.
+model EmailPreference {
+  userId             String    @id @map("user_id") @db.Uuid
+  studyUpdates       Boolean   @default(true) @map("study_updates")
+  reviewReminders    Boolean   @default(true) @map("review_reminders")
+  weeklySummary      Boolean   @default(true) @map("weekly_summary")
+  reengagement       Boolean   @default(true)
+  productNews        Boolean   @default(false) @map("product_news")
+  promotions         Boolean   @default(false)
+  /// Quando cada autorização foi dada (LGPD); nulo quando está desligada.
+  newsConsentAt      DateTime? @map("news_consent_at")
+  promotionConsentAt DateTime? @map("promotion_consent_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_preferences")
+}
+
+/// Fila e histórico de envios. Não guarda endereço nem conteúdo: a mensagem é
+/// montada na hora do envio a partir de `refs` (só ids e datas).
+model EmailMessage {
+  id                String             @id @default(uuid()) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  kind              String             @db.VarChar(40)
+  category          EmailCategory
+  /// Única: o mesmo acontecimento nunca gera dois e-mails.
+  dedupeKey         String             @unique @map("dedupe_key") @db.VarChar(200)
+  refs              Json               @default("{}")
+  status            EmailMessageStatus @default(PENDING)
+  attempts          Int                @default(0)
+  nextAttemptAt     DateTime           @default(now()) @map("next_attempt_at")
+  firstAttemptAt    DateTime?          @map("first_attempt_at")
+  lockedAt          DateTime?          @map("locked_at")
+  /// Código curto do motivo (falha ou descarte), sem dado pessoal.
+  reason            String?            @db.VarChar(80)
+  providerMessageId String?            @map("provider_message_id") @db.VarChar(200)
+  sentAt            DateTime?          @map("sent_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, sentAt])
+  @@index([createdAt])
+  @@map("email_messages")
+}
+
+/// Comunicado escrito pela administração (novidades ou ofertas).
+model EmailCampaign {
+  id          String   @id @default(uuid()) @db.Uuid
+  kind        String   @db.VarChar(40)
+  subject     String   @db.VarChar(150)
+  title       String   @db.VarChar(150)
+  body        String
+  ctaLabel    String?  @map("cta_label") @db.VarChar(40)
+  ctaPath     String?  @map("cta_path") @db.VarChar(200)
+  /// Impede publicar o mesmo comunicado duas vezes.
+  contentHash String   @unique @map("content_hash") @db.Char(64)
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("email_campaigns")
+}
+
+enum EmailCategory {
+  ESSENTIAL
+  EDUCATIONAL
+  PROMOTIONAL
+
+  @@map("email_category")
+}
+
+enum EmailMessageStatus {
+  PENDING
+  SENDING
+  SENT
+  SKIPPED
+  FAILED
+
+  @@map("email_message_status")
 }

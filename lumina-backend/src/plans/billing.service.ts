@@ -7,12 +7,15 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AccountType, BillingCycle, Prisma, PlanTier, Subscription, SubscriptionSource, SubscriptionStatus } from '@prisma/client';
 import { timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
+import { billingEmailFor } from '../mailer/billing-emails';
+import { EmailService } from '../mailer/email.service';
 import { UserWithProfile } from '../users/users.repository';
 import { AsaasClient, asaasConfigFromEnv } from './asaas.client';
 import { applyAsaasEvent, asaasReferenceOf, AsaasWebhookPayload } from './asaas-events';
@@ -124,6 +127,8 @@ export class BillingService {
     private readonly entitlements: EntitlementsService,
     private readonly usage: PlanUsageService,
     private readonly founders: FoundersService,
+    // Só avisa: pedir um e-mail nunca falha nem muda a assinatura.
+    @Optional() private readonly emails?: EmailService,
   ) {}
 
   /** Null quando a cobrança não está configurada (sem chave do Asaas). */
@@ -236,6 +241,7 @@ export class BillingService {
           where: { id: local.id },
           data: { providerCustomerId: customerId, providerInstallmentId: payment.installment ?? payment.id, invoiceUrl: payment.invoiceUrl ?? null },
         });
+        await this.emails?.enqueue({ kind: 'subscription_started', userId: user.id, dedupeKey: `started:${local.id}`, refs: { subscriptionId: local.id } });
         return { subscription: view(saved) };
       }
 
@@ -252,6 +258,7 @@ export class BillingService {
         where: { id: local.id },
         data: { providerCustomerId: customerId, providerSubscriptionId: remote.id },
       });
+      await this.emails?.enqueue({ kind: 'subscription_started', userId: user.id, dedupeKey: `started:${local.id}`, refs: { subscriptionId: local.id } });
       return { subscription: view(await this.refreshInvoiceUrl(saved)) };
     } catch (error) {
       await this.prisma.subscription.delete({ where: { id: local.id } }).catch(() => undefined);
@@ -288,6 +295,7 @@ export class BillingService {
         where: { id: open.id },
         data: { status: SubscriptionStatus.CANCELED, canceledAt: now, currentPeriodEnd: now, invoiceUrl: null },
       });
+      await this.notifyCancelled(userId, open.id);
       return { subscription: view(refunded), refunded: true };
     }
 
@@ -296,7 +304,12 @@ export class BillingService {
       where: { id: open.id },
       data: { status: SubscriptionStatus.CANCELED, canceledAt: now, invoiceUrl: null },
     });
+    await this.notifyCancelled(userId, open.id);
     return { subscription: view(updated) };
+  }
+
+  private async notifyCancelled(userId: string, subscriptionId: string) {
+    await this.emails?.enqueue({ kind: 'subscription_cancelled', userId, dedupeKey: `cancelled:${subscriptionId}`, refs: { subscriptionId } });
   }
 
   /** Renovação: o anual (e o mensal cancelado) pode ser renovado no fim do acesso. */
@@ -361,6 +374,8 @@ export class BillingService {
       }
       const patch = applyAsaasEvent(local, payload, now);
       if (patch) await this.prisma.subscription.update({ where: { id: local.id }, data: patch });
+      const email = local.userId ? billingEmailFor(local, payload, patch !== null) : null;
+      if (email) await this.emails?.enqueue({ ...email, userId: local.userId as string });
       await markDone(null);
       return { received: true };
     } catch (error) {
@@ -412,6 +427,7 @@ export class BillingService {
     const created = await this.prisma.subscription.create({
       data: { userId: user.id, tier: PlanTier.PREMIUM, status: SubscriptionStatus.ACTIVE, source: SubscriptionSource.MANUAL, currentPeriodEnd, note: dto.note.trim() },
     });
+    await this.emails?.enqueue({ kind: 'access_granted', userId: user.id, dedupeKey: `granted:${created.id}`, refs: { subscriptionId: created.id } });
     return view(created);
   }
 

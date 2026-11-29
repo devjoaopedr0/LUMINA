@@ -3,6 +3,7 @@ import { StudyActivityType, StudyTaskStatus, type Prisma } from "@prisma/client"
 import { SchedulesRepository } from "./schedules.repository";
 import { ScheduleGeneratorService } from "./schedule-generator.service";
 import { TopicMasteryService } from "../questions/topic-mastery.service";
+import { EmailService } from "../mailer/email.service";
 import { essayStepForWeek, pickEssaySession, scheduleWeekIndex, type EssayStep } from "./schedule-essay";
 import { computeSchedulePhase, type SchedulePhase } from "./schedule-phase";
 import { ESSAY_SUBJECT_CODE } from "./study-areas";
@@ -129,6 +130,7 @@ export class SchedulesService {
     private readonly topicMastery: TopicMasteryService,
     // Opcional: sem ela (testes de unidade), a prioridade usa os pesos padrão.
     @Optional() private readonly priorityCalibration?: PriorityCalibrationService,
+    @Optional() private readonly emails?: EmailService,
   ) {}
 
   async findStudySubjects() {
@@ -336,6 +338,9 @@ export class SchedulesService {
         totalTasks: 0,
       });
     });
+    // Um por dia: refazer o cronograma várias vezes gera um aviso só.
+    const day = brazilToday().toISOString().slice(0, 10);
+    await this.emails?.enqueue({ kind: "study_plan_generated", userId, dedupeKey: `plan:${userId}:${day}` });
   }
 
   async deleteSchedule(userId: string, scheduleId: string): Promise<void> {

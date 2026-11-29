@@ -495,6 +495,27 @@ export function apiResetPassword(token: string, password: string): Promise<void>
   });
 }
 
+export function apiGetEmailPreferences(accessToken: string): Promise<import("@/lib/email-preferences").EmailPreferences> {
+  return request("/email/preferences", { headers: authHeaders(accessToken) });
+}
+
+export function apiUpdateEmailPreferences(
+  accessToken: string,
+  changes: Partial<import("@/lib/email-preferences").EmailPreferences>,
+): Promise<import("@/lib/email-preferences").EmailPreferences> {
+  return request("/email/preferences", { method: "PATCH", headers: authHeaders(accessToken), body: JSON.stringify(changes) });
+}
+
+/** Descadastro pelo link do e-mail (sem login). */
+export function apiUnsubscribe(token: string, all: boolean): Promise<{ unsubscribed: string[] }> {
+  return request("/email/unsubscribe", { method: "POST", body: JSON.stringify({ token, all }) });
+}
+
+/** Avisa que o diagnóstico terminou; a API confere as respostas. */
+export function apiCompleteDiagnostic(accessToken: string): Promise<{ registered: boolean }> {
+  return request("/study/diagnostic/complete", { method: "POST", headers: authHeaders(accessToken) });
+}
+
 export function apiVerifyEmail(accessToken: string, code: string): Promise<ApiUser> {
   return request("/auth/verify-email", {
     method: "POST",

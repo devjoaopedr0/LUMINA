@@ -6,6 +6,7 @@ import {
   type StudyDiagnosticArea,
   ApiError,
   apiAnswerQuestion,
+  apiCompleteDiagnostic,
 } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
 
@@ -63,6 +64,8 @@ export function DiagnosticQuiz({ areas, onClose, onFinished }: DiagnosticQuizPro
     setSelected(null);
     setResult(null);
     setIndex((value) => value + 1);
+    // Última questão: o aviso é só para o e-mail, então uma falha não atrapalha.
+    if (index + 1 >= questions.length) void apiCompleteDiagnostic(getAccessToken() ?? "").catch(() => undefined);
   }
 
   function stop() {

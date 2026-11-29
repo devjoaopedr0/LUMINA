@@ -213,6 +213,12 @@ export class SchedulesController {
     return this.insights.diagnostic(user.id);
   }
 
+  @Post("study/diagnostic/complete")
+  @ApiOperation({ summary: "Avisa que o diagnóstico terminou (confere se há respostas recentes)" })
+  async completeDiagnostic(@CurrentUser() user: UserWithProfile) {
+    return this.insights.completeDiagnostic(user.id);
+  }
+
   @Get("study/tasks")
   async getTasks(
     @CurrentUser() user: UserWithProfile,

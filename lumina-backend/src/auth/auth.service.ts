@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   Optional,
@@ -13,7 +15,9 @@ import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { Prisma, UserStatus, WorkspaceType } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { EmailService } from '../mailer/email.service';
 import { MailerService } from '../mailer/mailer.service';
+import { SlidingWindowLimiter } from '../mailer/sliding-window-limiter';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { UserWithProfile, UsersRepository } from '../users/users.repository';
 import { UsersService } from '../users/users.service';
@@ -43,6 +47,11 @@ export class AuthService {
   // Validade do código de verificação de e-mail enviado após o cadastro.
   private static readonly EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
 
+  // Limites por conta (o limite global é por IP): pedidos de e-mail, para a
+  // caixa de ninguém ser inundada, e tentativas de código, que só tem 6 dígitos.
+  private readonly emailRequests = new SlidingWindowLimiter(5, 60 * 60 * 1000);
+  private readonly codeAttempts = new SlidingWindowLimiter(10, AuthService.EMAIL_VERIFICATION_TTL_MS);
+
   // Hash "de mentira" usado quando o e-mail não existe, para que o tempo de
   // resposta do login não revele se um e-mail está ou não cadastrado
   // (bcrypt.compare sempre roda, com hash real ou este).
@@ -59,6 +68,7 @@ export class AuthService {
     private readonly mailerService: MailerService,
     // Opcional: os testes que montam o AuthService à mão não precisam dele.
     @Optional() private readonly foundersService?: FoundersService,
+    @Optional() private readonly emails?: EmailService,
   ) {
     this.dummyPasswordHash = bcrypt.hashSync(
       'lumina-timing-safety-placeholder',
@@ -147,15 +157,16 @@ export class AuthService {
    * usuário ainda existe e continua ACTIVE, mesmo que o access token em si
    * ainda seja válido (ex: conta suspensa após o token ter sido emitido). */
   async validateUserById(userId: string, sessionVersion?: number, sessionId?: string): Promise<UserWithProfile & { authSessionId?: string }> {
-    const user = await this.usersRepository.findById(userId);
+    // Roda em toda requisição: as duas consultas vão juntas.
+    const [user, session] = await Promise.all([
+      this.usersRepository.findById(userId),
+      sessionId ? this.prisma.authSession.findFirst({ where: { id: sessionId, userId, revokedAt: null } }) : null,
+    ]);
     if (!user || user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedException();
     }
     if ((sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) throw new UnauthorizedException('Sessão encerrada. Faça login novamente.');
-    if (sessionId) {
-      const session = await this.prisma.authSession.findFirst({ where: { id: sessionId, userId, revokedAt: null } });
-      if (!session) throw new UnauthorizedException('Sessão encerrada. Faça login novamente.');
-    }
+    if (sessionId && !session) throw new UnauthorizedException('Sessão encerrada. Faça login novamente.');
     return { ...user, authSessionId: sessionId };
   }
 
@@ -210,6 +221,7 @@ export class AuthService {
     const existingByEmail = await this.usersRepository.findByEmail(profile.email);
     if (existingByEmail) {
       await this.usersRepository.linkGoogleId(existingByEmail.id, profile.googleId);
+      await this.emails?.enqueue({ kind: 'google_linked', userId: existingByEmail.id, dedupeKey: `google_linked:${existingByEmail.id}:${profile.googleId}` });
       return { ...existingByEmail, googleId: profile.googleId };
     }
 
@@ -230,6 +242,8 @@ export class AuthService {
       return createdUser;
     });
     await this.foundersService?.claimForNewUser(created.id);
+    // O Google já confirmou o e-mail, então o cadastro está completo.
+    await this.sendWelcome(created.id);
     return created;
   }
 
@@ -265,6 +279,7 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(newPassword, AuthService.BCRYPT_SALT_ROUNDS);
     await this.usersRepository.updatePasswordHash(userId, passwordHash);
+    await this.notifyPasswordChanged(userId);
     const updated = await this.usersRepository.findById(userId);
 
     return this.usersService.toPublicUser(updated as UserWithProfile);
@@ -286,6 +301,7 @@ export class AuthService {
       this.prisma.user.update({ where: { id: userId }, data: { passwordHash, sessionVersion: { increment: 1 } } }),
       this.prisma.authSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
+    await this.notifyPasswordChanged(userId);
   }
 
   /** Confirma o e-mail de uma conta recém-cadastrada com o código recebido
@@ -301,15 +317,20 @@ export class AuthService {
       return this.usersService.toPublicUser(user);
     }
 
+    if (!this.codeAttempts.allow(user.id)) {
+      throw new HttpException('Muitas tentativas. Aguarde 15 minutos e peça um novo código.', HttpStatus.TOO_MANY_REQUESTS);
+    }
     const record = await this.emailVerificationCodesRepository.findValidByCodeHash(
+      user.id,
       this.hashSecret(code),
     );
-    if (!record || record.userId !== user.id) {
+    if (!record || record.userId !== user.id || (await this.emailVerificationCodesRepository.markUsed(record.id)) === false) {
       throw new BadRequestException('Código inválido ou expirado.');
     }
 
-    await this.emailVerificationCodesRepository.markUsed(record.id);
     await this.usersRepository.markEmailVerified(user.id);
+    // Só agora: antes de confirmar, o endereço pode ser de outra pessoa.
+    await this.sendWelcome(user.id);
     const updated = await this.usersRepository.findById(user.id);
 
     return this.usersService.toPublicUser(updated as UserWithProfile);
@@ -324,6 +345,10 @@ export class AuthService {
     }
     if (user.emailVerified) {
       return;
+    }
+    // Antes de trocar o código: o que a pessoa já recebeu continua valendo.
+    if (!this.emailRequests.allow(`verify:${user.id}`)) {
+      throw new HttpException('Você já pediu vários códigos. Aguarde um pouco antes de pedir outro.', HttpStatus.TOO_MANY_REQUESTS);
     }
 
     await this.issueVerificationCode(user.id);
@@ -344,14 +369,10 @@ export class AuthService {
     const user = await this.usersRepository.findById(userId);
     if (!user) return;
 
-    try {
-      await this.mailerService.sendVerificationCodeEmail(user.email, code);
-    } catch (error) {
-      this.logger.error(
-        `Falha ao enviar código de verificação para ${user.email}`,
-        error,
-      );
-    }
+    // Em segundo plano: um provedor lento não atrasa o cadastro.
+    this.mailerService.sendVerificationCodeEmail(user.email, code).catch((error: unknown) => {
+      this.logger.error(`Falha ao enviar código de verificação (usuário ${user.id}): ${(error as Error).message}`);
+    });
   }
 
   /** Pedido de redefinição de senha. A resposta é sempre a mesma (sucesso)
@@ -361,11 +382,11 @@ export class AuthService {
   async requestPasswordReset(email: string): Promise<void> {
     const user = await this.usersRepository.findByEmail(email);
     if (!user) {
-      this.logger.warn(
-        `requestPasswordReset para e-mail não cadastrado (${email}) — resposta mantida neutra.`,
-      );
+      this.logger.warn('requestPasswordReset para e-mail não cadastrado — resposta mantida neutra.');
       return;
     }
+    // Mesma resposta neutra: o limite também não revela se a conta existe.
+    if (!this.emailRequests.allow(`reset:${user.id}`)) return;
 
     await this.passwordResetTokensRepository.invalidateForUser(user.id);
 
@@ -383,11 +404,11 @@ export class AuthService {
     const resetUrl = new URL('/redefinir-senha', frontendUrl);
     resetUrl.searchParams.set('token', token);
 
-    try {
-      await this.mailerService.sendPasswordResetEmail(user.email, resetUrl.toString());
-    } catch (error) {
-      this.logger.error(`Falha ao enviar e-mail de redefinição de senha para ${user.email}`, error);
-    }
+    // Em segundo plano: esperar o envio deixaria a resposta mais lenta só
+    // para e-mails cadastrados, o que revelaria quais existem.
+    this.mailerService.sendPasswordResetEmail(user.email, resetUrl.toString()).catch((error: unknown) => {
+      this.logger.error(`Falha ao enviar redefinição de senha (usuário ${user.id}): ${(error as Error).message}`);
+    });
   }
 
   /** Troca a senha usando o token recebido por e-mail. O token é comparado
@@ -396,14 +417,25 @@ export class AuthService {
     const record = await this.passwordResetTokensRepository.findValidByTokenHash(
       this.hashSecret(token),
     );
-    if (!record) {
+    // `markUsed` só vale para o primeiro: dois pedidos juntos não usam o mesmo link.
+    if (!record || (await this.passwordResetTokensRepository.markUsed(record.id)) === false) {
       throw new UnauthorizedException('Link de redefinição inválido ou expirado.');
     }
 
-    await this.passwordResetTokensRepository.markUsed(record.id);
-
     const passwordHash = await bcrypt.hash(newPassword, AuthService.BCRYPT_SALT_ROUNDS);
     await this.usersRepository.updatePasswordHash(record.userId, passwordHash);
+    // Quem pediu a troca pode ter sido invadido: encerra as sessões abertas.
+    await this.logoutAll(record.userId);
+    await this.notifyPasswordChanged(record.userId);
+  }
+
+  private async sendWelcome(userId: string): Promise<void> {
+    await this.emails?.enqueue({ kind: 'welcome', userId, dedupeKey: `welcome:${userId}` });
+  }
+
+  private async notifyPasswordChanged(userId: string): Promise<void> {
+    const at = new Date().toISOString();
+    await this.emails?.enqueue({ kind: 'password_changed', userId, dedupeKey: `password_changed:${userId}:${at}`, refs: { at } });
   }
 
   private hashSecret(value: string): string {

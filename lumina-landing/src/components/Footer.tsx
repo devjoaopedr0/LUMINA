@@ -1,6 +1,9 @@
 import { Mail } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { CONTACT_EMAIL } from "@/lib/config";
 import { InstagramIcon, YoutubeIcon, LinkedinIcon } from "@/components/SocialIcons";
+
+const contactHref = CONTACT_EMAIL ? `mailto:${CONTACT_EMAIL}` : "#";
 
 const COLUMNS = [
   {
@@ -35,8 +38,8 @@ export function Footer() {
               {[InstagramIcon, YoutubeIcon, LinkedinIcon, Mail].map((Icon, i) => (
                 <a
                   key={i}
-                  href="#"
-                  aria-label="Rede social da Lumina"
+                  href={Icon === Mail ? contactHref : "#"}
+                  aria-label={Icon === Mail ? "E-mail da Lumina" : "Rede social da Lumina"}
                   className="flex h-9 w-9 items-center justify-center rounded-full border border-surface-line text-graphite-500 transition-colors hover:border-graphite/30 hover:text-graphite"
                 >
                   <Icon className="h-4 w-4" />
@@ -52,7 +55,7 @@ export function Footer() {
                 {col.links.map((link) => (
                   <li key={link}>
                     <a
-                      href="#"
+                      href={link === "Contato" ? contactHref : "#"}
                       className="text-sm text-graphite-500 transition-colors hover:text-graphite"
                     >
                       {link}
