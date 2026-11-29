@@ -9,9 +9,8 @@
  * vinculados, e a turma "Turma Teste 3A" com o professor e o aluno. Também
  * garante as contas independentes (.teste@lumina.dev) que já existiam.
  *
- * Senha de todas as contas desta lista: Teste@1234 (só para desenvolvimento).
- * As contas do seed principal (admin@lumina.app, demo@lumina.app) têm as
- * senhas documentadas em src/prisma/seed.ts.
+ * A senha das contas novas vem de TEST_USERS_PASSWORD (só é preciso informar
+ * quando alguma conta ainda não existe).
  */
 import { join } from 'node:path';
 import * as bcrypt from 'bcrypt';
@@ -20,7 +19,12 @@ import { Prisma, WorkspaceMemberStatus, WorkspaceType } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { InstitutionsService, ROLE_ALUNO, ROLE_COORDENADOR, ROLE_PROFESSOR } from './institutions.service';
 
-export const TEST_PASSWORD = 'Teste@1234';
+/** Lida só ao criar uma conta, depois de carregar o .env. */
+function newAccountPassword(): string {
+  const password = process.env.TEST_USERS_PASSWORD ?? '';
+  if (password.length < 12) throw new Error('Defina TEST_USERS_PASSWORD (mínimo de 12 caracteres) para criar as contas de teste.');
+  return password;
+}
 const INSTITUTION = { name: 'Escola Teste Lumina', email: 'escola.teste@lumina.dev' };
 const CLASS_NAME = 'Turma Teste 3A';
 const CLASS_JOIN_CODE = 'TESTE3A';
@@ -50,7 +54,7 @@ async function ensureUser(prisma: PrismaService, u: TestUser) {
     (await prisma.user.create({
       data: {
         email: u.email,
-        passwordHash: await bcrypt.hash(TEST_PASSWORD, 10),
+        passwordHash: await bcrypt.hash(newAccountPassword(), 10),
         emailVerified: true,
         accountType: u.accountType,
         profile: { create: { firstName: u.firstName, lastName: u.lastName, username: u.username } },
@@ -109,7 +113,6 @@ async function main() {
 
     console.log(`Instituição: ${institution.name} · turma ${klass.name} (código ${klass.joinCode})`);
     for (const u of Object.values(TEST_USERS)) console.log(`  ${u.accountType.padEnd(20)} ${u.email}`);
-    console.log(`Senha (desenvolvimento): ${TEST_PASSWORD}`);
   } finally {
     await prisma.$disconnect();
   }

@@ -25,7 +25,8 @@ import { CURRENT_TERMS_VERSION } from '../common/legal';
 import { QUESTION_BANK_INSTITUTION_EMAIL } from '../questions/question-access.service';
 import { InstitutionsService, ROLE_ALUNO, ROLE_COORDENADOR, ROLE_PROFESSOR } from './institutions.service';
 
-const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? '';
+/** Preenchida em main(), depois de carregar o .env. */
+let demoPassword = '';
 const API = process.env.DEMO_API_URL ?? 'http://localhost:3001';
 const INSTITUTION = { name: 'Colégio Horizonte (demonstração)', email: 'horizonte@demo.lumina.dev' };
 const DAY = 24 * 3600_000;
@@ -79,7 +80,7 @@ async function ensureUser(prisma: PrismaService, u: DemoUser) {
   const user = existing ?? (await prisma.user.create({
     data: {
       email: u.email,
-      passwordHash: await bcrypt.hash(DEMO_PASSWORD, 10),
+      passwordHash: await bcrypt.hash(demoPassword, 10),
       emailVerified: true,
       accountType: u.accountType,
       // Aceite já registrado: a gravação não passa pela tela de Termos.
@@ -121,15 +122,16 @@ const tokens = new Map<string, string>();
 async function login(email: string): Promise<string> {
   const cached = tokens.get(email);
   if (cached) return cached;
-  const res = await api<{ accessToken: string }>('/auth/login', null, { method: 'POST', body: JSON.stringify({ email, password: DEMO_PASSWORD }) });
+  const res = await api<{ accessToken: string }>('/auth/login', null, { method: 'POST', body: JSON.stringify({ email, password: demoPassword }) });
   if (!res.body?.accessToken) throw new Error(`Login falhou para ${email} (${res.status}). O backend está rodando em ${API}?`);
   tokens.set(email, res.body.accessToken);
   return res.body.accessToken;
 }
 
 async function main() {
-  if (DEMO_PASSWORD.length < 8) throw new Error('Defina DEMO_PASSWORD (mínimo de 8 caracteres).');
   process.loadEnvFile(join(__dirname, '..', '..', '.env'));
+  demoPassword = process.env.DEMO_PASSWORD ?? '';
+  if (demoPassword.length < 8) throw new Error('Defina DEMO_PASSWORD (mínimo de 8 caracteres).');
   const prisma = new PrismaService({ get: (k: string) => process.env[k] } as unknown as ConfigService);
   try {
     // ---------------------------------------------------------- contas e turmas
