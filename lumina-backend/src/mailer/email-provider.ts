@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { TakeResult } from '../common/shared-limits.service';
 import { EmailConfig } from './email-config';
+import { DualEmailProvider } from './email-router';
 
 export interface OutgoingEmail {
   /** UUID da mensagem. Repetir o envio com a mesma chave não gera outro e-mail. */
@@ -13,6 +15,13 @@ export interface OutgoingEmail {
   subject: string;
   html: string;
   text: string;
+  /** Modo com dois serviços: por qual esta mensagem foi (ver email-router.ts). */
+  route?: EmailRoute;
+}
+
+export interface EmailRoute {
+  provider: string | null;
+  save(provider: string | null): Promise<void>;
 }
 
 /** O que o resto do sistema conhece: trocar de provedor é implementar isto. */
@@ -26,8 +35,9 @@ export interface EmailProvider {
  * ambiguous: sem resposta; pode ou não ter sido aceita.
  * configuration: chave, remetente ou créditos; nenhuma mensagem vai sair.
  * permanent: esta mensagem não vai ser aceita nunca.
+ * postponed: a cota acabou, e a mensagem espera sem gastar tentativas.
  */
-export type EmailFailure = 'transient' | 'ambiguous' | 'configuration' | 'permanent';
+export type EmailFailure = 'transient' | 'ambiguous' | 'configuration' | 'permanent' | 'postponed';
 
 /** Só código e status: o corpo da resposta pode ter dado pessoal e iria para o log. */
 export class EmailProviderError extends Error {
@@ -114,7 +124,8 @@ export class ResendProvider implements EmailProvider {
 
   constructor(
     private readonly apiKey: string,
-    private readonly from: string,
+    /** null = usa o remetente e o endereço de resposta de cada mensagem. */
+    private readonly from: string | null,
     private readonly timeoutMs: number,
     private readonly fetchFn: Fetch = fetch,
   ) {}
@@ -124,13 +135,17 @@ export class ResendProvider implements EmailProvider {
       Authorization: `Bearer ${this.apiKey}`,
       'Idempotency-Key': email.idempotencyKey,
     }, {
-      from: this.from,
+      from: this.from ?? `${email.from.name} <${email.from.email}>`,
+      ...(this.from ? {} : { reply_to: email.replyTo }),
       to: [email.to],
       subject: email.subject,
       html: email.html,
       text: email.text,
     }, this.timeoutMs);
-    if (!response.ok) throw new EmailProviderError(failureFor(response.status), safeCode(json?.name, response.status));
+    if (!response.ok) {
+      const quota = json?.name === 'daily_quota_exceeded' || json?.name === 'monthly_quota_exceeded';
+      throw new EmailProviderError(quota ? 'postponed' : failureFor(response.status), safeCode(json?.name, response.status));
+    }
     return { messageId: typeof json?.id === 'string' ? json.id : null };
   }
 }
@@ -159,9 +174,23 @@ export class NullProvider implements EmailProvider {
 }
 
 /** Null quando nada deve ser entregue (desligado em produção). */
-export function createEmailProvider(config: EmailConfig, env: NodeJS.ProcessEnv = process.env): EmailProvider | null {
+export function createEmailProvider(
+  config: EmailConfig,
+  env: NodeJS.ProcessEnv = process.env,
+  take: (key: string, max: number, windowMs: number) => Promise<TakeResult> = async () => null,
+  warn?: (message: string) => void,
+): EmailProvider | null {
   if (env.VITEST) return new NullProvider();
   if (config.mode === 'off') return env.NODE_ENV === 'production' ? null : new PreviewProvider();
+  if (config.provider === 'dual' && config.brevoApiKey && config.resendApiKey) {
+    return new DualEmailProvider(
+      new BrevoProvider(config.brevoApiKey, config.timeoutMs),
+      new ResendProvider(config.resendApiKey, null, config.timeoutMs),
+      config.quotas,
+      take,
+      warn,
+    );
+  }
   if (config.provider === 'brevo' && config.brevoApiKey) return new BrevoProvider(config.brevoApiKey, config.timeoutMs);
   if (config.provider === 'resend' && config.resendApiKey) return new ResendProvider(config.resendApiKey, config.resendFrom, config.timeoutMs);
   return new PreviewProvider();

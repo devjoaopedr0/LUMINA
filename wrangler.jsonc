@@ -1,0 +1,24 @@
+// Site, plataforma e entrada da API em um só domínio. Guia: docs/DEPLOY_CLOUDFLARE.md
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lumina",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist-web",
+    "binding": "ASSETS",
+    // Só /api/* passa primeiro pelo Worker. O resto procura um arquivo antes.
+    "run_worker_first": ["/api/*"]
+  },
+  "workers_dev": true,
+  // Versões de teste ficam sem endereço público: elas usariam a API real.
+  "preview_urls": false,
+  // Links de senha levam um código no endereço: ele não pode ir para os logs.
+  "observability": { "enabled": false },
+  // Mantém as variáveis cadastradas no painel, como API_ORIGIN.
+  "keep_vars": true
+
+  // Ligação com a API por Workers VPC (recomendada): ponha uma vírgula depois de
+  // "keep_vars": true e tire as barras da linha abaixo, com o id do seu serviço.
+  // "vpc_services": [{ "binding": "API", "service_id": "ID_DO_SERVICO" }]
+}

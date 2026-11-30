@@ -14,10 +14,10 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { Prisma, UserStatus, WorkspaceType } from '@prisma/client';
+import { SharedLimitsService } from '../common/shared-limits.service';
 import { PrismaService } from '../database/prisma.service';
 import { EmailService } from '../mailer/email.service';
 import { MailerService } from '../mailer/mailer.service';
-import { SlidingWindowLimiter } from '../mailer/sliding-window-limiter';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { UserWithProfile, UsersRepository } from '../users/users.repository';
 import { UsersService } from '../users/users.service';
@@ -49,8 +49,10 @@ export class AuthService {
 
   // Limites por conta (o limite global é por IP): pedidos de e-mail, para a
   // caixa de ninguém ser inundada, e tentativas de código, que só tem 6 dígitos.
-  private readonly emailRequests = new SlidingWindowLimiter(5, 60 * 60 * 1000);
-  private readonly codeAttempts = new SlidingWindowLimiter(10, AuthService.EMAIL_VERIFICATION_TTL_MS);
+  // Ficam no banco: não zeram quando a API reinicia e valem para várias instâncias.
+  private static readonly EMAIL_REQUESTS_PER_HOUR = 5;
+  private static readonly CODE_ATTEMPTS = 10;
+  private readonly limits: SharedLimitsService;
 
   // Hash "de mentira" usado quando o e-mail não existe, para que o tempo de
   // resposta do login não revele se um e-mail está ou não cadastrado
@@ -69,7 +71,9 @@ export class AuthService {
     // Opcional: os testes que montam o AuthService à mão não precisam dele.
     @Optional() private readonly foundersService?: FoundersService,
     @Optional() private readonly emails?: EmailService,
+    @Optional() limits?: SharedLimitsService,
   ) {
+    this.limits = limits ?? new SharedLimitsService(prisma);
     this.dummyPasswordHash = bcrypt.hashSync(
       'lumina-timing-safety-placeholder',
       AuthService.BCRYPT_SALT_ROUNDS,
@@ -317,7 +321,7 @@ export class AuthService {
       return this.usersService.toPublicUser(user);
     }
 
-    if (!this.codeAttempts.allow(user.id)) {
+    if (!(await this.limits.allow('email-code', user.id, AuthService.CODE_ATTEMPTS, AuthService.EMAIL_VERIFICATION_TTL_MS))) {
       throw new HttpException('Muitas tentativas. Aguarde 15 minutos e peça um novo código.', HttpStatus.TOO_MANY_REQUESTS);
     }
     const record = await this.emailVerificationCodesRepository.findValidByCodeHash(
@@ -347,7 +351,7 @@ export class AuthService {
       return;
     }
     // Antes de trocar o código: o que a pessoa já recebeu continua valendo.
-    if (!this.emailRequests.allow(`verify:${user.id}`)) {
+    if (!(await this.allowEmailRequest('verify', user.id))) {
       throw new HttpException('Você já pediu vários códigos. Aguarde um pouco antes de pedir outro.', HttpStatus.TOO_MANY_REQUESTS);
     }
 
@@ -386,7 +390,7 @@ export class AuthService {
       return;
     }
     // Mesma resposta neutra: o limite também não revela se a conta existe.
-    if (!this.emailRequests.allow(`reset:${user.id}`)) return;
+    if (!(await this.allowEmailRequest('reset', user.id))) return;
 
     await this.passwordResetTokensRepository.invalidateForUser(user.id);
 
@@ -409,6 +413,10 @@ export class AuthService {
     this.mailerService.sendPasswordResetEmail(user.email, resetUrl.toString()).catch((error: unknown) => {
       this.logger.error(`Falha ao enviar redefinição de senha (usuário ${user.id}): ${(error as Error).message}`);
     });
+  }
+
+  private allowEmailRequest(kind: 'verify' | 'reset', userId: string): Promise<boolean> {
+    return this.limits.allow(`email-${kind}`, userId, AuthService.EMAIL_REQUESTS_PER_HOUR, 60 * 60 * 1000);
   }
 
   /** Troca a senha usando o token recebido por e-mail. O token é comparado

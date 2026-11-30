@@ -20,6 +20,7 @@ Tudo fica em `lumina-backend/src/mailer/`:
 | `email-catalog.ts` | Tipos de e-mail, categorias, remetentes, preferências e limites |
 | `email-config.ts` | Lê o ambiente e decide o modo de envio |
 | `email-provider.ts` | Interface `EmailProvider` e os provedores Brevo, Resend e preview |
+| `email-router.ts` | Divisão entre Brevo e Resend (`EMAIL_PROVIDER=dual`) |
 | `email-template.ts` | Layout único, versão em texto e proteções de conteúdo |
 | `email.service.ts` | Ponto único: `enqueue` (fila), `sendDirect` (com segredo) e `deliver` |
 | `email-content.service.ts` | Monta cada mensagem com os dados do momento |
@@ -30,7 +31,7 @@ Tudo fica em `lumina-backend/src/mailer/`:
 | `email-campaigns.service.ts` | Comunicados da administração |
 | `mailer.service.ts` | Código de verificação e link de senha |
 
-**Por que não há uma fila externa nem um barramento de eventos.** O projeto já usava chamadas diretas entre serviços e tarefas com `setInterval`. A tabela no Postgres segue esse padrão e não perde mensagens se o servidor reiniciar. Cada mensagem é reservada com uma atualização condicional, então duas instâncias não enviam a mesma. O limite de frequência e os limites por conta supõem **uma instância** da API, como o limite de requisições que já existia.
+**Por que não há uma fila externa nem um barramento de eventos.** O projeto já usava chamadas diretas entre serviços e tarefas com `setInterval`. A tabela no Postgres segue esse padrão e não perde mensagens se o servidor reiniciar. Cada mensagem é reservada com uma atualização condicional, então duas instâncias não enviam a mesma. Os limites por conta e as cotas dos serviços ficam no banco e somam todas as instâncias. Sem o banco de contadores, os limites por conta voltam para a memória. O limite de frequência supõe **uma instância** da API.
 
 **Segredos não passam pela fila.** O código de verificação e o link de senha são enviados na hora e nunca são gravados nem registrados no log. Se o envio falhar de vez, a pessoa pede outro.
 
@@ -46,6 +47,23 @@ Tudo fica em `lumina-backend/src/mailer/`:
 - Fora do modo full, nada entra na fila. Ligar depois não dispara e-mails antigos.
 - Todas as variáveis estão explicadas em `lumina-backend/.env.example`. Depois de mudá-las, reinicie a API.
 - Do exemplo original ficaram de fora as que repetiriam outras: `EMAIL_RETRY_ENABLED` (use `EMAIL_MAX_RETRIES=0`), `EMAIL_TEMPLATE_BASE_URL` e `APP_URL` (os links usam `FRONTEND_URL`), `APP_NAME` (use `EMAIL_FROM_NAME`) e `API_URL` (nenhum e-mail aponta para a API).
+
+### Dois serviços (`EMAIL_PROVIDER=dual`)
+
+Precisa de `BREVO_API_KEY`, `RESEND_API_KEY`, da migration `20261130200000_serverless_support` e do domínio e dos remetentes verificados **nos dois serviços**. Neste modo, `RESEND_FROM_EMAIL` não é usado: os dois enviam com os mesmos remetentes.
+
+| E-mails | Serviço | Limite padrão |
+| --- | --- | --- |
+| Essenciais, incluindo códigos e links de senha | Brevo, com o Resend de reserva | 300 por dia na Brevo e, no Resend, até 100 por dia e 3.000 por mês, somando todos os tipos |
+| Demais | Só o Resend | 70 por dia e 2.100 por mês; 30 por dia ficam reservados para os essenciais |
+
+- **O sistema só troca de serviço quando o primeiro recusa com certeza** (cota, limite de uso, chave, remetente ou créditos). Sem resposta, o e-mail pode ter saído. Nesse caso, ele fica preso ao mesmo serviço, mesmo nas novas tentativas, porque a chave de repetição de um não vale no outro. A coluna `provider` guarda essa escolha; nos envios diretos, ela vale só para aquele envio.
+- **Cota esgotada:** a mensagem da fila tenta de novo em 1 h, sem gastar tentativas, até o prazo dela. Código e senha não esperam: a pessoa precisa pedir outro.
+- **Sem o banco de contadores**, só os essenciais saem. O log avisa ao chegar a 80% de cada limite.
+- A contagem é cautelosa: tentativas recusadas também contam. Dia e mês seguem o UTC, como no Resend (o dia vira às 21h de Brasília). **O horário da virada na Brevo não foi confirmado.** Envios feitos por fora da Lumina não entram na conta, e e-mails recebidos no Resend também gastam a cota dele.
+- Confira os limites no painel e ajuste `EMAIL_BREVO_DAILY_LIMIT`, `EMAIL_RESEND_DAILY_LIMIT`, `EMAIL_RESEND_MONTHLY_LIMIT` e `EMAIL_RESEND_RESERVE`. Use só **uma conta em cada serviço**: criar mais contas para somar cotas pode violar as regras deles.
+- **Resumo semanal:** com 70 envios por dia e prazo de 48 h, nem todos recebem se houver muitos alunos. Mantenha o resumo desligado até criar a divisão por dias ou contratar um plano maior.
+- Os dois serviços recebem o endereço e o conteúdo das mensagens. Inclua **ambos** na Política de Privacidade e na revisão jurídica.
 
 ## Tipos de e-mail
 
@@ -162,10 +180,10 @@ Para enviar um comunicado, primeiro **simule** para ver quantas pessoas receberi
 ## Ativar em produção
 
 1. Conclua o [guia de domínio e DNS](DOMINIO_E_DNS.md): domínio autenticado, remetentes verificados e `suporte@` recebendo.
-2. Faça backup do banco. Aplique a migration com `npx prisma migrate deploy`; o `render.yaml` já faz isso a cada deploy. Ela só cria tabelas.
+2. Faça backup do banco. Aplique as migrations pelo seu computador, como em [DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md); a publicação não faz isso. No servidor, as variáveis de e-mail ficam em `deploy/oracle/api.env`.
 3. Publique o app e a API com `EMAIL_ENABLED=false` e confira cadastro e login. **Atenção:** com `false`, códigos e links de senha não são enviados. Se o Resend já estiver em uso, deixe `EMAIL_ENABLED` e `EMAIL_PROVIDER` **ausentes** até o passo 5.
-4. No painel da hospedagem, confira se `FRONTEND_URL` e `CORS_ORIGIN` têm o endereço do **app**, e não o do site. Se a URL da API mudar, atualize também o retorno do login com Google. Nunca coloque chaves no `render.yaml`.
-5. Cadastre `BREVO_API_KEY` e os remetentes, com `EMAIL_PROVIDER=brevo` e `EMAIL_ENABLED=true`. Deixe as automações em `false` e reinicie. O log deve mostrar `modo full, provedor brevo`.
+4. No painel da hospedagem, confira `FRONTEND_URL` e `CORS_ORIGIN`. Com um só domínio, use esse endereço; no Docker Compose, os dois vêm de `SITE_URL`. Com domínios separados, use o do **app**, e não o do site. Se a URL da API mudar, atualize também o retorno do login com Google. Nunca coloque chaves no `render.yaml`.
+5. Cadastre `BREVO_API_KEY` e os remetentes, com `EMAIL_PROVIDER=brevo` e `EMAIL_ENABLED=true`. Deixe as automações em `false` e reinicie (no servidor, rode `docker compose up -d` em `deploy/oracle`). O log deve mostrar `modo full, provedor brevo`. Para usar os dois serviços, verifique também o domínio no Resend e use `EMAIL_PROVIDER=dual`; o log mostra `provedor dual`.
 6. Com uma conta sua, teste verificação, boas-vindas e senha, e confira SPF, DKIM e DMARC nos detalhes da mensagem recebida. Na Brevo, repita um envio de teste com a mesma chave e veja se só um e-mail chega.
 7. Teste os pagamentos no **sandbox** do Asaas. Confira se o webhook tem os eventos da tabela acima, inclusive os dois de recusa, e valide os nomes no painel do Asaas. O código só reage ao que o webhook entrega.
 8. Ligue uma automação por vez, com alguns dias entre elas. Acompanhe erros de entrega e denúncias de spam.

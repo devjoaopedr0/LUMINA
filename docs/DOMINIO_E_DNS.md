@@ -17,12 +17,12 @@
 | Uso | Endereço | Onde configurar |
 | --- | --- | --- |
 | Site | `https://luminaeduapp.com.br` | `VITE_SITE_URL` (landing) |
-| Plataforma | Sugestão: `https://app.luminaeduapp.com.br` | `FRONTEND_URL` e `CORS_ORIGIN` (API), `VITE_APP_URL` (landing) |
-| API | Sugestão: `https://api.luminaeduapp.com.br` | `VITE_API_URL` (app) e `GOOGLE_CALLBACK_URL` (API) |
+| Plataforma | `https://luminaeduapp.com.br/login` e `/app/...` | `FRONTEND_URL` e `CORS_ORIGIN`, só com o domínio |
+| API | `https://luminaeduapp.com.br/api` | `GOOGLE_CALLBACK_URL`, que termina em `/api/auth/google/callback` |
 | Senha, descadastro e preferências | `/redefinir-senha`, `/descadastrar` e `/app/perfil` na plataforma | Usam `FRONTEND_URL` |
 | Verificação de e-mail | Por código, sem link | — |
 
-Os subdomínios são **sugestões** e ainda não existem. O site e o app são projetos separados, então `FRONTEND_URL` deve ter o endereço do **app**. Com o endereço do site, os links dos e-mails não funcionam. O app também precisa abrir qualquer rota direto pelo `index.html`; sem isso, `/redefinir-senha` dá erro 404.
+**Decisão de 30/11/2026:** usar **um só domínio** na Cloudflare para o site, a plataforma e a API, que fica na Oracle ([DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md)). Até o domínio estar configurado, use o endereço `.workers.dev`. Para usar o domínio, a **Cloudflare passa a controlar o DNS**: copie para ela todos os registros, inclusive os de e-mail, **antes** de trocar os servidores DNS no Registro.br. Os registros de e-mail ficam como *DNS only*. Se depois cada parte tiver seu domínio, `FRONTEND_URL` deve ter o endereço do **app**, e o app precisa abrir qualquer rota direto.
 
 Não troque as URLs de produção antes de o novo endereço funcionar com HTTPS. Mantenha o antigo durante a mudança e inclua os dois em `CORS_ORIGIN`, separados por vírgula. As variáveis `VITE_*` são lidas no build: depois de mudá-las, publique de novo. Ao mudar a API, cadastre o novo retorno no Google **antes** de trocar a variável e atualize a URL do webhook no Asaas.
 
@@ -46,7 +46,7 @@ Anote **todos** os registros atuais antes de mudar qualquer coisa. Mudanças de 
 
 1. Confirme que o domínio está registrado na sua conta e ative a verificação em duas etapas.
 2. Descubra **quem controla o DNS**. Se os servidores DNS forem de outro serviço, os registros entram **lá**. Trocar os servidores sem copiar os registros derruba o site e o e-mail.
-3. Para o site, o app e a API, use os registros indicados pela hospedagem de cada um.
+3. Se usar a Cloudflare, siga a etapa de domínio do [guia de publicação](DEPLOY_CLOUDFLARE.md): ela cria o registro do site. O que este guia chama de "registros do DNS" deve ser criado **na Cloudflare**.
 4. Veja se o painel completa o nome do domínio. Se ele completar, digite só `app`; digitar o nome inteiro criaria `app.luminaeduapp.com.br.luminaeduapp.com.br`.
 
 ### 2. Zoho Mail (receber e responder)

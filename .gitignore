@@ -3,3 +3,8 @@ lumina-backend/scratch-enem/
 lumina-backend/.email-preview/
 lumina-landing/.env
 lumina-backend/.test-users.local.md
+deploy/oracle/.env
+.wrangler
+.dev.vars
+dist-web
+deploy/oracle/api.env

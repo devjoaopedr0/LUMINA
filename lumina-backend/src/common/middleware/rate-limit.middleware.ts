@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable, NestMiddleware } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NextFunction, Request, Response } from 'express';
+import { clientIp } from '../proxy';
 
 interface ClientWindow {
   count: number;
@@ -13,15 +14,17 @@ export class RateLimitMiddleware implements NestMiddleware {
   private readonly clients = new Map<string, ClientWindow>();
   private readonly ttlMs: number;
   private readonly maxRequests: number;
+  private readonly proxySecret: string | undefined;
 
   constructor(config: ConfigService) {
     this.ttlMs = config.get<number>('RATE_LIMIT_TTL_MS') ?? 60_000;
     this.maxRequests = config.get<number>('RATE_LIMIT_MAX') ?? 100;
+    this.proxySecret = config.get<string>('PROXY_SECRET') || undefined;
   }
 
   use(request: Request, response: Response, next: NextFunction): void {
     const now = Date.now();
-    const key = request.ip || request.socket.remoteAddress || 'unknown';
+    const key = clientIp(request, this.proxySecret);
     let window = this.clients.get(key);
 
     if (!window || now >= window.resetAt) {

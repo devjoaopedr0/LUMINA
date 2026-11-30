@@ -2,19 +2,31 @@ import { INestApplicationContext, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { IoAdapter } from '@nestjs/platform-socket.io';
+import type { IncomingMessage } from 'node:http';
 import type { ServerOptions } from 'socket.io';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
+import { isFromProxy, proxyGuard } from './common/proxy';
 
 /** Socket.IO (salas do Lumina Groups) com as mesmas origens do CORS HTTP. */
 class CorsIoAdapter extends IoAdapter {
-  constructor(app: INestApplicationContext, private readonly origins: string[] | undefined) {
+  constructor(
+    app: INestApplicationContext,
+    private readonly origins: string[] | undefined,
+    private readonly proxySecret: string | undefined,
+  ) {
     super(app);
   }
 
   createIOServer(port: number, options?: ServerOptions) {
-    return super.createIOServer(port, { ...options, cors: { origin: this.origins ?? false, credentials: true } });
+    return super.createIOServer(port, {
+      ...options,
+      cors: { origin: this.origins ?? false, credentials: true },
+      // O socket não passa pelos middlewares HTTP: a chave do Worker é conferida aqui.
+      allowRequest: (request: IncomingMessage, decide: (error: string | null, ok: boolean) => void) =>
+        decide(null, !this.proxySecret || isFromProxy(request.headers, this.proxySecret)),
+    });
   }
 }
 
@@ -24,6 +36,12 @@ async function bootstrap() {
   // limite maior vale só para a rota do scanner; o resto continua com o
   // padrão do Nest (100 kB).
   const app = await NestFactory.create(AppModule, { bodyParser: false });
+  // Ao parar o contêiner, fecha as conexões com o banco em vez de deixá-las presas.
+  app.enableShutdownHooks();
+  const configService = app.get(ConfigService);
+  const proxySecret = configService.get<string>('PROXY_SECRET') || undefined;
+  // Antes de tudo: quem não veio pela Cloudflare nem tem o corpo lido.
+  app.use(proxyGuard(proxySecret));
   app.use('/essay-scans', json({ limit: '9mb' }));
   // Cartão-resposta: PDF com as folhas digitalizadas (até 25 MB → ~34 MB em base64).
   app.use('/answer-sheets/scan', json({ limit: '36mb' }));
@@ -40,7 +58,6 @@ async function bootstrap() {
   app.use('/ai/chat', json({ limit: '6mb' }));
   app.use(json({ limit: '100kb' }));
   app.use(urlencoded({ extended: true, limit: '100kb' }));
-  const configService = app.get(ConfigService);
 
   const corsOrigins = configService.get<string>('CORS_ORIGIN')?.split(',').map((origin) => origin.trim());
   app.enableCors({
@@ -49,7 +66,7 @@ async function bootstrap() {
     // Sem isto o navegador repete a checagem (OPTIONS) a cada poucos segundos.
     maxAge: 7200,
   });
-  app.useWebSocketAdapter(new CorsIoAdapter(app, corsOrigins));
+  app.useWebSocketAdapter(new CorsIoAdapter(app, corsOrigins, proxySecret));
 
   // Validação automática de todo DTO de entrada. whitelist + forbidNonWhitelisted
   // rejeitam qualquer campo não declarado no DTO (evita mass assignment).
@@ -62,21 +79,23 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Lumina API — Auth')
-    .setDescription('Cadastro, login e autenticação JWT da plataforma Lumina.')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, swaggerDocument);
+  // Atrás da Cloudflare, a documentação da API não fica pública.
+  if (!proxySecret) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Lumina API — Auth')
+      .setDescription('Cadastro, login e autenticação JWT da plataforma Lumina.')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  }
 
   const port = configService.get<number>('PORT') ?? 3001;
   await app.listen(port);
   // eslint-disable-next-line no-console
   console.log(`Lumina backend rodando em http://localhost:${port}`);
   // eslint-disable-next-line no-console
-  console.log(`Swagger disponível em http://localhost:${port}/docs`);
+  if (!proxySecret) console.log(`Swagger disponível em http://localhost:${port}/docs`);
 }
 
 bootstrap();

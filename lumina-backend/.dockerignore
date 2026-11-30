@@ -1,0 +1,12 @@
+# Só entra o que o Dockerfile copia; segredos e arquivos locais nunca.
+*
+!package.json
+!package-lock.json
+!prisma
+!prisma.config.ts
+!tsconfig.json
+!tsconfig.build.json
+!src
+**/.env
+**/.env.*
+**/*.spec.ts

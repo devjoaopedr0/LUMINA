@@ -1,6 +1,15 @@
 import { EmailSender, PreferenceKey } from './email-catalog';
 
-export type EmailProviderName = 'brevo' | 'resend' | 'preview';
+export type EmailProviderName = 'brevo' | 'resend' | 'dual' | 'preview';
+
+/** Limites do modo com dois serviços (EMAIL_PROVIDER=dual). */
+export interface EmailQuotas {
+  brevoDaily: number;
+  resendDaily: number;
+  resendMonthly: number;
+  /** Envios do Resend por dia guardados para os essenciais. */
+  resendReserve: number;
+}
 
 export interface EmailConfig {
   /**
@@ -21,6 +30,7 @@ export interface EmailConfig {
   timeoutMs: number;
   maxRetries: number;
   blockedDomains: string[];
+  quotas: EmailQuotas;
   /** Automações ligadas. As que não têm chave própria seguem o `mode`. */
   features: Partial<Record<PreferenceKey, boolean>>;
   /** Por que o envio não está como foi pedido (vai para o log no início). */
@@ -51,6 +61,7 @@ export function readEmailConfig(read: Read, nodeEnv = process.env.NODE_ENV): Ema
   if (enabled === 'true') {
     if (provider === 'brevo' && !brevoApiKey) problem = 'EMAIL_PROVIDER=brevo, mas BREVO_API_KEY está vazia.';
     else if (provider === 'resend' && !resendApiKey) problem = 'EMAIL_PROVIDER=resend, mas RESEND_API_KEY está vazia.';
+    else if (provider === 'dual' && (!brevoApiKey || !resendApiKey)) problem = 'EMAIL_PROVIDER=dual precisa de BREVO_API_KEY e RESEND_API_KEY.';
     else if (provider === 'preview' && nodeEnv === 'production') problem = 'EMAIL_PROVIDER=preview não funciona em produção.';
     else mode = 'full';
   } else if (enabled === '' && !chosen && resendApiKey) {
@@ -78,6 +89,12 @@ export function readEmailConfig(read: Read, nodeEnv = process.env.NODE_ENV): Ema
       .split(',')
       .map((domain) => domain.trim().toLowerCase())
       .filter(Boolean),
+    quotas: {
+      brevoDaily: int('EMAIL_BREVO_DAILY_LIMIT', 300),
+      resendDaily: int('EMAIL_RESEND_DAILY_LIMIT', 100),
+      resendMonthly: int('EMAIL_RESEND_MONTHLY_LIMIT', 3000),
+      resendReserve: int('EMAIL_RESEND_RESERVE', 30),
+    },
     features: {
       reviewReminders: flag('EMAIL_REVIEW_REMINDER_ENABLED'),
       weeklySummary: flag('EMAIL_WEEKLY_SUMMARY_ENABLED'),

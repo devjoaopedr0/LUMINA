@@ -81,6 +81,12 @@ class EnvironmentVariables {
   @Min(1)
   RATE_LIMIT_MAX?: number;
 
+  // Chave que só o Worker da Cloudflare envia (docs/DEPLOY_CLOUDFLARE.md).
+  @IfSet('PROXY_SECRET')
+  @IsString()
+  @MinLength(32, { message: 'PROXY_SECRET deve ter pelo menos 32 caracteres.' })
+  PROXY_SECRET?: string;
+
   // Opcionais: provedor usado antes da Brevo, ainda disponível.
   @IsOptional()
   @IsString()
@@ -97,7 +103,7 @@ class EnvironmentVariables {
   EMAIL_ENABLED?: string;
 
   @IfSet('EMAIL_PROVIDER')
-  @IsIn(['brevo', 'resend', 'preview'])
+  @IsIn(['brevo', 'resend', 'dual', 'preview'])
   EMAIL_PROVIDER?: string;
 
   @IsOptional()

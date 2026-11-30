@@ -5,9 +5,9 @@ import { RateLimitMiddleware } from './rate-limit.middleware';
 
 describe('RateLimitMiddleware', () => {
   it('permite até o limite e depois responde com 429', () => {
-    const config = { get: (key: string) => (key === 'RATE_LIMIT_MAX' ? 2 : 60_000) } as never;
+    const config = { get: (key: string) => ({ RATE_LIMIT_MAX: 2, RATE_LIMIT_TTL_MS: 60_000 })[key] } as never;
     const middleware = new RateLimitMiddleware(config);
-    const request = { ip: '127.0.0.1', socket: {} } as Request;
+    const request = { headers: {}, ip: '127.0.0.1', socket: {} } as unknown as Request;
     const setHeader = vi.fn();
     const response = { setHeader } as unknown as Response;
     const next = vi.fn();

@@ -146,6 +146,12 @@ export class EmailOutboxService implements OnModuleInit, OnModuleDestroy {
         sender: spec.sender,
         to: user.email,
         content,
+        route: {
+          provider: message.provider,
+          save: async (provider) => {
+            await this.prisma.emailMessage.update({ where: { id: message.id }, data: { provider } });
+          },
+        },
         ...(spec.preference ? { unsubscribe: { userId: user.id, key: spec.preference } } : {}),
       });
       sending = false;
@@ -205,6 +211,19 @@ export class EmailOutboxService implements OnModuleInit, OnModuleDestroy {
         data: { status: EmailMessageStatus.PENDING, lockedAt: null, reason, firstAttemptAt: message.firstAttemptAt, nextAttemptAt: new Date(now.getTime() + wait) },
       });
       return false;
+    }
+
+    if (error.failure === 'postponed') {
+      // Cota do dia ou do mês. Espera sem gastar tentativas, até `maxAgeHours`,
+      // e a rodada continua: os essenciais têm cota própria.
+      await this.prisma.emailMessage.update({
+        where: { id: message.id },
+        data: {
+          status: EmailMessageStatus.PENDING, lockedAt: null, reason, firstAttemptAt: message.firstAttemptAt,
+          nextAttemptAt: new Date(now.getTime() + EMAIL_RULES.quotaDelayMinutes * MINUTE),
+        },
+      });
+      return true;
     }
 
     const attempts = message.attempts + 1;
