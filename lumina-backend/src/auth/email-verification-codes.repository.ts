@@ -23,10 +23,12 @@ export class EmailVerificationCodeRepository {
     });
   }
 
-  /** Código não usado e ainda dentro da validade. */
-  findValidByCodeHash(codeHash: string, db: Db = this.prisma): Promise<EmailVerificationCode | null> {
+  /** Código do próprio usuário, não usado e dentro da validade. O filtro por
+   * usuário importa: com 6 dígitos, duas pessoas podem ter o mesmo código. */
+  findValidByCodeHash(userId: string, codeHash: string, db: Db = this.prisma): Promise<EmailVerificationCode | null> {
     return db.emailVerificationCode.findFirst({
       where: {
+        userId,
         codeHash,
         usedAt: null,
         expiresAt: { gt: new Date() },
@@ -42,10 +44,12 @@ export class EmailVerificationCodeRepository {
     });
   }
 
-  markUsed(id: string, db: Db = this.prisma): Promise<EmailVerificationCode> {
-    return db.emailVerificationCode.update({
-      where: { id },
+  /** false quando outra requisição já usou o código. */
+  async markUsed(id: string, db: Db = this.prisma): Promise<boolean> {
+    const { count } = await db.emailVerificationCode.updateMany({
+      where: { id, usedAt: null },
       data: { usedAt: new Date() },
     });
+    return count === 1;
   }
 }

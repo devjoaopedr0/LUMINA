@@ -36,8 +36,47 @@ export class AdaptiveSimulationService {
     return { sessionId: session.id };
   }
 
+  /** Sessão do próprio aluno; a de outra pessoa responde como inexistente. */
+  private async ownSession(userId: string, sessionId: string) {
+    const session = await this.prisma.adaptiveSimulationSession.findFirst({
+      where: { id: sessionId, userId },
+      include: { steps: { orderBy: { createdAt: 'asc' } } },
+    });
+    if (!session) throw new NotFoundException('Sessão adaptativa não encontrada.');
+    return session;
+  }
+
+  /** Encerra só o que ainda está em andamento: sessão concluída não muda de estado. */
+  private async close(userId: string, sessionId: string, status: 'COMPLETED' | 'ABANDONED'): Promise<void> {
+    const session = await this.ownSession(userId, sessionId);
+    if (session.status !== 'IN_PROGRESS') return;
+    await this.prisma.adaptiveSimulationSession.update({
+      where: { id: sessionId },
+      data: { status, finishedAt: new Date() },
+    });
+  }
+
+  /**
+   * Questões que a sessão pode usar: as do próprio aluno e as do banco
+   * central. As da instituição ficam de fora, porque responder revela o
+   * gabarito e elas podem estar reservadas para uma prova.
+   */
+  private async allowedQuestions(session: { userId: string; examId: string | null; steps: { questionId: string }[] }): Promise<Prisma.QuestionWhereInput> {
+    const [personal, bank] = await Promise.all([
+      this.questionAccess.getPersonalWorkspace(session.userId),
+      this.questionAccess.getBankWorkspace(),
+    ]);
+    const workspaceIds = [personal?.id, bank?.id].filter((id): id is string => Boolean(id));
+    return {
+      workspaceId: { in: workspaceIds },
+      id: { notIn: session.steps.map((step) => step.questionId) },
+      alternatives: { some: { isCorrect: true } },
+      ...(session.examId ? { examId: session.examId } : {}),
+    };
+  }
+
   /** Obtém a próxima questão para a sessão adaptativa. */
-  async nextQuestion(sessionId: string): Promise<{
+  async nextQuestion(userId: string, sessionId: string): Promise<{
     questionId: string;
     stem: string;
     subject: string;
@@ -47,31 +86,17 @@ export class AdaptiveSimulationService {
     skill: string;
     subSkill?: string;
   } | null> {
-    const session = await this.prisma.adaptiveSimulationSession.findUnique({
-      where: { id: sessionId },
-      include: { steps: { orderBy: { createdAt: 'asc' } } },
-    });
-
-    if (!session) throw new NotFoundException('Sessão adaptativa não encontrada.');
+    const session = await this.ownSession(userId, sessionId);
     if (session.status !== 'IN_PROGRESS') throw new BadRequestException('Sessão não está em andamento.');
 
     // Habilidades já testadas nesta sessão
     const testedSkills = new Set(session.steps.map((s) => s.skill));
 
-    // Busca questões disponíveis no workspace do aluno, filtrando por exame se houver
-    const where: Prisma.QuestionWhereInput = {
-      workspace: { members: { some: { userId: session.userId, status: 'ACTIVE' } } },
-      alternatives: {
-        some: { isCorrect: true },
-        every: { question: { alternatives: { some: { isCorrect: true } } } },
-      },
-    };
-    if (session.examId) where.examId = session.examId;
-
+    // Só o necessário para escolher; o enunciado vem depois, de uma questão só.
     const questions = await this.prisma.question.findMany({
-      where,
-      include: { alternatives: { orderBy: { position: 'asc' } } },
-      take: 200, // limite para performance
+      where: await this.allowedQuestions(session),
+      select: { id: true, topic: true, difficulty: true },
+      orderBy: { id: 'asc' },
     });
 
     if (questions.length === 0) return null;
@@ -91,7 +116,7 @@ export class AdaptiveSimulationService {
       .map((q) => ({ skill: q.topic, question: q }))
       .filter(({ skill }) => !testedSkills.has(skill));
 
-    let candidates = skills.length > 0 ? skills : questions.map((q) => ({ skill: q.topic, question: q }));
+    const candidates = skills.length > 0 ? skills : questions.map((q) => ({ skill: q.topic, question: q }));
 
     // Ordena por proximidade da difficulty com a ability estimada
     candidates.sort((a, b) => {
@@ -103,8 +128,11 @@ export class AdaptiveSimulationService {
     const chosen = candidates[0];
     if (!chosen) return null;
 
-    const q = chosen.question;
-    const correctAlt = q.alternatives.find((a) => a.isCorrect);
+    const q = await this.prisma.question.findUnique({
+      where: { id: chosen.question.id },
+      include: { alternatives: { orderBy: { position: 'asc' } } },
+    });
+    if (!q) return null;
 
     return {
       questionId: q.id,
@@ -120,6 +148,7 @@ export class AdaptiveSimulationService {
 
   /** Registra a resposta do aluno e atualiza a estimativa de habilidade. */
   async answer(
+    userId: string,
     sessionId: string,
     questionId: string,
     selectedPosition: number,
@@ -134,17 +163,12 @@ export class AdaptiveSimulationService {
     finished: boolean;
     diagnosis?: { skill: string; correct: number; total: number; ability: number }[];
   }> {
-    const session = await this.prisma.adaptiveSimulationSession.findUnique({
-      where: { id: sessionId },
-      include: { steps: { orderBy: { createdAt: 'asc' } } },
-    });
-
-    if (!session) throw new NotFoundException('Sessão adaptativa não encontrada.');
+    const session = await this.ownSession(userId, sessionId);
     if (session.status !== 'IN_PROGRESS') throw new BadRequestException('Sessão não está em andamento.');
 
-    // Busca a questão
-    const question = await this.prisma.question.findUnique({
-      where: { id: questionId },
+    // Mesmo filtro da escolha: sem ele, qualquer id revelaria o gabarito.
+    const question = await this.prisma.question.findFirst({
+      where: { AND: [{ id: questionId }, await this.allowedQuestions(session)] },
       include: { alternatives: true },
     });
     if (!question) throw new NotFoundException('Questão não encontrada.');
@@ -176,7 +200,7 @@ export class AdaptiveSimulationService {
     skills[skillKey].ability = abilityAfter;
 
     // Cria o passo
-    const step = await this.prisma.adaptiveSimulationStep.create({
+    await this.prisma.adaptiveSimulationStep.create({
       data: {
         sessionId,
         userId: session.userId,
@@ -232,27 +256,17 @@ export class AdaptiveSimulationService {
   }
 
   /** Finaliza a sessão manualmente. */
-  async finish(sessionId: string): Promise<void> {
-    const session = await this.prisma.adaptiveSimulationSession.findUnique({ where: { id: sessionId } });
-    if (!session) throw new NotFoundException('Sessão adaptativa não encontrada.');
-    if (session.status !== 'IN_PROGRESS') return;
-
-    await this.prisma.adaptiveSimulationSession.update({
-      where: { id: sessionId },
-      data: { status: 'COMPLETED', finishedAt: new Date() },
-    });
+  async finish(userId: string, sessionId: string): Promise<void> {
+    await this.close(userId, sessionId, 'COMPLETED');
   }
 
   /** Abandona a sessão. */
-  async abandon(sessionId: string): Promise<void> {
-    await this.prisma.adaptiveSimulationSession.update({
-      where: { id: sessionId },
-      data: { status: 'ABANDONED', finishedAt: new Date() },
-    });
+  async abandon(userId: string, sessionId: string): Promise<void> {
+    await this.close(userId, sessionId, 'ABANDONED');
   }
 
   /** Obtém o resumo da sessão com diagnóstico final. */
-  async summary(sessionId: string): Promise<{
+  async summary(userId: string, sessionId: string): Promise<{
     sessionId: string;
     status: string;
     estimatedAbility: number;
@@ -263,11 +277,7 @@ export class AdaptiveSimulationService {
     startedAt: Date;
     finishedAt: Date | null;
   }> {
-    const session = await this.prisma.adaptiveSimulationSession.findUnique({
-      where: { id: sessionId },
-      include: { steps: { orderBy: { createdAt: 'asc' } } },
-    });
-    if (!session) throw new NotFoundException('Sessão adaptativa não encontrada.');
+    const session = await this.ownSession(userId, sessionId);
 
     const skills = (session.skills ?? {}) as Record<string, { correct: number; total: number; ability: number }>;
     const skillsArray = Object.entries(skills).map(([skill, data]) => ({

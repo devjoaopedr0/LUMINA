@@ -21,6 +21,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor(configService: ConfigService) {
     const adapter = new PrismaPg({
       connectionString: configService.get<string>('DATABASE_URL'),
+      // Abrir uma conexão com o banco remoto custa ~5 idas e voltas (TCP, TLS
+      // e login). O padrão do pg fecha tudo após 10 s parado, e o clique
+      // seguinte paga essa conta. Mantemos poucas sempre abertas: o pooler da
+      // Supabase em modo sessão tem limite de clientes, dividido com scripts
+      // e outras instâncias.
+      min: 3,
+      max: 10,
+      idleTimeoutMillis: 60_000,
+      keepAlive: true,
     });
     super({ adapter });
   }

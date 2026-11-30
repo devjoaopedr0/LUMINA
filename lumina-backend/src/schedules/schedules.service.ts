@@ -3,6 +3,7 @@ import { StudyActivityType, StudyTaskStatus, type Prisma } from "@prisma/client"
 import { SchedulesRepository } from "./schedules.repository";
 import { ScheduleGeneratorService } from "./schedule-generator.service";
 import { TopicMasteryService } from "../questions/topic-mastery.service";
+import { EmailService } from "../mailer/email.service";
 import { essayStepForWeek, pickEssaySession, scheduleWeekIndex, type EssayStep } from "./schedule-essay";
 import { computeSchedulePhase, type SchedulePhase } from "./schedule-phase";
 import { ESSAY_SUBJECT_CODE } from "./study-areas";
@@ -129,6 +130,7 @@ export class SchedulesService {
     private readonly topicMastery: TopicMasteryService,
     // Opcional: sem ela (testes de unidade), a prioridade usa os pesos padrão.
     @Optional() private readonly priorityCalibration?: PriorityCalibrationService,
+    @Optional() private readonly emails?: EmailService,
   ) {}
 
   async findStudySubjects() {
@@ -336,6 +338,9 @@ export class SchedulesService {
         totalTasks: 0,
       });
     });
+    // Um por dia: refazer o cronograma várias vezes gera um aviso só.
+    const day = brazilToday().toISOString().slice(0, 10);
+    await this.emails?.enqueue({ kind: "study_plan_generated", userId, dedupeKey: `plan:${userId}:${day}` });
   }
 
   async deleteSchedule(userId: string, scheduleId: string): Promise<void> {
@@ -1146,9 +1151,9 @@ export class SchedulesService {
   }
 
   /**
-   * Tempo estudado numa sala do Lumina Groups. Vira um StudyTimeLog comum do
-   * aluno (fonte única do tempo), com o vínculo da sessão do grupo como
-   * contexto, e atualiza o progresso do cronograma quando ele existe. Não
+   * Tempo estudado numa sala (do Lumina Groups ou da turma). Vira um
+   * StudyTimeLog comum do aluno (fonte única do tempo), com o vínculo da
+   * sessão como contexto, e atualiza o progresso do cronograma quando ele existe. Não
    * exige cronograma nem que a matéria esteja nele: estudar no grupo conta
    * no histórico pessoal de qualquer jeito.
    */
@@ -1158,7 +1163,8 @@ export class SchedulesService {
     startTime: Date;
     endTime: Date;
     durationMinutes: number;
-    groupSessionId: string;
+    groupSessionId?: string | null;
+    classSessionId?: string | null;
   }) {
     const schedule = await this.repo.findScheduleByUserId(input.userId);
     return this.repo.prisma.$transaction(async (tx: Db) => {

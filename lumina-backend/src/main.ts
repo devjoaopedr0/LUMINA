@@ -46,6 +46,8 @@ async function bootstrap() {
   app.enableCors({
     origin: corsOrigins,
     credentials: true,
+    // Sem isto o navegador repete a checagem (OPTIONS) a cada poucos segundos.
+    maxAge: 7200,
   });
   app.useWebSocketAdapter(new CorsIoAdapter(app, corsOrigins));
 

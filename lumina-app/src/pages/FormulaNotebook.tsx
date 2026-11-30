@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookmarkPlus, Brain, Copy, FolderPlus, Layers, Lightbulb, Loader2, Pencil, Plus, Search, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Brain, Copy, Dumbbell, FolderPlus, Layers, Lightbulb, Loader2, Pencil, Plus, Printer, Search, Sparkles, Star, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/notebooks/Modal';
-import { AiText } from '@/components/notebooks/AiText';
+import { FormulaMath } from '@/components/notebooks/FormulaMath';
+import { FormulaTraining } from '@/components/notebooks/FormulaTraining';
+import { RichMessage } from '@/components/RichMessage';
 import { copyToClipboard, fieldClass } from '@/lib/notebook-ui';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -42,6 +44,8 @@ import {
 
 const token = () => getAccessToken() ?? '';
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+/** Atalhos do formulário: o que aparece no botão e o que entra no campo. */
+const SYMBOLS = ['²', '³', '₀', '₁', '₂', '√(', ' / ', ' · ', ' ± ', 'π', 'Δ', 'θ', 'λ', 'ω', 'α', 'β', 'ρ', 'μ', 'Ω', ' ≤ ', ' ≥ ', ' ≠ ', ' ≈ ', '^('];
 const EMPTY: FormulaPayload = { name: '', discipline: 'MATEMATICA', latex: '' };
 
 const DISCIPLINE_STYLE: Record<Discipline, string> = {
@@ -61,6 +65,7 @@ function FormulaForm({ title, initial, canPublish, onSubmit, onClose }: { title:
   const [form, setForm] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const latexField = useRef<HTMLTextAreaElement>(null);
   const set = <K extends keyof FormulaPayload>(key: K, value: FormulaPayload[K]) => setForm((f) => ({ ...f, [key]: value }));
   const area = (key: 'description' | 'variables' | 'whenToUse' | 'example', label: string) => (
     <label className="block text-sm font-semibold">
@@ -68,6 +73,19 @@ function FormulaForm({ title, initial, canPublish, onSubmit, onClose }: { title:
       <textarea rows={3} className={fieldClass} value={form[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
     </label>
   );
+
+  /** Insere no cursor (ou no lugar da seleção) e devolve o foco ao campo. */
+  function insert(symbol: string) {
+    const field = latexField.current;
+    if (!field) return;
+    const start = field.selectionStart;
+    const value = form.latex.slice(0, start) + symbol + form.latex.slice(field.selectionEnd);
+    set('latex', value);
+    requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(start + symbol.length, start + symbol.length);
+    });
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -97,8 +115,20 @@ function FormulaForm({ title, initial, canPublish, onSubmit, onClose }: { title:
         </div>
         <label className="block text-sm font-semibold">
           Fórmula *<span className="ml-1 font-normal text-graphite-400">(texto ou LaTeX)</span>
-          <textarea rows={2} className={`${fieldClass} font-mono`} value={form.latex} onChange={(e) => set('latex', e.target.value)} placeholder="x = (-b ± √(b² - 4ac)) / 2a" required />
+          <textarea ref={latexField} rows={2} className={`${fieldClass} font-mono`} value={form.latex} onChange={(e) => set('latex', e.target.value)} placeholder="x = (-b ± √(b² - 4ac)) / 2a" required />
         </label>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Inserir símbolo">
+          {SYMBOLS.map((symbol) => (
+            <button key={symbol} type="button" aria-label={`Inserir ${symbol.trim()}`} onClick={() => insert(symbol)} className="min-w-9 rounded-lg border border-surface-line bg-white px-2 py-1 font-mono text-sm hover:bg-primary/10">{symbol.trim()}</button>
+          ))}
+        </div>
+        {form.latex.trim() ? (
+          <div className="rounded-2xl border border-surface-line p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-graphite-400">Como vai aparecer</p>
+            <FormulaMath text={form.latex} className="mt-2" />
+            <p className="mt-2 text-xs text-graphite-500">Confira a prévia. Se a divisão não ficou como você quer, use parênteses: (a + b) / (2c).</p>
+          </div>
+        ) : null}
         {area('variables', 'O que cada símbolo significa')}
         {area('whenToUse', 'Quando usar')}
         {area('example', 'Exemplo resolvido')}
@@ -141,6 +171,7 @@ export function FormulaNotebook() {
   const [newCollection, setNewCollection] = useState<string | null>(null);
   const [ai, setAi] = useState<{ action: FormulaAiAction; text: string; disclaimer: string } | null>(null);
   const [aiBusy, setAiBusy] = useState<FormulaAiAction | null>(null);
+  const [training, setTraining] = useState(false);
 
   const query: FormulaQuery = useMemo(
     () => ({ q: q.trim() || undefined, discipline: discipline || undefined, favorite, toMemorize, scope, collectionId: collectionId || undefined, sort }),
@@ -148,35 +179,69 @@ export function FormulaNotebook() {
   );
   const filtersActive = !!(q.trim() || discipline || favorite || toMemorize || collectionId);
 
-  const reload = useCallback(async () => {
+  // Só a resposta do filtro mais recente vale: uma busca antiga que chegue
+  // atrasada não pode trocar a lista atual.
+  const lastRequest = useRef(0);
+  const loadItems = useCallback(async () => {
+    const request = (lastRequest.current += 1);
     try {
-      const [rows, sum, cols] = await Promise.all([apiListFormulas(token(), query), apiFormulaSummary(token()), apiListCollections(token(), 'formulas')]);
-      setItems(rows);
-      setSummary(sum);
-      setCollections(cols);
-      setError('');
+      const rows = await apiListFormulas(token(), query);
+      if (request === lastRequest.current) setItems(rows);
     } catch (e) {
-      setError(message(e, 'Não foi possível carregar o caderno de fórmulas.'));
+      if (request === lastRequest.current) setError(message(e, 'Não foi possível carregar o caderno de fórmulas.'));
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
   }, [query]);
 
+  // Totais e coleções não dependem do filtro: só mudam quando algo é salvo.
+  const loadOverview = useCallback(async () => {
+    try {
+      const [sum, cols] = await Promise.all([apiFormulaSummary(token()), apiListCollections(token(), 'formulas')]);
+      setSummary(sum);
+      setCollections(cols);
+    } catch (e) {
+      setError(message(e, 'Não foi possível carregar o resumo do caderno.'));
+    }
+  }, []);
+
+  const reload = useCallback(async () => {
+    await Promise.all([loadItems(), loadOverview()]);
+  }, [loadItems, loadOverview]);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => void reload(), 250);
+    void loadOverview();
+  }, [loadOverview]);
+
+  const firstLoad = useRef(true);
+  useEffect(() => {
+    // A espera é para quem está digitando na busca; a primeira carga é imediata.
+    const timer = window.setTimeout(() => void loadItems(), firstLoad.current ? 0 : 250);
+    firstLoad.current = false;
     return () => window.clearTimeout(timer);
-  }, [reload]);
+  }, [loadItems]);
 
   const full = summary ? atItemLimit(summary.total, summary.plan) : false;
 
-  async function act(action: () => Promise<unknown>, done: string) {
+  /** Devolve false quando falha, para a janela continuar aberta com o erro. */
+  async function act(action: () => Promise<unknown>, done: string): Promise<boolean> {
+    setError('');
+    setNotice('');
     try {
       await action();
       setNotice(done);
       await reload();
+      return true;
     } catch (e) {
       setError(message(e, 'Não foi possível concluir.'));
+      return false;
     }
+  }
+
+  async function applyTraining(changes: { id: string; isMemorized: boolean }[]) {
+    await Promise.all(changes.map(({ id, isMemorized }) => apiUpdateFormula(token(), id, { isMemorized })));
+    setNotice('Caderno atualizado com o resultado do treino.');
+    await reload();
   }
 
   async function save(payload: FormulaPayload) {
@@ -204,6 +269,7 @@ export function FormulaNotebook() {
   async function askAi(f: Formula, action: FormulaAiAction) {
     setAiBusy(action);
     setAi(null);
+    setError('');
     try {
       const result = await apiFormulaAi(token(), { action, id: f.id });
       setAi({ action, ...result });
@@ -214,9 +280,34 @@ export function FormulaNotebook() {
     }
   }
 
+  const feedback = (
+    <>
+      {error ? (
+        <p role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
+          <span>{error} {error.includes('Premium') ? <Link to="/app/plano" className="font-semibold underline">Ver planos</Link> : null}</span>
+          <button type="button" aria-label="Fechar aviso" onClick={() => setError('')}><X className="h-4 w-4" /></button>
+        </p>
+      ) : null}
+      {notice ? <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">{notice}</p> : null}
+    </>
+  );
+
   return (
-    <main className="min-h-screen bg-surface-card px-5 py-8 text-graphite sm:px-8">
-      <div className="mx-auto max-w-6xl">
+    <main className="min-h-screen bg-surface-card px-5 py-8 text-graphite sm:px-8 print:min-h-0 print:bg-white print:p-0">
+      <section className="hidden print:block">
+        <h1 className="text-2xl font-bold">Minhas fórmulas</h1>
+        <ul className="mt-4 grid grid-cols-2 gap-3">
+          {items.map((f) => (
+            <li key={f.id} className="break-inside-avoid rounded-lg border border-graphite/30 p-3 text-sm">
+              <p className="font-bold">{f.name}</p>
+              <p className="text-xs">{DISCIPLINE_LABEL[f.discipline]}{f.topic ? ` · ${f.topic}` : ''}</p>
+              <FormulaMath text={f.latex} />
+              {f.variables ? <p className="text-xs">{f.variables}</p> : null}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="mx-auto max-w-6xl print:hidden">
         <Link to="/app" className="inline-flex items-center gap-2 text-sm font-semibold"><ArrowLeft size={16} />Voltar à visão geral</Link>
         <header className="my-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -224,9 +315,13 @@ export function FormulaNotebook() {
             <h1 className="mt-3 text-3xl font-bold">Caderno de Fórmulas</h1>
             <p className="mt-3 max-w-3xl text-graphite-500">Guarde as fórmulas com o significado de cada símbolo, quando usar e um exemplo resolvido. Marque as que já sabe de cor e treine as que faltam com a LuminIA.</p>
           </div>
+          <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={!items.length} onClick={() => { setNotice(''); setTraining(true); }}><Dumbbell className="h-4 w-4" />Treinar</Button>
+          <Button variant="outline" disabled={!items.length} onClick={() => window.print()}><Printer className="h-4 w-4" />Imprimir</Button>
           <Button onClick={() => (full ? setError(`O plano Gratuito guarda até ${summary?.plan.itemLimit} fórmulas. Veja o Premium em "Meu plano".`) : setForm({ title: 'Nova fórmula', initial: EMPTY }))}>
             <Plus className="h-4 w-4" />Adicionar fórmula
           </Button>
+          </div>
         </header>
 
         {summary ? (
@@ -245,13 +340,7 @@ export function FormulaNotebook() {
           </div>
         ) : null}
         {full ? <p className="mb-5 rounded-xl bg-primary/10 p-4 text-sm">Você chegou ao limite do plano Gratuito. <Link to="/app/plano" className="font-semibold underline">Com o Premium o caderno é ilimitado.</Link></p> : null}
-        {error ? (
-          <p role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
-            <span>{error} {error.includes('Premium') ? <Link to="/app/plano" className="font-semibold underline">Ver planos</Link> : null}</span>
-            <button type="button" aria-label="Fechar aviso" onClick={() => setError('')}><X className="h-4 w-4" /></button>
-          </p>
-        ) : null}
-        {notice ? <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">{notice}</p> : null}
+        {selected || newCollection !== null ? null : feedback}
 
         <Card className="mb-5 bg-white p-4">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Origem">
@@ -287,7 +376,7 @@ export function FormulaNotebook() {
                     <button type="button" aria-label={`Apagar a coleção ${c.name}`} onClick={() => void act(() => apiDeleteCollection(token(), 'formulas', c.id).then(() => collectionId === c.id && setCollectionId('')), 'Coleção apagada (as fórmulas continuam no caderno).')}><X className="h-3 w-3" /></button>
                   </span>
                 ))}
-                <button type="button" onClick={() => setNewCollection('')} className="inline-flex items-center gap-1 rounded-full border border-dashed border-surface-line px-3 py-1 text-xs font-semibold"><FolderPlus className="h-3 w-3" />Nova coleção</button>
+                <button type="button" onClick={() => { setNotice(''); setError(''); setNewCollection(''); }} className="inline-flex items-center gap-1 rounded-full border border-dashed border-surface-line px-3 py-1 text-xs font-semibold"><FolderPlus className="h-3 w-3" />Nova coleção</button>
               </>
             ) : null}
             {filtersActive ? <button type="button" className="text-xs font-semibold underline" onClick={() => { setQ(''); setDiscipline(''); setFavorite(false); setToMemorize(false); setCollectionId(''); }}>Limpar filtros</button> : null}
@@ -298,6 +387,9 @@ export function FormulaNotebook() {
         {!loading && !items.length ? (
           <Card className="bg-white p-8 text-center">
             <p className="font-semibold">{filtersActive ? 'Nada encontrado com esses filtros.' : scope === 'platform' ? 'O acervo da Lumina ainda está vazio.' : 'Seu caderno ainda está vazio.'}</p>
+            {!filtersActive && scope === 'mine' && summary?.platformAvailable ? (
+              <Button className="mt-4" variant="outline" onClick={() => setScope('platform')}><BookmarkPlus className="h-4 w-4" />Ver as {summary.platformAvailable} fórmulas do acervo</Button>
+            ) : null}
           </Card>
         ) : null}
 
@@ -314,9 +406,9 @@ export function FormulaNotebook() {
                 </div>
                 <h2 className="mt-3 font-bold">{f.name}</h2>
                 {f.topic ? <p className="text-xs text-graphite-500">{f.topic}</p> : null}
-                <code className="mt-3 block overflow-x-auto whitespace-pre-wrap rounded-xl bg-surface-card p-3 font-mono text-sm">{f.latex}</code>
+                <FormulaMath text={f.latex} className="my-3 rounded-xl bg-surface-card p-3" />
                 {f.isPlatform ? <p className="mt-2 text-[11px] text-graphite-400">Acervo Lumina</p> : null}
-                <Button size="sm" variant="outline" className="mt-auto pt-0" onClick={() => { setSelected(f); setAi(null); }}>Ver fórmula</Button>
+                <Button size="sm" variant="outline" className="mt-auto pt-0" onClick={() => { setSelected(f); setAi(null); setNotice(''); setError(''); }}>Ver fórmula</Button>
               </Card>
             </li>
           ))}
@@ -325,7 +417,8 @@ export function FormulaNotebook() {
 
       {selected ? (
         <Modal title={selected.name} onClose={() => setSelected(null)} wide>
-          <code className="block overflow-x-auto whitespace-pre-wrap rounded-xl bg-surface-card p-4 font-mono">{selected.latex}</code>
+          {feedback}
+          <FormulaMath text={selected.latex} className="rounded-xl bg-surface-card p-4 text-lg" />
           <div className="mt-4 space-y-3 text-sm">
             {[
               ['Disciplina', `${DISCIPLINE_LABEL[selected.discipline]}${selected.topic ? ` · ${selected.topic}` : ''}`],
@@ -345,7 +438,7 @@ export function FormulaNotebook() {
           <div className="mt-5 flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => void copyToClipboard(selected.latex).then((ok) => setNotice(ok ? 'Fórmula copiada.' : 'Não foi possível copiar.'))}><Copy className="h-4 w-4" />Copiar</Button>
             {selected.isPlatform && !isAdmin ? (
-              <Button size="sm" onClick={() => void act(() => apiCopyFormula(token(), selected.id), 'Fórmula salva no seu caderno.').then(() => setSelected(null))}><BookmarkPlus className="h-4 w-4" />Salvar no meu caderno</Button>
+              <Button size="sm" onClick={() => void act(() => apiCopyFormula(token(), selected.id), 'Fórmula salva no seu caderno.').then((ok) => ok && setSelected(null))}><BookmarkPlus className="h-4 w-4" />Salvar no meu caderno</Button>
             ) : null}
             {!selected.isPlatform ? (
               <>
@@ -356,7 +449,7 @@ export function FormulaNotebook() {
             {!selected.isPlatform || isAdmin ? (
               <>
                 <Button size="sm" variant="outline" onClick={() => { setForm({ title: 'Editar fórmula', initial: toPayload(selected), id: selected.id }); setSelected(null); }}><Pencil className="h-4 w-4" />Editar</Button>
-                <Button size="sm" variant="ghost" onClick={() => void act(() => apiDeleteFormula(token(), selected.id), 'Fórmula excluída.').then(() => setSelected(null))}><Trash2 className="h-4 w-4" />Excluir</Button>
+                <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(`Excluir "${selected.name}"? Isso não pode ser desfeito.`)) void act(() => apiDeleteFormula(token(), selected.id), 'Fórmula excluída.').then((ok) => ok && setSelected(null)); }}><Trash2 className="h-4 w-4" />Excluir</Button>
               </>
             ) : null}
           </div>
@@ -383,7 +476,7 @@ export function FormulaNotebook() {
             </div>
             {ai ? (
               <>
-                <div className="mt-3"><AiText text={ai.text} /></div>
+                <div className="mt-3 text-sm leading-relaxed"><RichMessage text={ai.text} /></div>
                 <p className="mt-2 text-xs text-graphite-400">{ai.disclaimer}</p>
               </>
             ) : null}
@@ -391,11 +484,14 @@ export function FormulaNotebook() {
         </Modal>
       ) : null}
 
+      {training ? <FormulaTraining items={items} onApply={applyTraining} onClose={() => setTraining(false)} /> : null}
+
       {form ? <FormulaForm title={form.title} initial={form.initial} canPublish={isAdmin} onSubmit={save} onClose={() => setForm(null)} /> : null}
 
       {newCollection !== null ? (
         <Modal title="Nova coleção de fórmulas" onClose={() => setNewCollection(null)}>
-          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void act(() => apiCreateCollection(token(), 'formulas', { name: newCollection.trim() }), 'Coleção criada.').then(() => setNewCollection(null)); }}>
+          {feedback}
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void act(() => apiCreateCollection(token(), 'formulas', { name: newCollection.trim() }), 'Coleção criada.').then((ok) => ok && setNewCollection(null)); }}>
             <label className="block text-sm font-semibold">Nome<input className={fieldClass} value={newCollection} maxLength={120} minLength={2} required onChange={(e) => setNewCollection(e.target.value)} placeholder="Ex.: Física — cinemática" /></label>
             <Button type="submit">Criar coleção</Button>
           </form>

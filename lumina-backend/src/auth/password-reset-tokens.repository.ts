@@ -42,10 +42,12 @@ export class PasswordResetTokenRepository {
     });
   }
 
-  markUsed(id: string, db: Db = this.prisma): Promise<PasswordResetToken> {
-    return db.passwordResetToken.update({
-      where: { id },
+  /** false quando outra requisição já usou o token. */
+  async markUsed(id: string, db: Db = this.prisma): Promise<boolean> {
+    const { count } = await db.passwordResetToken.updateMany({
+      where: { id, usedAt: null },
       data: { usedAt: new Date() },
     });
+    return count === 1;
   }
 }

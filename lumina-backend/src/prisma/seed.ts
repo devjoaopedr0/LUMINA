@@ -26,9 +26,9 @@ import type { SeedQuestion } from '../../prisma/seed-data/types';
  *    com um Workspace INSTITUTION público ("Banco de Questões Lumina"), onde
  *    qualquer usuário autenticado pode ler/responder, mas só o admin interno
  *    (com a permissão QUESTION_MANAGE) pode gerenciar conteúdo;
- *  - a conta do administrador do banco (admin@lumina.app / AdminLumina123),
+ *  - a conta do administrador do banco (admin@lumina.app, senha em SEED_ADMIN_PASSWORD),
  *    com workspace pessoal e cargo de administrador no banco;
- *  - uma conta demo (demo@lumina.app / DemoLumina123) com workspace pessoal,
+ *  - uma conta demo (demo@lumina.app, senha em SEED_DEMO_PASSWORD) com workspace pessoal,
  *    para testes manuais;
  *  - o catálogo de classificação: disciplinas, assuntos e provas;
  *  - as questões originais (criadas para o projeto) vinculadas ao banco,
@@ -47,12 +47,12 @@ const BANK_INSTITUTION_NAME = 'Lumina';
 const BANK_WORKSPACE_NAME = 'Banco de Questões Lumina';
 
 const ADMIN_EMAIL = 'admin@lumina.app';
-const ADMIN_PASSWORD = 'AdminLumina123';
+const ADMIN_PASSWORD_ENV = 'SEED_ADMIN_PASSWORD';
 const ADMIN_FIRST_NAME = 'Admin';
 const ADMIN_LAST_NAME = 'Lumina';
 
 const DEMO_EMAIL = 'demo@lumina.app';
-const DEMO_PASSWORD = 'DemoLumina123';
+const DEMO_PASSWORD_ENV = 'SEED_DEMO_PASSWORD';
 const DEMO_FIRST_NAME = 'Demo';
 const DEMO_LAST_NAME = 'Lumina';
 
@@ -93,7 +93,7 @@ function computeContentHash(question: SeedQuestion): string {
 async function ensureUser(
   prisma: PrismaClient,
   email: string,
-  password: string,
+  passwordEnv: string,
   firstName: string,
   lastName: string,
   username: string,
@@ -101,6 +101,11 @@ async function ensureUser(
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return existing;
+  }
+  // A senha só é necessária para criar a conta; nunca fica no código.
+  const password = process.env[passwordEnv] ?? '';
+  if (password.length < 12) {
+    throw new Error(`Defina ${passwordEnv} (mínimo de 12 caracteres) para criar ${email}.`);
   }
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
   return prisma.user.create({
@@ -394,7 +399,7 @@ async function main(): Promise<void> {
     const admin = await ensureUser(
       prisma,
       ADMIN_EMAIL,
-      ADMIN_PASSWORD,
+      ADMIN_PASSWORD_ENV,
       ADMIN_FIRST_NAME,
       ADMIN_LAST_NAME,
       'admin.lumina',
@@ -414,7 +419,7 @@ async function main(): Promise<void> {
     const demo = await ensureUser(
       prisma,
       DEMO_EMAIL,
-      DEMO_PASSWORD,
+      DEMO_PASSWORD_ENV,
       DEMO_FIRST_NAME,
       DEMO_LAST_NAME,
       'demo.lumina',

@@ -1,6 +1,6 @@
 # Usuários de teste (desenvolvimento)
 
-Contas para testar telas e funcionalidades por perfil, no ambiente local (`http://localhost:5174`, API em `http://localhost:3001`). **Só para desenvolvimento**: não use estas senhas em produção.
+Contas para testar telas e funcionalidades por perfil, no ambiente local (`http://localhost:5174`, API em `http://localhost:3001`). **As senhas não ficam no repositório**: guarde-as fora do Git, em `lumina-backend/.test-users.local.md`. Para criar contas que faltam, defina `TEST_USERS_PASSWORD` (escola), `SEED_ADMIN_PASSWORD` e `SEED_DEMO_PASSWORD` (seed principal).
 
 Recriar ou completar as contas da escola (idempotente, não troca senhas):
 
@@ -10,17 +10,17 @@ cd lumina-backend && npm run build && npm run seed:test-users
 
 ## Contas
 
-| Perfil | E-mail | Senha | Vínculos |
-|---|---|---|---|
-| Aluno independente | `aluno.teste@lumina.dev` | `Teste@1234` | aluno da turma "3º ano A" (do professor independente) |
-| Professor independente | `professor.teste@lumina.dev` | `Teste@1234` | Matemática; professor da turma "3º ano A" |
-| Direção | `diretor.teste@lumina.dev` | `Teste@1234` | diretora da "Escola Teste Lumina" |
-| Coordenação | `coordenador.teste@lumina.dev` | `Teste@1234` | coordenador da "Escola Teste Lumina" e da "Turma Teste 3A" |
-| Professor da escola | `professor.escola.teste@lumina.dev` | `Teste@1234` | Matemática; professor da "Turma Teste 3A" |
-| Aluno da escola | `aluno.escola.teste@lumina.dev` | `Teste@1234` | aluno da "Turma Teste 3A" (código `TESTE3A`) |
-| Administrador da plataforma | `admin.teste@lumina.dev` | `Teste@1234` | `ADMIN`: publica no acervo dos cadernos |
-| Gestor do banco de questões | `admin@lumina.app` | `AdminLumina123` (seed principal) | cargo "Administrador do Banco": edita questões do banco e valida as habilidades do ENEM |
-| Demonstração | `demo@lumina.app` | `DemoLumina123` (seed principal) | aluno com cadernos de exemplo |
+| Perfil | E-mail | Vínculos |
+|---|---|---|
+| Aluno independente | `aluno.teste@lumina.dev` | aluno da turma "3º ano A" (do professor independente) |
+| Professor independente | `professor.teste@lumina.dev` | Matemática; professor da turma "3º ano A" |
+| Direção | `diretor.teste@lumina.dev` | diretora da "Escola Teste Lumina" |
+| Coordenação | `coordenador.teste@lumina.dev` | coordenador da "Escola Teste Lumina" e da "Turma Teste 3A" |
+| Professor da escola | `professor.escola.teste@lumina.dev` | Matemática; professor da "Turma Teste 3A" |
+| Aluno da escola | `aluno.escola.teste@lumina.dev` | aluno da "Turma Teste 3A" (código `TESTE3A`) |
+| Administrador da plataforma | `admin.teste@lumina.dev` | `ADMIN`: publica no acervo dos cadernos |
+| Gestor do banco de questões | `admin@lumina.app` | cargo "Administrador do Banco": edita questões do banco e valida as habilidades do ENEM |
+| Demonstração | `demo@lumina.app` | aluno com cadernos de exemplo |
 
 As contas `.teste@lumina.dev` independentes foram criadas à mão; as da escola, pelo script `src/institutions/seed-test-users.ts`; `admin@lumina.app` e `demo@lumina.app`, pelo seed principal (`npm run prisma:seed`).
 

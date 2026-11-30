@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { StudyActivityType, StudyArea, StudyTaskStatus, TopicMasteryStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { SCHEDULE_CONTEXT_GUIDANCE } from '../ai/luminia-persona';
 import { CutoffsService } from '../cutoffs/cutoffs.service';
+import { EmailService } from '../mailer/email.service';
 import { QuestionsService } from '../questions/questions.service';
 import { isReviewDayDue } from '../questions/review-day';
 import type { QuestionResponseDto } from '../questions/dto/question-response.dto';
@@ -44,6 +45,9 @@ const HIGH_INCIDENCE = 60;
 /** Dias parado a partir dos quais isso vira motivo dito ao aluno. */
 const STALE_DAYS = 14;
 const DIAGNOSTIC_QUESTIONS_PER_AREA = 5;
+/** Para valer como diagnóstico feito: respostas mínimas nas últimas 3 horas. */
+const DIAGNOSTIC_MIN_ANSWERS = 5;
+const DIAGNOSTIC_WINDOW_MS = 3 * 3600_000;
 const CATCH_ALL_TOPIC_NAME = 'Geral';
 /** Brasília está 3 horas atrás do UTC (sem horário de verão). */
 const BRAZIL_UTC_OFFSET_HOURS = 3;
@@ -128,6 +132,7 @@ export class ScheduleInsightsService {
     private readonly schedules: SchedulesService,
     private readonly questions: QuestionsService,
     private readonly cutoffs: CutoffsService,
+    @Optional() private readonly emails?: EmailService,
   ) {}
 
   /** Subject (banco de questões) de cada matéria do cronograma que tem
@@ -559,6 +564,20 @@ export class ScheduleInsightsService {
     }
 
     return { recommended: masteryCount === 0 && areas.length > 0, areas };
+  }
+
+  /**
+   * O diagnóstico acontece na tela, então é ela que avisa quando termina.
+   * Aqui confirmamos que há respostas de verdade, e o aviso sai uma vez só.
+   */
+  async completeDiagnostic(userId: string, now = new Date()): Promise<{ registered: boolean }> {
+    const [schedule, answers] = await Promise.all([
+      this.repo.findScheduleByUserId(userId),
+      this.prisma.questionAttempt.count({ where: { userId, createdAt: { gte: new Date(now.getTime() - DIAGNOSTIC_WINDOW_MS) } } }),
+    ]);
+    if (!schedule || answers < DIAGNOSTIC_MIN_ANSWERS) return { registered: false };
+    await this.emails?.enqueue({ kind: 'diagnostic_completed', userId, dedupeKey: `diagnostic:${userId}` });
+    return { registered: true };
   }
 }
 

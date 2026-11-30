@@ -49,6 +49,23 @@ describe('BillingService.handleAsaasWebhook', () => {
     expect(prisma.paymentWebhookEvent.create).not.toHaveBeenCalled();
   });
 
+  it('pede o e-mail só depois de gravar a assinatura, e o evento repetido não pede de novo', async () => {
+    const prisma = makePrisma();
+    prisma.subscription.findUnique.mockResolvedValue({ id: 'local-1', userId: 'aluna-1', status: SubscriptionStatus.PENDING, billingCycle: 'MONTHLY', currentPeriodEnd: null, canceledAt: null, invoiceUrl: null });
+    const enqueue = vi.fn(async (_input: object) => {
+      expect(prisma.subscription.update).toHaveBeenCalledTimes(1);
+      return false; // fila fora do ar: o webhook conclui do mesmo jeito
+    });
+    const service = new BillingService(prisma as any, {} as any, {} as any, {} as any, { enqueue } as any);
+    const event = { id: 'evt_9', event: 'PAYMENT_CONFIRMED', payment: { id: 'pay_9', subscription: 'sub_1', dueDate: '2026-11-11' } };
+    expect(await service.handleAsaasWebhook('segredo-do-webhook', event, NOW)).toEqual({ received: true });
+    expect(enqueue).toHaveBeenCalledWith({ kind: 'payment_confirmed', userId: 'aluna-1', dedupeKey: 'payment:pay_9', refs: { subscriptionId: 'local-1', paymentId: 'pay_9' } });
+
+    prisma.paymentWebhookEvent.findUnique.mockResolvedValue({ id: 'event-row-1', processedAt: NOW });
+    expect(await service.handleAsaasWebhook('segredo-do-webhook', event, NOW)).toEqual({ received: true, duplicate: true });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
   it('grava o evento, ativa a assinatura e marca como processado', async () => {
     const prisma = makePrisma();
     prisma.subscription.findUnique.mockResolvedValue({ id: 'local-1', status: SubscriptionStatus.PENDING, billingCycle: 'MONTHLY', currentPeriodEnd: null, canceledAt: null, invoiceUrl: 'https://www.asaas.com/i/1' });
