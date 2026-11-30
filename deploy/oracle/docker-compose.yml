@@ -1,0 +1,62 @@
+# API e túnel da Cloudflare em um servidor (docs/DEPLOY_CLOUDFLARE.md).
+# Nenhuma porta é aberta: só o túnel alcança a API, pela rede interna.
+#
+#   docker compose up -d --build
+name: lumina
+
+services:
+  api:
+    build: ../../lumina-backend
+    image: lumina-api
+    init: true
+    restart: unless-stopped
+    environment:
+      # Repassa do .env só o que a API usa: o token do túnel fica de fora.
+      NODE_ENV: production
+      PORT: "3001"
+      DATABASE_URL: ${DATABASE_URL:?preencha no .env}
+      PROXY_SECRET: ${PROXY_SECRET:?preencha no .env}
+      CORS_ORIGIN: ${SITE_URL:?preencha no .env}
+      FRONTEND_URL: ${SITE_URL}
+      GOOGLE_CALLBACK_URL: ${SITE_URL}/api/auth/google/callback
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?preencha no .env}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?preencha no .env}
+      JWT_SECRET: ${JWT_SECRET:?preencha no .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?preencha no .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-600}
+    env_file:
+      # IA, busca, e-mails e pagamentos. Opcional.
+      - path: api.env
+        required: false
+    volumes:
+      - provas:/app/.cache
+    networks: [interna]
+    mem_limit: ${API_MEMORY:-1g}
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.7
+    command: tunnel --no-autoupdate run
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?preencha no .env}
+    depends_on: [api]
+    networks: [interna]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+
+networks:
+  interna:
+
+volumes:
+  provas:

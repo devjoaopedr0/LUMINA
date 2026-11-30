@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 import { ArrowLeft, DoorClosed, DoorOpen, LogOut, Pause, Play, Timer } from 'lucide-react';
-import { API_URL } from '@/lib/config';
+import { socketFor } from '@/lib/config';
 import { getAccessToken } from '@/lib/auth';
 import {
   ApiError,
@@ -28,7 +28,8 @@ function useClassLive(classId: string | undefined, onChanged: () => void) {
     let socket: Socket | null = null;
     const poll = setInterval(() => { if (!connected) cb.current(); }, 15_000);
     if (getAccessToken()) {
-      socket = io(`${API_URL}/classes`, { auth: (send) => send({ token: getAccessToken() }), transports: ['websocket', 'polling'] });
+      const { url, path } = socketFor('/classes');
+      socket = io(url, { path, auth: (send) => send({ token: getAccessToken() }), transports: ['websocket', 'polling'] });
       socket.on('connect', () => { connected = true; socket?.emit('class:watch', { classId }); cb.current(); });
       socket.on('disconnect', () => { connected = false; });
       socket.on('class-session:changed', (p: { classId?: string }) => { if (p?.classId === classId) cb.current(); });

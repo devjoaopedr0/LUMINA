@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { API_URL } from '@/lib/config';
+import { socketFor } from '@/lib/config';
 import { getAccessToken } from '@/lib/auth';
 
 /** Sem socket (rede corporativa, servidor reiniciando), busca a cada 15 s. */
@@ -35,7 +35,9 @@ export function useGroupRoomsLive(groupId: string | undefined, onChanged: () => 
 
     if (getAccessToken()) {
       // Função: cada (re)conexão leva o token atual — ele é renovado a cada 15 min.
-      socket = io(`${API_URL}/groups`, {
+      const { url, path } = socketFor('/groups');
+      socket = io(url, {
+        path,
         auth: (send) => send({ token: getAccessToken() }),
         transports: ['websocket', 'polling'],
         reconnectionDelayMax: 10_000,
