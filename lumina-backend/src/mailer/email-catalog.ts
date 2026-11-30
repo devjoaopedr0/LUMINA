@@ -101,6 +101,8 @@ export const EMAIL_RULES = {
   staleLockMinutes: 5,
   /** Chave inválida ou sem créditos: espera sem gastar tentativas. */
   configurationDelayMinutes: 60,
+  /** Cota do serviço esgotada: nova conferência. */
+  quotaDelayMinutes: 60,
   batchSize: 20,
   pollSeconds: 30,
   retentionDays: 180,

@@ -1,12 +1,13 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isEmail } from 'class-validator';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { SharedLimitsService } from '../common/shared-limits.service';
 import { PrismaService } from '../database/prisma.service';
 import { EMAIL_CATALOG, EmailKind, EmailRefs, EmailSender, PreferenceKey } from './email-catalog';
 import { EmailConfig, readEmailConfig } from './email-config';
-import { EmailProvider, EmailProviderError, createEmailProvider } from './email-provider';
+import { EmailProvider, EmailProviderError, EmailRoute, createEmailProvider } from './email-provider';
 import { EmailContent, appLink, renderEmail } from './email-template';
 import { createUnsubscribeToken } from './unsubscribe-token';
 
@@ -25,6 +26,7 @@ interface DeliverInput {
   sender: EmailSender;
   to: string;
   content: EmailContent;
+  route?: EmailRoute;
   /** Só em não essenciais: gera os links de descadastro e preferências. */
   unsubscribe?: { userId: string; key: PreferenceKey };
 }
@@ -53,13 +55,19 @@ export class EmailService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    @Optional() private readonly limits?: SharedLimitsService,
   ) {
     this.config = readEmailConfig((key) => this.configService.get(key));
     this.provider = this.createProvider();
   }
 
   protected createProvider(): EmailProvider | null {
-    return createEmailProvider(this.config);
+    return createEmailProvider(
+      this.config,
+      process.env,
+      async (key, max, windowMs) => (await this.limits?.take(key, max, windowMs)) ?? null,
+      (message) => this.logger.warn(message),
+    );
   }
 
   onModuleInit() {
@@ -107,9 +115,11 @@ export class EmailService implements OnModuleInit {
    */
   async sendDirect(kind: 'email_verification' | 'password_reset', to: string, content: EmailContent): Promise<void> {
     const idempotencyKey = randomUUID();
+    // Vale para todas as tentativas: depois de uma falha sem resposta, não troca de serviço.
+    const route: EmailRoute = { provider: null, save: async (provider) => { route.provider = provider; } };
     for (let attempt = 0; ; attempt += 1) {
       try {
-        await this.deliver({ idempotencyKey, kind, category: 'ESSENTIAL', sender: 'notifications', to, content });
+        await this.deliver({ idempotencyKey, kind, category: 'ESSENTIAL', sender: 'notifications', to, content, route });
         return;
       } catch (error) {
         const retryable = error instanceof EmailProviderError && (error.failure === 'transient' || error.failure === 'ambiguous');
@@ -122,7 +132,7 @@ export class EmailService implements OnModuleInit {
   async deliver(input: DeliverInput): Promise<{ messageId: string | null }> {
     if (!this.provider) throw new EmailProviderError('configuration', 'disabled');
     // Arquivo local e testes aceitam contas de demonstração; envio real, não.
-    const real = this.provider.name === 'brevo' || this.provider.name === 'resend';
+    const real = this.provider.name !== 'preview' && this.provider.name !== 'null';
     if (real && !isDeliverable(input.to, this.config.blockedDomains)) throw new EmailProviderError('permanent', 'invalid_recipient');
     const { subject, html, text } = renderEmail(input.content, {
       supportEmail: this.config.replyTo,
@@ -143,6 +153,7 @@ export class EmailService implements OnModuleInit {
       subject,
       html,
       text,
+      route: input.route,
     });
   }
 

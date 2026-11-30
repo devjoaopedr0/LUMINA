@@ -28,6 +28,7 @@ model User {
   authSessions               AuthSession[]
   emailPreference            EmailPreference?
   emailMessages              EmailMessage[]
+  pendingUploads             PendingUpload[]
   classMemberships           ClassMember[]
   classesTeaching            ClassTeacher[]
   coordinatedClasses         Class[]                     @relation("ClassCoordinator")
@@ -3250,6 +3251,8 @@ model EmailMessage {
   /// Código curto do motivo (falha ou descarte), sem dado pessoal.
   reason            String?            @db.VarChar(80)
   providerMessageId String?            @map("provider_message_id") @db.VarChar(200)
+  /// Serviço da primeira tentativa (modo com dois serviços).
+  provider          String?            @db.VarChar(20)
   sentAt            DateTime?          @map("sent_at")
   createdAt         DateTime           @default(now()) @map("created_at")
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -3275,6 +3278,45 @@ model EmailCampaign {
   createdAt   DateTime @default(now()) @map("created_at")
 
   @@map("email_campaigns")
+}
+
+/// Contadores iguais para todas as instâncias: limites, cotas e tarefas.
+model SharedCounter {
+  key       String   @id @db.VarChar(200)
+  count     Int
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("shared_counters")
+}
+
+/// Sem uso: criada para enviar arquivos em partes na Vercel (plano abandonado em
+/// 30/11/2026). Fica aqui porque a migration já foi aplicada.
+model PendingUpload {
+  id         String              @id @default(uuid()) @db.Uuid
+  userId     String              @map("user_id") @db.Uuid
+  /// Rota que vai usar o conteúdo.
+  target     String              @db.VarChar(200)
+  totalBytes Int                 @map("total_bytes")
+  expiresAt  DateTime            @map("expires_at")
+  createdAt  DateTime            @default(now()) @map("created_at")
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parts      PendingUploadPart[]
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("pending_uploads")
+}
+
+/// Sem uso, como PendingUpload.
+model PendingUploadPart {
+  uploadId String        @map("upload_id") @db.Uuid
+  index    Int
+  data     Bytes
+  upload   PendingUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  @@id([uploadId, index])
+  @@map("pending_upload_parts")
 }
 
 enum EmailCategory {

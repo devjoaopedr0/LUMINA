@@ -10,6 +10,8 @@ export default defineConfig({
     seed: "tsx src/prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // As migrations travam no "Transaction pooler" (porta 6543). Se DATABASE_URL
+    // usar essa porta, DIRECT_URL aponta para o "Session pooler" (porta 5432).
+    url: process.env["DIRECT_URL"] || process.env["DATABASE_URL"],
   },
 });
