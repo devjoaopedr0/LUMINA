@@ -25,6 +25,10 @@ export default defineConfig({
     // passaram do default de 5s só de latência acumulada + bcrypt — não é
     // flakiness, é o custo real de bater num banco remoto.
     testTimeout: 20000,
+    // Cada e2e sobe a aplicação inteira. Com muitos em paralelo e pouca memória
+    // livre, a preparação passava do tempo limite. Para usar mais processos:
+    // npx vitest run --maxWorkers=4
+    maxWorkers: 2,
   },
   plugins: [swc.vite()],
 });
