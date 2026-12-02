@@ -3280,6 +3280,24 @@ model EmailCampaign {
   @@map("email_campaigns")
 }
 
+/// Registro de acesso (Marco Civil, art. 15): data, hora e IP, por 6 meses.
+/// Sem relação com User: continua depois que a conta é excluída.
+model AccessLog {
+  id        BigInt   @id @default(autoincrement())
+  userId    String   @map("user_id") @db.Uuid
+  ip        String   @db.VarChar(45)
+  /// login, signup, refresh, google ou activity.
+  event     String   @db.VarChar(20)
+  /// Hora cheia para o uso comum (uma linha por hora); o próprio instante nas entradas.
+  bucket    DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([userId, ip, event, bucket])
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("access_logs")
+}
+
 /// Contadores iguais para todas as instâncias: limites, cotas e tarefas.
 model SharedCounter {
   key       String   @id @db.VarChar(200)
