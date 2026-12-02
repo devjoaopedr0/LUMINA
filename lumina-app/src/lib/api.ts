@@ -3271,6 +3271,22 @@ export const apiAskMaterials = (token: string, payload: { question: string; clas
   request('/materials/ask', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiMaterialQuestions = (token: string, id: string, payload: { count?: number; pages?: number[] }): Promise<{ questions: import("@/lib/materials").DraftQuestion[]; subjectId: string | null; topicId: string | null }> =>
   request(`/materials/${id}/questions`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+/** Cópia dos dados da conta (LGPD), como arquivo para baixar. */
+export async function apiDownloadMyData(token: string): Promise<{ url: string; fileName: string }> {
+  const response = await fetch(`${API_URL}/users/me/export`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(response.status, body?.message ?? 'Não foi possível baixar seus dados agora.');
+  }
+  // O cabeçalho com o nome do arquivo não chega quando a API está em outra origem.
+  const fileName = `lumina-meus-dados-${new Date().toISOString().slice(0, 10)}.json`;
+  return { url: URL.createObjectURL(await response.blob()), fileName };
+}
+
+/** Exclui a conta de aluno. Não pode ser desfeito. */
+export const apiDeleteAccount = (token: string, payload: { confirmation: string; password?: string }): Promise<void> =>
+  request('/users/me/delete', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+
 /** Baixa o PDF do material pelo backend (exige o token) e devolve um blob URL. */
 export async function apiMaterialFileUrl(token: string, id: string): Promise<string> {
   const response = await fetch(`${API_URL}/materials/${id}/file`, { headers: { Authorization: `Bearer ${token}` } });

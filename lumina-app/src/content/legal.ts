@@ -15,13 +15,6 @@ export const CURRENT_TERMS_VERSION = '2026-11-17';
 
 export const LEGAL_ENTITY: { name?: string; cnpj?: string; address?: string; contactEmail?: string } = {};
 
-/** "Fulano, CNPJ X, com sede em Y" com só o que estiver preenchido. */
-function controllerName(): string | null {
-  const { name, cnpj, address } = LEGAL_ENTITY;
-  if (!name) return null;
-  return [name, cnpj && `CNPJ ${cnpj}`, address && `com sede em ${address}`].filter(Boolean).join(', ');
-}
-
 const contactChannel = LEGAL_ENTITY.contactEmail
   ? `pelo e-mail ${LEGAL_ENTITY.contactEmail}`
   : 'pelos canais de atendimento da Lumina';
@@ -37,8 +30,6 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
-const controller = controllerName();
-
 export const TERMS_OF_USE: LegalDocument = {
   slug: 'termos',
   title: 'Termos de Uso',
@@ -46,7 +37,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       title: '1. Quem somos e o que é a Lumina',
       paragraphs: [
-        `A Lumina é uma plataforma de estudos para o ENEM e vestibulares${controller ? `, operada por ${controller}` : ''}. Ela reúne banco de questões, simulados, correção de redação, cronograma, flashcards, turmas e a assistente LuminIA.`,
+        `A Lumina é uma plataforma de estudos para o ENEM e vestibulares. Ela reúne banco de questões, simulados, correção de redação, cronograma, flashcards, turmas e a assistente LuminIA.`,
         'Ao criar uma conta ou usar a plataforma, você concorda com estes Termos e com a Política de Privacidade. Se não concordar, não use a Lumina.',
       ],
     },
@@ -120,9 +111,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       title: '1. Controlador e contato',
       paragraphs: [
-        controller
-          ? `O controlador dos seus dados pessoais é ${controller}. Dúvidas sobre o tratamento dos seus dados podem ser enviadas ${contactChannel}.`
-          : `O controlador dos seus dados pessoais é a equipe responsável pela Lumina. Dúvidas sobre o tratamento dos seus dados podem ser enviadas ${contactChannel}.`,
+        `O controlador dos seus dados pessoais é a equipe responsável pela Lumina. Dúvidas sobre o tratamento dos seus dados podem ser enviadas ${contactChannel}.`,
         'Quando você usa a Lumina por meio de uma escola ou cursinho, a instituição também decide sobre parte do uso dos seus dados (por exemplo, turmas e relatórios de desempenho).',
       ],
     },

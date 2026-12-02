@@ -33,6 +33,7 @@ import { PlansModule } from './plans/plans.module';
 import { GroupsModule } from './groups/groups.module';
 import { FlashcardsModule } from './flashcards/flashcards.module';
 import { HealthModule } from './health/health.module';
+import { PrivacyModule } from './privacy/privacy.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { HealthModule } from './health/health.module';
     NotificationsModule,
     ClassRoomsModule,
     HealthModule,
+    PrivacyModule,
   ],
   providers: [
     RateLimitMiddleware,
