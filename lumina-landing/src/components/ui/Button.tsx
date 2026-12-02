@@ -2,7 +2,7 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-export const buttonVariants = cva(
+const baseVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
@@ -28,12 +28,19 @@ export const buttonVariants = cva(
   }
 );
 
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+type Variants = VariantProps<typeof baseVariants> & { className?: string };
+
+/**
+ * Classes do botão, já com os conflitos resolvidos: o `className` de quem usa
+ * vence a variante (sem isso, `bg-transparent` e o `bg-white` do contorno
+ * disputavam pela ordem do CSS, e o botão ficava branco sobre branco).
+ */
+export const buttonVariants = ({ variant, size, className }: Variants = {}) => cn(baseVariants({ variant, size }), className);
+
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof baseVariants> {}
 
 export function Button({ className, variant, size, ...props }: ButtonProps) {
   return (
-    <button className={cn(buttonVariants({ variant, size, className }))} {...props} />
+    <button className={buttonVariants({ variant, size, className })} {...props} />
   );
 }

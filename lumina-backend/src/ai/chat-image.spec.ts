@@ -8,6 +8,9 @@ import { AiService } from './ai.service';
 import { luminiaSystemPrompt } from './luminia-persona';
 
 const IMG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+/** Métodos internos que os testes substituem. */
+type Internals = { callChain: (...args: unknown[]) => Promise<unknown>; callOpenRouter: (...args: unknown[]) => Promise<unknown> };
+const internals = (ai: AiService) => ai as unknown as Internals;
 const service = (env: Record<string, string>) => new AiService({ get: (k: string) => env[k] } as unknown as ConfigService);
 const dto = (over: Partial<AiChatRequestDto> = {}) =>
   ({ message: { role: 'user', content: 'Me ajuda com esta questão?' }, history: [{ role: 'user', content: 'oi' }], ...over }) as AiChatRequestDto;
@@ -15,7 +18,7 @@ const dto = (over: Partial<AiChatRequestDto> = {}) =>
 describe('chat com imagem', () => {
   it('vai para a cadeia de visão, com histórico e contexto', async () => {
     const ai = service({ AI_PROVIDER: 'openrouter', AI_VISION_MODELS: 'gemini:gemini-3.5-flash-lite' });
-    const chain = vi.spyOn(ai as never, 'callChain' as never).mockResolvedValue({ text: 'É uma questão de função afim.', model: 'gemini:x' } as never);
+    const chain = vi.spyOn(internals(ai), 'callChain').mockResolvedValue({ text: 'É uma questão de função afim.', model: 'gemini:x' });
     const r = await ai.sendMessage(dto({ image: IMG }), 'CONTEXTO', 'Ana');
     expect(r).toEqual({ message: 'É uma questão de função afim.' });
     const [refs, provider, message, , options, history, context] = (chain.mock.calls[0] as unknown[]) as [string[], string, unknown, string, { imageDataUrl: string }, unknown[], string];
@@ -30,7 +33,7 @@ describe('chat com imagem', () => {
   it('sem imagem, o chat segue o caminho de sempre', async () => {
     const ai = service({ AI_PROVIDER: 'openrouter', AI_VISION_MODELS: 'gemini:gemini-3.5-flash-lite' });
     const chain = vi.spyOn(ai as never, 'callChain' as never);
-    const open = vi.spyOn(ai as never, 'callOpenRouter' as never).mockResolvedValue({ message: 'oi' } as never);
+    const open = vi.spyOn(internals(ai), 'callOpenRouter').mockResolvedValue({ message: 'oi' });
     await ai.sendMessage(dto());
     expect(chain).not.toHaveBeenCalled();
     expect(open).toHaveBeenCalled();

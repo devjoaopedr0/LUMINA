@@ -1,7 +1,7 @@
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Reveal } from "@/components/ui/Reveal";
 import { buttonVariants } from "@/components/ui/Button";
-import { APP_URL } from "@/lib/config";
+import { APP_URL, CONTACT_EMAIL } from "@/lib/config";
 
 export function FinalCta() {
   return (
@@ -33,14 +33,14 @@ export function FinalCta() {
                 <ArrowRight className="h-4 w-4" />
               </a>
               <a
-                href="#faq"
+                href={CONTACT_EMAIL ? `mailto:${CONTACT_EMAIL}` : "#faq"}
                 className={buttonVariants({
                   size: "lg",
                   variant: "outline",
                   className: "border-white/15 bg-transparent text-white hover:border-white/30",
                 })}
               >
-                Falar com a equipe
+                {CONTACT_EMAIL ? "Falar com a equipe" : "Perguntas frequentes"}
               </a>
             </div>
           </div>

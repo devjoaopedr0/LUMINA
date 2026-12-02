@@ -64,7 +64,7 @@ Anote **todos** os registros atuais antes de mudar qualquer coisa. Mudanças de 
 2. Adicione o domínio e publique **exatamente** os registros do painel: verificação, DKIM e, se ele pedir, SPF e DMARC. Os registros de DKIM do Zoho e da Brevo ficam em nomes diferentes, então um não substitui o outro.
 3. Espere o painel mostrar o domínio como autenticado e verifique os três remetentes.
 4. Desligue o rastreamento de abertura e de cliques (motivo em [EMAILS.md](EMAILS.md)).
-5. Crie uma **chave de API** (não é a senha SMTP) só para o servidor. Cadastre-a em `BREVO_API_KEY`, no painel da hospedagem. Nunca a coloque no código, no `render.yaml`, em variáveis `VITE_*`, em prints ou em conversas. Se ela vazar, revogue e crie outra.
+5. Crie uma **chave de API** (não é a senha SMTP) só para o servidor. Cadastre-a em `BREVO_API_KEY`, no `api.env` do servidor ([DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md)). Nunca a coloque no código, no `.env` do repositório, em variáveis `VITE_*`, em prints ou em conversas. Se ela vazar, revogue e crie outra.
 6. Veja se a conta bloqueia chamadas por IP. Se bloquear, libere os IPs de saída da API; o IP pode mudar em algumas hospedagens.
 
 ## SPF: um registro só
