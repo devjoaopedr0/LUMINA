@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent, type React
 import { ArrowLeft, CheckCircle2, LoaderCircle, Save, UploadCloud, UserRound, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AccountDataCard } from '@/components/AccountDataCard';
+import { InterestExportCard } from '@/components/InterestExportCard';
 import { CutoffTargetCard } from '@/components/CutoffTargetCard';
 import { EmailPreferencesCard } from '@/components/EmailPreferencesCard';
 import { Logo } from '@/components/Logo';
@@ -350,6 +351,7 @@ export function Profile() {
 
         <EmailPreferencesCard />
         <AccountDataCard />
+        <InterestExportCard />
       </main>
     </div>
   );

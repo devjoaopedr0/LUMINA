@@ -19,6 +19,7 @@ const Dashboard = lazy(() => import("@/pages/Dashboard").then((m) => ({ default:
 const SetPassword = lazy(() => import("@/pages/SetPassword").then((m) => ({ default: m.SetPassword })));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword })));
 const Unsubscribe = lazy(() => import("@/pages/Unsubscribe").then((m) => ({ default: m.Unsubscribe })));
+const Interest = lazy(() => import("@/pages/Interest").then((m) => ({ default: m.Interest })));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword").then((m) => ({ default: m.ResetPassword })));
 const ConfirmEmail = lazy(() => import("@/pages/ConfirmEmail").then((m) => ({ default: m.ConfirmEmail })));
 const QuestionBank = lazy(() => import("@/pages/QuestionBank").then((m) => ({ default: m.QuestionBank })));
@@ -102,6 +103,7 @@ function App() {
         <Route path="/privacidade" element={<LegalPage slug="privacidade" />} />
         <Route path="/esqueci-senha" element={<ForgotPassword />} />
         <Route path="/descadastrar" element={<Unsubscribe />} />
+        <Route path="/interesse" element={<Interest />} />
         <Route path="/redefinir-senha" element={<ResetPassword />} />
         <Route
           path="/confirmar-email"
