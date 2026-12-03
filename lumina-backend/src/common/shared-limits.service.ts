@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { isServerless } from './serverless';
 import { SlidingWindowLimiter } from '../mailer/sliding-window-limiter';
 
 const CLEANUP_EVERY_MS = 6 * 60 * 60_000;
@@ -22,7 +23,8 @@ export class SharedLimitsService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly prisma: PrismaService) {}
 
   onModuleInit() {
-    if (process.env.VITEST) return;
+    // Na Vercel, quem limpa é o JobsService.
+    if (process.env.VITEST || isServerless()) return;
     this.timer = setInterval(() => void this.cleanup().catch((error) => this.warn(error)), CLEANUP_EVERY_MS);
     this.timer.unref?.();
   }

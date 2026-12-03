@@ -332,5 +332,6 @@ export class GroupCommunicationController {
   // As rotas fixas das salas (`rooms/me`) vêm antes das do grupo (`:id`).
   controllers: [GroupRoomsController, GroupEngagementController, GroupCommunicationController, GroupsController],
   providers: [GroupsService, GroupRoomsService, GroupRoomEvents, GroupRoomsGateway, GroupEngagementService, GroupCommunicationService],
+  exports: [GroupRoomsService],
 })
 export class GroupsModule {}

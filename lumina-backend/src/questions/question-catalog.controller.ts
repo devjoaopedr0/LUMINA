@@ -105,9 +105,8 @@ export class QuestionCatalogController {
   @ApiOperation({ summary: 'PDF da prova para o visualizador embutido (servido pelo backend, com cache).' })
   @ApiResponse({ status: 404, description: 'Prova sem PDF ou não publicada.' })
   async getExamPaperPdf(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
-    const { path, size } = await this.paperImport.examPaperPdf(user, id);
+    const { path } = await this.paperImport.examPaperPdf(user, id);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Length', String(size));
     res.setHeader('Content-Disposition', 'inline; filename="prova.pdf"');
     // O cache fica no servidor; o navegador não guarda (a resposta exige login).
     res.setHeader('Cache-Control', 'no-store');

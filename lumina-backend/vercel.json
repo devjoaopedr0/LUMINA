@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --include=dev",
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "public",
+  "regions": ["gru1"],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 300,
+      "includeFiles": "{dist/vercel.bundle.cjs,node_modules/.prisma/client/**,node_modules/pdfjs-dist/legacy/build/{pdf,pdf.worker}.mjs,node_modules/@napi-rs/canvas*/**,node_modules/bcrypt/prebuilds/linux-x64/**}"
+    }
+  },
+  "crons": [{ "path": "/jobs/run", "schedule": "0 12 * * *" }],
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+}

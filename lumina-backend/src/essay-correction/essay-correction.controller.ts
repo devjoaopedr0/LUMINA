@@ -4,6 +4,7 @@ import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsString, MaxLength, M
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { sendFile } from '../common/send-file';
 import { UserWithProfile } from '../users/users.repository';
 import { EssayCorrectionService } from './essay-correction.service';
 
@@ -59,7 +60,7 @@ export class EssayScanController {
     const page = await this.service.getScanPage(user.id, id, index);
     res.setHeader('Content-Type', page.mimeType);
     res.setHeader('Cache-Control', 'private, max-age=300');
-    res.send(page.image);
+    await sendFile(res, page.image);
   }
 
   @Post(':id/retry')

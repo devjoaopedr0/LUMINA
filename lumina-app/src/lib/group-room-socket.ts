@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { socketFor } from '@/lib/config';
+import { API_SERVERLESS, socketFor } from '@/lib/config';
 import { getAccessToken } from '@/lib/auth';
 
 /** Sem socket (rede corporativa, servidor reiniciando), busca a cada 15 s. */
@@ -28,12 +28,16 @@ export function useGroupRoomsLive(groupId: string | undefined, onChanged: () => 
       if (stopped) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        callback.current();
+        // Com a aba escondida, não gasta requisições à toa.
+        if (!API_SERVERLESS || !document.hidden) callback.current();
         schedule();
       }, connected ? POLL_WITH_SOCKET_MS : POLL_WITHOUT_SOCKET_MS);
     };
 
-    if (getAccessToken()) {
+    const onVisible = () => { if (API_SERVERLESS && !document.hidden) callback.current(); };
+    document.addEventListener('visibilitychange', onVisible);
+
+    if (!API_SERVERLESS && getAccessToken()) {
       // Função: cada (re)conexão leva o token atual — ele é renovado a cada 15 min.
       const { url, path } = socketFor('/groups');
       socket = io(url, {
@@ -61,6 +65,7 @@ export function useGroupRoomsLive(groupId: string | undefined, onChanged: () => 
 
     return () => {
       stopped = true;
+      document.removeEventListener('visibilitychange', onVisible);
       if (timer) clearTimeout(timer);
       socket?.emit('group:unwatch');
       socket?.disconnect();

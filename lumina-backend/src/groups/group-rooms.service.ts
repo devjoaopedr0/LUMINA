@@ -8,6 +8,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { isServerless } from '../common/serverless';
 import { PrismaService } from '../database/prisma.service';
 import { SchedulesService } from '../schedules/schedules.service';
 import { displayName } from './group-rules';
@@ -68,7 +69,8 @@ export class GroupRoomsService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     // Nos testes não há banco de verdade; a varredura roda só no servidor.
-    if (process.env.VITEST) return;
+    // Na Vercel, quem chama é o JobsService.
+    if (process.env.VITEST || isServerless()) return;
     this.timer = setInterval(() => {
       this.sweep(new Date()).catch((error) => this.logger.warn(`Varredura das salas falhou: ${(error as Error).message}`));
     }, SWEEP_EVERY_MS);

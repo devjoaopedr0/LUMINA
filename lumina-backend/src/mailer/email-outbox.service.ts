@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { EmailMessage, EmailMessageStatus, Prisma, UserStatus } from '@prisma/client';
+import { isServerless } from '../common/serverless';
 import { PrismaService } from '../database/prisma.service';
 import { brtHour } from '../notifications/notification-rules';
 import { DEFAULT_PREFERENCES, EMAIL_RULES, EmailKind, EmailRefs, EmailSpec, emailSpec } from './email-catalog';
@@ -32,7 +33,7 @@ export class EmailOutboxService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    if (process.env.VITEST || !this.emails.queueEnabled) return;
+    if (process.env.VITEST || isServerless() || !this.emails.queueEnabled) return;
     const tick = () => this.run().catch((error) => this.logger.warn(`Fila de e-mails falhou: ${(error as { code?: string }).code ?? (error as Error).name}`));
     this.timer = setInterval(tick, EMAIL_RULES.pollSeconds * 1000);
     this.timer.unref?.();

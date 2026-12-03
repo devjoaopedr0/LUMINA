@@ -137,6 +137,26 @@ Use uma conta de teste antes de convidar alguém. **Se houver chaves de e-mail n
 - [ ] Nos logs, os limites usam o IP do visitante. Teste com duas redes diferentes e poucas requisições
 - [ ] Acompanhe por alguns dias as requisições do Worker, a memória (`docker stats`) e o disco
 
+## Variante: API na Vercel em vez da Oracle
+
+Opção em uso nos testes iniciais. O site e o app continuam no Worker; só a API muda de lugar.
+
+```
+Navegador ─► Cloudflare (Worker) ─► /api/... ─► Vercel (função) ─► Supabase
+```
+
+- **Vercel Hobby é só para uso pessoal, sem fins comerciais.** Com cobranças pelo Asaas, passe para o plano Pro ou para a Oracle. Permite um agendamento por dia e 4,5 MB por requisição: arquivos maiores vão em partes (`/uploads`).
+- **Sem socket:** as salas consultam a API a cada 15 s (só com a aba visível). O build do Worker já liga esse modo (`VITE_API_SERVERLESS`, padrão `true`). Ao voltar para a Oracle, defina `VITE_API_SERVERLESS=false` nas variáveis de build do Worker.
+- **Tarefas automáticas** (fila de e-mails, avisos, limpezas) rodam junto com as requisições e uma vez por dia pelo agendamento, que chama `/jobs/run` direto com o `CRON_SECRET`. É a única rota que a API aceita sem a chave do Worker.
+
+Passos:
+
+1. Na Vercel, importe o repositório com **Root Directory** `lumina-backend` e **Framework Preset** *Other*. O `lumina-backend/vercel.json` define o resto: instalação, `npm run build:vercel`, região `gru1`, rotas e agendamento.
+2. Em *Settings → Environments* (Production), cadastre as variáveis do `lumina-backend/.env.example`. No mínimo: `DATABASE_URL` (pooler na **porta 6543**), `DIRECT_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `PROXY_SECRET` (igual ao do Worker), `CRON_SECRET` (outro valor aleatório), as do Google, `CORS_ORIGIN` e `FRONTEND_URL` com o endereço do site. `LUMINA_SERVERLESS` é ligado pelo próprio `api/index.js`.
+3. Publique e copie o endereço de produção (`https://....vercel.app`).
+4. No Worker, cadastre a variável de execução `API_ORIGIN` com esse endereço, sem barra no fim, e deixe `vpc_services` desativado.
+5. Faça a conferência do passo 7. Aberto direto, o endereço da Vercel responde 403.
+
 ## Dia a dia
 
 - **Site e app:** cada merge na `main` publica tudo de novo.

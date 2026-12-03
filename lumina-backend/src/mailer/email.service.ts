@@ -51,6 +51,8 @@ export class EmailService implements OnModuleInit {
   private readonly provider: EmailProvider | null;
   /** Espera entre tentativas do envio direto (menor nos testes). */
   protected directRetryMs = 1500;
+  /** Na Vercel, o JobsService usa isto para processar a fila logo depois. */
+  onQueued: (() => void) | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -102,6 +104,7 @@ export class EmailService implements OnModuleInit {
         })),
         skipDuplicates: true,
       });
+      if (count) this.onQueued?.();
       return count;
     } catch (error) {
       this.logger.error(`Fila de e-mails indisponível (${inputs[0].kind}): ${(error as { code?: string }).code ?? (error as Error).name}`);
