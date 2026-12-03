@@ -110,5 +110,6 @@ export class ClassRoomsController {
   imports: [AuthModule, SchedulesModule],
   controllers: [ClassRoomsController],
   providers: [ClassRoomsService, ClassRoomEvents, ClassRoomsGateway],
+  exports: [ClassRoomsService],
 })
 export class ClassRoomsModule {}

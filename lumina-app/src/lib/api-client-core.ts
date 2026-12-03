@@ -18,6 +18,14 @@ interface ApiClientDependencies {
   setTokens: (accessToken: string, refreshToken: string) => void;
   clearTokens: () => void;
   fetch: typeof globalThis.fetch;
+  /** Corpos maiores que isto (em bytes) vão em partes; sem valor, vão inteiros. */
+  chunkAboveBytes?: number;
+}
+
+interface UploadTicket {
+  id: string;
+  partBytes: number;
+  parts: number;
 }
 
 type SessionExpiredListener = () => void;
@@ -58,7 +66,37 @@ export function createApiClient(dependencies: ApiClientDependencies) {
     }
   }
 
+  /**
+   * A Vercel recusa corpos acima de 4,5 MB. O conteúdo vai em partes, e a rota
+   * é chamada com o número do envio no lugar do corpo.
+   */
+  async function sendInParts(path: string, options: RequestInit, bytes: Uint8Array<ArrayBuffer>): Promise<RequestInit> {
+    const headers = options.headers as Record<string, string>;
+    const ticket = await request<UploadTicket>("/uploads", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ target: path.split("?")[0], totalBytes: bytes.length }),
+    });
+    for (let index = 0; index < ticket.parts; index += 1) {
+      const start = index * ticket.partBytes;
+      await request<void>(`/uploads/${ticket.id}/parts/${index}`, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/octet-stream" },
+        body: bytes.slice(start, start + ticket.partBytes),
+        signal: options.signal,
+      });
+    }
+    return { ...options, headers: { ...headers, "X-Upload-Id": ticket.id }, body: "{}" };
+  }
+
   async function request<T>(path: string, options: RequestInit = {}, isRetry = false): Promise<T> {
+    const limit = dependencies.chunkAboveBytes;
+    // Cada caractere ocupa até 3 bytes: textos pequenos nem precisam ser medidos.
+    if (limit && options.method === "POST" && typeof options.body === "string" && options.body.length * 3 > limit) {
+      const bytes = new TextEncoder().encode(options.body);
+      if (bytes.length > limit) return request<T>(path, await sendInParts(path, options, bytes));
+    }
+
     const response = await dependencies.fetch(`${dependencies.baseUrl}${path}`, {
       ...options,
       headers: { "Content-Type": "application/json", ...options.headers },

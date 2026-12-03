@@ -1,7 +1,9 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AccountType, ExamPaperStatus } from '@prisma/client';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isServerless } from '../common/serverless';
 import { PrismaService } from '../database/prisma.service';
 import { UserWithProfile } from '../users/users.repository';
 import { EnemImportService } from './import/enem/enem-import.service';
@@ -44,7 +46,8 @@ export function questionIdsByNumber(rows: { id: string; sourceId: string | null;
   return map;
 }
 
-const PDF_CACHE_DIR = join(__dirname, '..', '..', '.cache', 'exam-pdfs');
+/** Na Vercel só dá para gravar na pasta temporária (some com a instância). */
+const PDF_CACHE_DIR = isServerless() ? join(tmpdir(), 'exam-pdfs') : join(__dirname, '..', '..', '.cache', 'exam-pdfs');
 const INEP_PREFIX = 'https://download.inep.gov.br/';
 
 /**

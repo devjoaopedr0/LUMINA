@@ -3,6 +3,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { EssayCorrectionStatus, EssayLearningLevel, EssayScanStatus, Prisma } from '@prisma/client';
 import { EntitlementsService } from '../plans/entitlements.service';
 import { AiService } from '../ai/ai.service';
+import { runInBackground } from '../common/serverless';
 import { PrismaService } from '../database/prisma.service';
 import { countWords } from '../essays/essays.dto';
 import { EssayGradeResult, EssayGrader, GradeKnowledgeInfo, GRADER_PROMPT_VERSION, LlmCalibration, ValidatedLearningExample } from './grading/essay-grader';
@@ -99,7 +100,7 @@ export class EssayCorrectionService {
       },
       select: { id: true, status: true, createdAt: true },
     });
-    void this.processScan(scan.id);
+    runInBackground(this.processScan(scan.id));
     return scan;
   }
 
@@ -197,7 +198,7 @@ export class EssayCorrectionService {
     if (scan.status !== EssayScanStatus.FAILED) throw new ConflictException('Só dá para repetir uma leitura que falhou.');
     if (!scan.pages.length) throw new ConflictException('As fotos desta digitalização foram apagadas. Envie uma foto nova.');
     await this.prisma.essayScan.update({ where: { id }, data: { status: EssayScanStatus.PROCESSING, errorMessage: null } });
-    void this.processScan(id);
+    runInBackground(this.processScan(id));
     return { id, status: EssayScanStatus.PROCESSING };
   }
 

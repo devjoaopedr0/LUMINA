@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { isServerless } from '../common/serverless';
 import { PrismaService } from '../database/prisma.service';
 import { NotificationsService } from './notifications.service';
 import { NOTIFICATION_RULES, assessmentLabel, brtDayEnd, brtDayStart, formatDue, isReviewHour, reviewNotice } from './notification-rules';
@@ -19,7 +20,8 @@ export class NotificationSchedulerService implements OnModuleInit, OnModuleDestr
   ) {}
 
   onModuleInit() {
-    if (process.env.VITEST) return;
+    // Na Vercel, quem chama é o JobsService.
+    if (process.env.VITEST || isServerless()) return;
     const tick = () => this.run(new Date()).catch((error) => this.logger.warn(`Notificações automáticas falharam: ${(error as Error).message}`));
     this.timer = setInterval(tick, NOTIFICATION_RULES.sweepEveryMinutes * 60_000);
     this.timer.unref?.();

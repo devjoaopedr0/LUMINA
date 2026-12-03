@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 import { ArrowLeft, DoorClosed, DoorOpen, LogOut, Pause, Play, Timer } from 'lucide-react';
-import { socketFor } from '@/lib/config';
+import { API_SERVERLESS, socketFor } from '@/lib/config';
 import { getAccessToken } from '@/lib/auth';
 import {
   ApiError,
@@ -26,15 +26,18 @@ function useClassLive(classId: string | undefined, onChanged: () => void) {
     if (!classId) return;
     let connected = false;
     let socket: Socket | null = null;
-    const poll = setInterval(() => { if (!connected) cb.current(); }, 15_000);
-    if (getAccessToken()) {
+    // Com a aba escondida, não gasta requisições à toa.
+    const poll = setInterval(() => { if (!connected && !(API_SERVERLESS && document.hidden)) cb.current(); }, 15_000);
+    const onVisible = () => { if (API_SERVERLESS && !document.hidden) cb.current(); };
+    document.addEventListener('visibilitychange', onVisible);
+    if (!API_SERVERLESS && getAccessToken()) {
       const { url, path } = socketFor('/classes');
       socket = io(url, { path, auth: (send) => send({ token: getAccessToken() }), transports: ['websocket', 'polling'] });
       socket.on('connect', () => { connected = true; socket?.emit('class:watch', { classId }); cb.current(); });
       socket.on('disconnect', () => { connected = false; });
       socket.on('class-session:changed', (p: { classId?: string }) => { if (p?.classId === classId) cb.current(); });
     }
-    return () => { clearInterval(poll); socket?.disconnect(); };
+    return () => { clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); socket?.disconnect(); };
   }, [classId]);
 }
 

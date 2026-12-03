@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { sendFile } from '../common/send-file';
 import { UserWithProfile } from '../users/users.repository';
 import { AskMaterialsDto, CreateMaterialDto, GenerateQuestionsDto, ListMaterialsQueryDto, SearchMaterialsQueryDto } from './materials.dto';
 import { MaterialsService } from './materials.service';
@@ -45,7 +46,7 @@ export class MaterialsController {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(title)}.pdf"`);
-    res.send(buffer);
+    await sendFile(res, buffer);
   }
 
   @Post(':id/questions')

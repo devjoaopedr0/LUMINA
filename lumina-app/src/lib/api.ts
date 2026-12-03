@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/config";
+import { API_SERVERLESS, API_URL } from "@/lib/config";
 import { clearTokens, getRefreshToken, setTokens } from "@/lib/auth";
 import { ApiError, createApiClient } from "@/lib/api-client-core";
 import {
@@ -60,6 +60,7 @@ const apiClient = createApiClient({
   setTokens,
   clearTokens,
   fetch: (...args) => fetch(...args),
+  chunkAboveBytes: API_SERVERLESS ? 3_500_000 : undefined,
 });
 
 export const onSessionExpired = apiClient.onSessionExpired;

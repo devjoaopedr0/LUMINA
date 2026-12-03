@@ -5,6 +5,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, 
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { sendFile } from '../../common/send-file';
 import { UserWithProfile } from '../../users/users.repository';
 import { AnswerSheetScanService } from './answer-sheet-scan.service';
 
@@ -105,7 +106,7 @@ export class AnswerSheetController {
     const image = await this.service.getImage(user.id, id);
     res.setHeader('Content-Type', image.mime);
     res.setHeader('Cache-Control', 'private, max-age=300');
-    res.send(image.bytes);
+    await sendFile(res, image.bytes);
   }
 
   @Get('batches/:id/pdf')
@@ -113,7 +114,7 @@ export class AnswerSheetController {
     const pdf = await this.service.getBatchPdf(user.id, id);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="cartoes-${id.slice(0, 8)}.pdf"`);
-    res.send(pdf);
+    await sendFile(res, pdf);
   }
 
   @Post('batches/:id/confirm')

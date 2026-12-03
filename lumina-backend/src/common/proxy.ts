@@ -17,10 +17,13 @@ export function isFromProxy(headers: IncomingHttpHeaders, secret: string | undef
   return Boolean(secret) && typeof key === 'string' && timingSafeEqual(digest(key), digest(secret as string));
 }
 
+/** Única rota chamada sem o Worker: o agendamento da Vercel. Ela exige o CRON_SECRET. */
+const DIRECT_PATHS = new Set(['GET /jobs/run']);
+
 /** Recusa quem não veio pelo Worker. Precisa ser o primeiro da fila. */
 export function proxyGuard(secret: string | undefined) {
   return (request: Request, response: Response, next: NextFunction): void => {
-    if (!secret || isFromProxy(request.headers, secret)) {
+    if (!secret || isFromProxy(request.headers, secret) || DIRECT_PATHS.has(`${request.method} ${request.path}`)) {
       next();
       return;
     }

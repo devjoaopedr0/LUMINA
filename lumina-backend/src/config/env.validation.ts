@@ -81,6 +81,12 @@ class EnvironmentVariables {
   @Min(1)
   RATE_LIMIT_MAX?: number;
 
+  // Protege a rota das tarefas agendadas na Vercel (docs/DEPLOY_CLOUDFLARE.md).
+  @IfSet('CRON_SECRET')
+  @IsString()
+  @MinLength(16, { message: 'CRON_SECRET deve ter pelo menos 16 caracteres.' })
+  CRON_SECRET?: string;
+
   // Chave que só o Worker da Cloudflare envia (docs/DEPLOY_CLOUDFLARE.md).
   @IfSet('PROXY_SECRET')
   @IsString()

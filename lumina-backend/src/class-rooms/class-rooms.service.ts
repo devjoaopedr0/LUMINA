@@ -9,6 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { isServerless } from '../common/serverless';
 import { PrismaService } from '../database/prisma.service';
 import { SchedulesService } from '../schedules/schedules.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -63,7 +64,8 @@ export class ClassRoomsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    if (process.env.VITEST) return;
+    // Na Vercel, quem chama é o JobsService.
+    if (process.env.VITEST || isServerless()) return;
     this.timer = setInterval(() => {
       this.sweep(new Date()).catch((error) => this.logger.warn(`Varredura das salas de turma falhou: ${(error as Error).message}`));
     }, SWEEP_EVERY_MS);

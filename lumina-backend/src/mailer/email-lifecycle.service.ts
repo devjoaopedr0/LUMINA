@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { AccountType, BillingCycle, Prisma, SubscriptionSource, SubscriptionStatus, UserStatus } from '@prisma/client';
+import { isServerless } from '../common/serverless';
 import { PrismaService } from '../database/prisma.service';
 import { NOTIFICATION_RULES, brtDayEnd, brtDayStart } from '../notifications/notification-rules';
 import { EMAIL_RULES } from './email-catalog';
@@ -34,7 +35,7 @@ export class EmailLifecycleService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    if (process.env.VITEST || !this.emails.queueEnabled) return;
+    if (process.env.VITEST || isServerless() || !this.emails.queueEnabled) return;
     const tick = () => this.run().catch((error) => this.logger.warn(`Automações de e-mail falharam: ${(error as { code?: string }).code ?? (error as Error).name}`));
     this.timer = setInterval(tick, NOTIFICATION_RULES.sweepEveryMinutes * 60_000);
     this.timer.unref?.();

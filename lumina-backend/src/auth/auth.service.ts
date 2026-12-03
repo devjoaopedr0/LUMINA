@@ -14,6 +14,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { Prisma, UserStatus, WorkspaceType } from '@prisma/client';
+import { runInBackground } from '../common/serverless';
 import { SharedLimitsService } from '../common/shared-limits.service';
 import { PrismaService } from '../database/prisma.service';
 import { EmailService } from '../mailer/email.service';
@@ -374,9 +375,9 @@ export class AuthService {
     if (!user) return;
 
     // Em segundo plano: um provedor lento não atrasa o cadastro.
-    this.mailerService.sendVerificationCodeEmail(user.email, code).catch((error: unknown) => {
+    runInBackground(this.mailerService.sendVerificationCodeEmail(user.email, code).catch((error: unknown) => {
       this.logger.error(`Falha ao enviar código de verificação (usuário ${user.id}): ${(error as Error).message}`);
-    });
+    }));
   }
 
   /** Pedido de redefinição de senha. A resposta é sempre a mesma (sucesso)
@@ -410,9 +411,9 @@ export class AuthService {
 
     // Em segundo plano: esperar o envio deixaria a resposta mais lenta só
     // para e-mails cadastrados, o que revelaria quais existem.
-    this.mailerService.sendPasswordResetEmail(user.email, resetUrl.toString()).catch((error: unknown) => {
+    runInBackground(this.mailerService.sendPasswordResetEmail(user.email, resetUrl.toString()).catch((error: unknown) => {
       this.logger.error(`Falha ao enviar redefinição de senha (usuário ${user.id}): ${(error as Error).message}`);
-    });
+    }));
   }
 
   private allowEmailRequest(kind: 'verify' | 'reset', userId: string): Promise<boolean> {

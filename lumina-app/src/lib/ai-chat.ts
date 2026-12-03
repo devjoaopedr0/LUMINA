@@ -1,7 +1,7 @@
 import { getAccessToken } from "@/lib/auth";
 import { createApiClient } from "@/lib/api-client-core";
 import { clearTokens, getRefreshToken, setTokens } from "@/lib/auth";
-import { API_URL } from "@/lib/config";
+import { API_SERVERLESS, API_URL } from "@/lib/config";
 import { buildAiChatPayload, type AiChatMode } from "@/lib/ai-chat-payload";
 
 export type { AiChatMode };
@@ -50,6 +50,7 @@ const apiClient = createApiClient({
   getRefreshToken,
   clearTokens,
   fetch: (...args) => fetch(...args),
+  chunkAboveBytes: API_SERVERLESS ? 3_500_000 : undefined,
 });
 
 /**

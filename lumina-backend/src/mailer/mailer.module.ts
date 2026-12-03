@@ -13,6 +13,6 @@ import { MailerService } from './mailer.service';
 @Module({
   controllers: [EmailController],
   providers: [EmailService, MailerService, EmailContentService, EmailOutboxService, EmailLifecycleService, EmailPreferencesService, EmailCampaignsService],
-  exports: [EmailService, MailerService],
+  exports: [EmailService, MailerService, EmailOutboxService, EmailLifecycleService],
 })
 export class MailerModule {}
