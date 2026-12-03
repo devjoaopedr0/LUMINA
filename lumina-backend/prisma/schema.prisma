@@ -3354,3 +3354,21 @@ enum EmailMessageStatus {
 
   @@map("email_message_status")
 }
+
+/// Interessados que deixaram o contato pelo QR code (página /interesse), antes
+/// de criar conta. Sem ligação com User. Um registro por e-mail: reenviar atualiza.
+model InterestSignup {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// STUDENT ou TEACHER.
+  role      String   @db.VarChar(20)
+  email     String   @unique @db.VarChar(254)
+  /// As respostas como foram enviadas: nome, e-mail, perfil, origem e consentimento.
+  data      Json
+  /// De onde veio, como `qrcode` (vem do link).
+  source    String   @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("interest_signups")
+}

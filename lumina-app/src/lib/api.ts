@@ -3323,3 +3323,18 @@ export const apiSaveReport = (token: string, payload: { type: import("@/lib/repo
   request('/reports/snapshots', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiReportSnapshot = (token: string, id: string): Promise<import("@/lib/reports").SnapshotSummary & { data: import("@/lib/reports").AnyReport }> =>
   request(`/reports/snapshots/${id}`, { headers: authHeaders(token) });
+
+/** Formulário do QR code (página /interesse): guarda o contato de quem tem interesse. */
+export const apiRegisterInterest = (payload: { name: string; email: string; role: 'STUDENT' | 'TEACHER'; consent: true; source?: string; website?: string }): Promise<{ ok: true }> =>
+  request('/interest', { method: 'POST', body: JSON.stringify(payload) });
+
+/** (Admin) Todos os interessados do QR code, como arquivo JSON para baixar. */
+export async function apiDownloadInterest(token: string): Promise<{ url: string; fileName: string }> {
+  const response = await fetch(`${API_URL}/interest/export`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(response.status, body?.message ?? 'Não foi possível baixar a lista agora.');
+  }
+  const fileName = `lumina-interessados-${new Date().toISOString().slice(0, 10)}.json`;
+  return { url: URL.createObjectURL(await response.blob()), fileName };
+}
