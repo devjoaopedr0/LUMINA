@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../database/prisma.service';
 import { SchedulesService } from '../schedules/schedules.service';
@@ -184,5 +184,16 @@ describe('ClassRoomsService (sala de estudo da turma)', () => {
 
   it('atividade ligada precisa ser da turma', async () => {
     await expect(service.open(prof, db.klass.id, { simulationId: randomUUID() }, at(0))).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('gestão acompanha a sala, mas não abre, troca a atividade nem encerra', async () => {
+    const gestor = randomUUID();
+    db.workspaceMember.findFirst = async ({ where }: any) => (where.userId === gestor ? { id: 'w' } : null);
+    await expect(service.open(gestor, db.klass.id, {}, at(0))).rejects.toBeInstanceOf(ForbiddenException);
+    const st = await service.open(prof, db.klass.id, {}, at(0));
+    const view = await service.state(gestor, db.klass.id, at(5));
+    expect(view).toMatchObject({ role: 'TEACHER', canControl: false });
+    await expect(service.close(gestor, st.session!.id, at(10))).rejects.toBeInstanceOf(ForbiddenException);
+    expect((await service.state(prof, db.klass.id, at(10))).canControl).toBe(true);
   });
 });

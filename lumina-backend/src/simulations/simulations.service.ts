@@ -103,9 +103,10 @@ export class SimulationsService {
 
   async updateDirectorMember(userId: string, memberId: string, dto: UpdateInstitutionMemberDto) {
     const workspace = await this.directorWorkspace(userId);
-    const member = await this.prisma.workspaceMember.findFirst({ where: { id: memberId, workspaceId: workspace.id }, select: { id: true, userId: true } });
+    const member = await this.prisma.workspaceMember.findFirst({ where: { id: memberId, workspaceId: workspace.id }, select: { id: true, userId: true, user: { select: { accountType: true } } } });
     if (!member) throw new NotFoundException('Usuário não encontrado nesta instituição.');
-    if (member.userId === userId) throw new BadRequestException('O diretor não pode alterar o próprio vínculo por esta tela.');
+    if (member.userId === userId) throw new BadRequestException('Ninguém pode alterar o próprio vínculo por esta tela.');
+    if (member.user.accountType === 'DIRECTOR') throw new ForbiddenException('O vínculo da direção não pode ser alterado por esta tela.');
     if (dto.accountType === 'TEACHER' && !dto.subject?.trim()) throw new BadRequestException('Informe a disciplina do professor.');
     await this.prisma.$transaction(async (tx) => {
       if (dto.status) await tx.workspaceMember.update({ where: { id: memberId }, data: { status: dto.status } });
@@ -118,12 +119,20 @@ export class SimulationsService {
     return { updated: true };
   }
 
-  private async directorWorkspace(userId: string) {
+  /**
+   * Coordenação e direção são a mesma gestão: os dois painéis, os períodos e a
+   * gestão de membros valem para os dois cargos, sempre na instituição ativa.
+   */
+  private async managementWorkspace(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { accountType: true } });
-    if (user?.accountType !== 'DIRECTOR') throw new ForbiddenException('Apenas diretores podem acessar este painel.');
+    if (user?.accountType !== 'DIRECTOR' && user?.accountType !== 'COORDINATOR') throw new ForbiddenException('Apenas a gestão da instituição pode acessar este painel.');
     const membership = await this.prisma.workspaceMember.findFirst({ where: { userId, status: 'ACTIVE', workspace: { type: 'INSTITUTION' } }, select: { workspace: { select: { id: true, name: true } } }, orderBy: { joinedAt: 'asc' } });
-    if (!membership) throw new ForbiddenException('O diretor precisa estar vinculado a uma instituição ativa.');
+    if (!membership) throw new ForbiddenException('A gestão precisa estar vinculada a uma instituição ativa.');
     return membership.workspace;
+  }
+
+  private directorWorkspace(userId: string) {
+    return this.managementWorkspace(userId);
   }
 
   async coordinatorPeriods(userId: string) {
@@ -158,12 +167,8 @@ export class SimulationsService {
     });
   }
 
-  private async coordinatorWorkspace(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { accountType: true } });
-    if (user?.accountType !== 'COORDINATOR') throw new ForbiddenException('Apenas coordenadores podem acessar este painel.');
-    const membership = await this.prisma.workspaceMember.findFirst({ where: { userId, status: 'ACTIVE', workspace: { type: 'INSTITUTION' } }, select: { workspace: { select: { id: true, name: true } } }, orderBy: { joinedAt: 'asc' } });
-    if (!membership) throw new ForbiddenException('O coordenador precisa estar vinculado a uma instituição ativa.');
-    return membership.workspace;
+  private coordinatorWorkspace(userId: string) {
+    return this.managementWorkspace(userId);
   }
 
   async createClass(userId: string, name: string) {

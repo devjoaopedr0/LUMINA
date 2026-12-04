@@ -18,6 +18,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "start:dev", "--prefix", "lumina-backend"],
       "port": 3001
+    },
+    {
+      "name": "lumina-backend-perfis",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["lumina-backend/scripts/dev-perfis.mjs"],
+      "port": 3001
     }
   ]
 }

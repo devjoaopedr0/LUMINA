@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -28,6 +29,7 @@ import { ClassRoomEvents } from './class-room-events';
 const NOT_FOUND = 'Turma não encontrada.';
 const ACTIVE = ['STUDYING', 'PAUSED'] as const;
 const STAFF_TYPES = ['COORDINATOR', 'DIRECTOR'];
+const MANAGER_WATCHES = 'A gestão acompanha a sala; quem abre, conduz e encerra é o professor.';
 const HISTORY_SIZE = 10;
 const SWEEP_EVERY_MS = 60_000;
 
@@ -79,7 +81,8 @@ export class ClassRoomsService implements OnModuleInit, OnModuleDestroy {
   // ------------------------------------------------------------ papel
 
   /** Professor da turma, coordenação/direção da instituição dela, ou aluno. */
-  async roleIn(userId: string, classId: string): Promise<{ role: ClassRole; klass: { id: string; name: string; archived: boolean; workspaceId: string } }> {
+  /** `manager`: coordenação ou direção. Acompanha a sala como o professor, mas não abre, troca a atividade nem encerra. */
+  async roleIn(userId: string, classId: string): Promise<{ role: ClassRole; manager: boolean; klass: { id: string; name: string; archived: boolean; workspaceId: string } }> {
     const klass = await this.prisma.class.findUnique({
       where: { id: classId },
       select: {
@@ -90,20 +93,20 @@ export class ClassRoomsService implements OnModuleInit, OnModuleDestroy {
     });
     if (!klass) throw new NotFoundException(NOT_FOUND);
     const base = { id: klass.id, name: klass.name, archived: klass.archived, workspaceId: klass.workspaceId };
-    if (klass.teachers.length) return { role: 'TEACHER', klass: base };
+    if (klass.teachers.length) return { role: 'TEACHER', manager: false, klass: base };
     const staff = await this.prisma.workspaceMember.findFirst({
       where: { userId, workspaceId: klass.workspaceId, status: 'ACTIVE', user: { accountType: { in: STAFF_TYPES as Array<'COORDINATOR' | 'DIRECTOR'> } } },
       select: { id: true },
     });
-    if (staff) return { role: 'TEACHER', klass: base };
-    if (klass.members.length) return { role: 'STUDENT', klass: base };
+    if (staff) return { role: 'TEACHER', manager: true, klass: base };
+    if (klass.members.length) return { role: 'STUDENT', manager: false, klass: base };
     throw new NotFoundException(NOT_FOUND);
   }
 
   // ------------------------------------------------------------ leitura
 
   async state(userId: string, classId: string, now = new Date()) {
-    const { role, klass } = await this.roleIn(userId, classId);
+    const { role, manager, klass } = await this.roleIn(userId, classId);
     await this.sweep(now, classId);
     const teacher = role === 'TEACHER';
 
@@ -149,6 +152,7 @@ export class ClassRoomsService implements OnModuleInit, OnModuleDestroy {
     return {
       serverTime: now,
       role,
+      canControl: role === 'TEACHER' && !manager,
       class: { id: klass.id, name: klass.name, archived: klass.archived },
       rules: { heartbeatSeconds: ROOM_RULES.heartbeatSeconds, offlineAfterSeconds: ROOM_RULES.offlineAfterSeconds, closeEmptyAfterMinutes: ROOM_RULES.closeEmptyAfterMinutes },
       subjects,
@@ -221,8 +225,9 @@ export class ClassRoomsService implements OnModuleInit, OnModuleDestroy {
   // ------------------------------------------------------------ professor
 
   async open(userId: string, classId: string, input: { title?: string | null; simulationId?: string | null }, now = new Date()) {
-    const { role, klass } = await this.roleIn(userId, classId);
+    const { role, manager, klass } = await this.roleIn(userId, classId);
     if (role !== 'TEACHER') throw new NotFoundException(NOT_FOUND);
+    if (manager) throw new ForbiddenException(MANAGER_WATCHES);
     if (klass.archived) throw new BadRequestException('A turma está arquivada.');
     await this.sweep(now, classId);
     const open = await this.prisma.classStudySession.findFirst({ where: { classId, status: 'OPEN' }, select: { id: true } });
@@ -408,9 +413,10 @@ export class ClassRoomsService implements OnModuleInit, OnModuleDestroy {
   private async sessionFor(userId: string, sessionId: string, needed: ClassRole) {
     const session = await this.prisma.classStudySession.findUnique({ where: { id: sessionId }, select: { id: true, classId: true, status: true } });
     if (!session) throw new NotFoundException('Sala não encontrada.');
-    const { role } = await this.roleIn(userId, session.classId).catch(() => {
+    const { role, manager } = await this.roleIn(userId, session.classId).catch(() => {
       throw new NotFoundException('Sala não encontrada.');
     });
+    if (needed === 'TEACHER' && manager) throw new ForbiddenException(MANAGER_WATCHES);
     if (role !== needed) {
       throw new BadRequestException(needed === 'TEACHER' ? 'Só o professor ou a coordenação controlam a sala.' : 'Professores acompanham a sala; quem estuda nela são os alunos.');
     }

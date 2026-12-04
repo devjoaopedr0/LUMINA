@@ -7,6 +7,7 @@ import { HowItWorks } from "@/components/sections/HowItWorks";
 import { Features } from "@/components/sections/Features";
 import { LuminiaSpotlight } from "@/components/sections/LuminiaSpotlight";
 import { Audience } from "@/components/sections/Audience";
+import { TrialCta } from "@/components/sections/TrialCta";
 import { Testimonials } from "@/components/sections/Testimonials";
 import { Faq } from "@/components/sections/Faq";
 import { FinalCta } from "@/components/sections/FinalCta";
@@ -23,6 +24,7 @@ function App() {
         <Features />
         <LuminiaSpotlight />
         <Audience />
+        <TrialCta />
         <Testimonials />
         <Faq />
         <FinalCta />

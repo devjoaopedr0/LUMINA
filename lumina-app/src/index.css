@@ -114,6 +114,12 @@
     transform: translateX(0);
   }
 
+  /* A lista do menu rola sozinha; logo e conta ficam fixos. Barra discreta no fundo escuro. */
+  .dashboard-sidebar-nav {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+  }
+
   @media (min-width: 64rem) {
     .dashboard-sidebar {
       transform: translateX(0);

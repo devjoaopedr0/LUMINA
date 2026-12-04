@@ -95,6 +95,8 @@ export function ClassRoomPage() {
   }
 
   const teacher = state.role === 'TEACHER';
+  // Coordenação e direção acompanham, mas não conduzem a sala.
+  const canControl = teacher && state.canControl !== false;
   const s = state.session;
   const roomSeconds = s ? liveSeconds(s.durationSeconds, s.presentCount > 0, receivedAt, now) ?? 0 : 0;
 
@@ -113,7 +115,7 @@ export function ClassRoomPage() {
         {!s && (
           <section className="mt-6 rounded-2xl border bg-white p-5">
             <p className="text-sm text-graphite-500">Nenhuma sala aberta agora.</p>
-            {teacher && !state.class.archived && (
+            {canControl && !state.class.archived && (
               <form onSubmit={open} className="mt-4 space-y-3 text-sm">
                 <label className="block">Nome da aula <span className="text-graphite-500">(opcional)</span>
                   <input name="title" maxLength={80} placeholder="Ex.: Revisão de funções" className="mt-1 w-full rounded-xl border p-2.5" />
@@ -146,7 +148,7 @@ export function ClassRoomPage() {
                 {s.activity.submittedCount !== null && <> · {s.activity.submittedCount} de {s.classSize} entregaram</>}
               </div>
             )}
-            {teacher && (
+            {canControl && (
               <label className="mt-3 flex items-center gap-2 text-sm">Trocar atividade
                 <select value={s.activity?.id ?? ''} disabled={busy} onChange={(e) => void run(() => apiSetClassRoomActivity(token(), s.id, e.target.value || null))} className="rounded-lg border bg-white p-1.5">
                   <option value="">Sem atividade</option>
@@ -171,7 +173,7 @@ export function ClassRoomPage() {
               })}
             </ul>
 
-            {teacher && (
+            {canControl && (
               <button type="button" disabled={busy} onClick={() => { if (window.confirm('Encerrar a sala? O tempo de cada aluno vai para o histórico dele.')) void run(() => apiClassRoomAction(token(), s.id, 'close'), () => 'Sala encerrada.'); }} className="mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold text-red-700"><DoorClosed size={15} />Encerrar sala</button>
             )}
 
