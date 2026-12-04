@@ -1,5 +1,5 @@
 import { NotificationBell } from "@/components/NotificationBell";
-import { cachedHasClasses, isNavItemVisible, storeHasClasses } from "@/lib/navigation";
+import { cachedHasClasses, isNavItemVisible, navSectionTitle, storeHasClasses } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flame, Globe, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, NotebookPen, Sparkles, TrendingUp, Target, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
@@ -25,10 +25,11 @@ const NAV_ITEMS = [
   { to: "/app/listas/gerar", label: "Gerador de listas", icon: ListChecks },
   { to: "/app/provas/gerar", label: "Gerador de provas", icon: FileText },
   { to: "/app/turmas", label: "Turmas", icon: School, onlyWithClasses: true },
+  { to: "/app/acompanhamento", label: "Acompanhamento", icon: TrendingUp },
   { to: "/app/grupos", label: "Grupos de estudo", icon: Users },
   { to: "/app/calculo-mental", label: "Cálculo mental", icon: Target },
   { to: "/app/redacoes", label: "Redações", icon: BookOpenCheck },
-  { to: "/app/revisoes", label: "Revisões humanas", icon: ClipboardCheck, reviewersOnly: true },
+  { to: "/app/revisoes", label: "Revisões humanas", icon: ClipboardCheck },
   { to: "/app/redacoes/scanner", label: "Corrigir redação por foto", icon: ScanLine },
   { to: "/app/redacoes/modelos", label: "Modelos nota mil", icon: Award },
   { to: "/app/question-scanner", label: "Scanner de questões", icon: Sparkles },
@@ -41,15 +42,18 @@ const NAV_ITEMS = [
   { to: "/app/recuperacao", label: "Planos de recuperação", icon: Target },
   { to: "/app/relatorios", label: "Relatórios", icon: FileText },
   { to: "/app/comparar", label: "Comparar desempenho", icon: TrendingUp },
+  { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
+  { to: "/app/grupos/denuncias", label: "Denúncias de grupos", icon: AlertTriangle },
   { to: "/app/plano", label: "Meu plano", icon: Crown },
   { to: "/app/perfil", label: "Meu perfil", icon: UserRound },
 ];
 
-const MANAGEMENT_PANELS: Partial<Record<ApiUser['accountType'], { title: string; headline: string; action: string }>> = {
-  TEACHER: { title: 'Painel do professor', headline: 'Acompanhe suas turmas e prepare as próximas atividades.', action: 'Gerenciar turmas' },
-  COORDINATOR: { title: 'Painel da coordenação', headline: 'Acompanhe professores, turmas e indicadores pedagógicos.', action: 'Ver turmas' },
-  DIRECTOR: { title: 'Painel da direção', headline: 'Consulte os indicadores acadêmicos da instituição.', action: 'Ver indicadores' },
-  ADMIN: { title: 'Administração da plataforma', headline: 'Gerencie acessos, conteúdos e operações da Lumina.', action: 'Ver operações' },
+const MANAGEMENT_PANELS: Partial<Record<ApiUser['accountType'], { title: string; headline: string; action: string; to: string }>> = {
+  TEACHER: { title: 'Painel do professor', headline: 'Acompanhe suas turmas e prepare as próximas atividades.', action: 'Gerenciar turmas', to: '/app/turmas' },
+  // Coordenação e direção são a mesma gestão: mesmo painel e mesmas ações.
+  COORDINATOR: { title: 'Painel da gestão', headline: 'Acompanhe turmas, professores e indicadores da instituição.', action: 'Ver turmas', to: '/app/turmas' },
+  DIRECTOR: { title: 'Painel da gestão', headline: 'Acompanhe turmas, professores e indicadores da instituição.', action: 'Ver turmas', to: '/app/turmas' },
+  ADMIN: { title: 'Administração da plataforma', headline: 'Gerencie acessos, conteúdos e operações da Lumina.', action: 'Ver pedidos de teste', to: '/app/testes' },
 };
 
 function formatMinutes(minutes: number) {
@@ -84,21 +88,21 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     <>
       {open && <button type="button" aria-label="Fechar menu" className="fixed inset-0 z-30 bg-graphite/45 backdrop-blur-sm lg:hidden" onClick={onClose} />}
       <aside className={`dashboard-sidebar fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-white/10 bg-graphite text-white ${open ? "dashboard-sidebar-open" : ""}`}>
-        <div className="flex h-20 items-center justify-between border-b border-white/10 px-6">
+        <div className="flex h-20 shrink-0 items-center justify-between border-b border-white/10 px-6">
           <Logo dark />
           <button type="button" aria-label="Fechar menu" onClick={onClose} className="rounded-lg p-2 text-white/60 hover:bg-white/10 lg:hidden"><X className="h-5 w-5" /></button>
         </div>
-        <nav className="flex-1 px-4 py-7" aria-label="Navegação principal">
-          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">Estudos</p>
+        <nav className="dashboard-sidebar-nav min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6" aria-label="Navegação principal">
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">{navSectionTitle(user?.accountType)}</p>
           <div className="mt-3 space-y-1.5">
             {NAV_ITEMS.filter(item => isNavItemVisible(item, navContext)).map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} onClick={onClose} className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition ${isActive ? "bg-primary text-graphite" : "text-white/65 hover:bg-white/10 hover:text-white"}`}>
+              <NavLink key={to} to={to} end={end} onClick={onClose} className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${isActive ? "bg-primary text-graphite" : "text-white/65 hover:bg-white/10 hover:text-white"}`}>
                 <Icon className="h-[18px] w-[18px]" /><span>{label}</span><ChevronRight className="ml-auto h-4 w-4 opacity-40 transition group-hover:translate-x-0.5" />
               </NavLink>
             ))}
           </div>
         </nav>
-        <div className="border-t border-white/10 p-4">
+        <div className="shrink-0 border-t border-white/10 p-4">
           <div className="mb-3 flex items-center gap-3 rounded-xl bg-white/5 p-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-graphite">{initials.toUpperCase()}</span>
             <div className="min-w-0"><p className="truncate text-sm font-semibold">{user?.firstName || "Estudante"}</p><p className="truncate text-xs text-white/40">{user?.email}</p></div>
@@ -156,6 +160,7 @@ const ATTENTION_ACCURACY = 60;
 export function Dashboard() {
   const { user } = useAuth();
   const isStudent = user?.accountType === 'STUDENT_INDEPENDENT' || user?.accountType === 'STUDENT_INSTITUTION';
+  const isManagement = user?.accountType === 'COORDINATOR' || user?.accountType === 'DIRECTOR';
   const panel = MANAGEMENT_PANELS[user?.accountType ?? 'STUDENT_INDEPENDENT'];
   const [menuOpen, setMenuOpen] = useState(false);
   const [session, setSession] = useState<StudySession | null>(null);
@@ -200,23 +205,16 @@ export function Dashboard() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (user?.accountType === 'DIRECTOR') {
+    if (user?.accountType === 'COORDINATOR' || user?.accountType === 'DIRECTOR') {
       const token = getAccessToken();
       if (!token) return;
-      apiDirectorDashboard(token).then((dashboard) => {
-        setDirectorDashboard(dashboard);
-        void apiListInstitutionInvites(token, dashboard.workspaceId).then(setInvites).catch(() => undefined);
-      }).catch(() => undefined).finally(() => setLoading(false));
-      return;
-    }
-    if (user?.accountType === 'COORDINATOR') {
-      const token = getAccessToken();
-      if (!token) return;
-      Promise.all([apiCoordinatorDashboard(token), apiCoordinatorPeriods(token)]).then(([dashboard, periods]) => {
-        setCoordinatorDashboard(dashboard);
-        setAcademicPeriods(periods);
-        void apiListInstitutionInvites(token, dashboard.workspaceId).then(setInvites).catch(() => undefined);
-      }).catch(() => undefined).finally(() => setLoading(false));
+      Promise.allSettled([apiDirectorDashboard(token), apiCoordinatorDashboard(token), apiCoordinatorPeriods(token)]).then(([director, coordinator, periods]) => {
+        if (director.status === 'fulfilled') setDirectorDashboard(director.value);
+        if (coordinator.status === 'fulfilled') setCoordinatorDashboard(coordinator.value);
+        if (periods.status === 'fulfilled') setAcademicPeriods(periods.value);
+        const workspaceId = director.status === 'fulfilled' ? director.value.workspaceId : coordinator.status === 'fulfilled' ? coordinator.value.workspaceId : null;
+        if (workspaceId) void apiListInstitutionInvites(token, workspaceId).then(setInvites).catch(() => undefined);
+      }).finally(() => setLoading(false));
       return;
     }
     if (user?.accountType === 'TEACHER') {
@@ -286,14 +284,6 @@ export function Dashboard() {
     const csv = rows.map(row => row.map(value => '"' + value.replaceAll('"', '""') + '"').join(';')).join('\n');
     const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a'); link.href = url; link.download = 'relatorio-turmas.csv'; link.click(); URL.revokeObjectURL(url);
-  }
-
-  function exportCoordinatorReport() {
-    if (!coordinatorDashboard) return;
-    const rows = [['Turma', 'Alunos', 'Entregas', 'Desempenho'], ...coordinatorDashboard.classes.map(item => [item.name, String(item.studentCount), String(item.submissionCount), String(item.accuracy) + '%']), [], ['Disciplina', 'Respostas', 'Desempenho'], ...coordinatorDashboard.bySubject.map(item => [item.subject, String(item.attempts), String(item.accuracy) + '%'])];
-    const csv = rows.map(row => row.map(value => '"' + value.replaceAll('"', '""') + '"').join(';')).join('\n');
-    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a'); link.href = url; link.download = 'relatorio-coordenacao.csv'; link.click(); URL.revokeObjectURL(url);
   }
 
   function exportDirectorReport() {
@@ -424,7 +414,7 @@ export function Dashboard() {
                 <h1 className="mt-5 max-w-2xl text-3xl font-semibold leading-tight sm:text-4xl">Olá, {user?.firstName || "estudante"}. {panel?.headline ?? 'Vamos avançar um pouco hoje?'}</h1>
                 <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/55 sm:text-base">{panel ? 'Seu acesso respeita o cargo e as permissões atribuídas em cada instituição e turma.' : pendingTasks.length > 0 ? `Você tem ${pendingTasks.length} ${pendingTasks.length === 1 ? "atividade planejada" : "atividades planejadas"} para hoje.` : "Organize seu próximo bloco de estudos e mantenha sua evolução constante."}</p>
               </div>
-              <Link to={panel ? '/app/simulados' : '/app/cronograma'}><Button className="w-full sm:w-auto"><BookOpenCheck className="h-4 w-4" />{panel?.action ?? (pendingTasks.length ? "Começar sessão" : "Planejar estudos")}<ArrowRight className="h-4 w-4" /></Button></Link>
+              <Link to={panel ? panel.to : '/app/cronograma'}><Button className="w-full sm:w-auto"><BookOpenCheck className="h-4 w-4" />{panel?.action ?? (pendingTasks.length ? "Começar sessão" : "Planejar estudos")}<ArrowRight className="h-4 w-4" /></Button></Link>
             </div>
           </section>
 
@@ -463,7 +453,7 @@ export function Dashboard() {
             <Card className="bg-white"><h2 className="font-semibold text-graphite">Dados de alunos</h2><p className="mt-2 text-sm text-graphite-400">Visíveis apenas quando há vínculo com a turma ou permissão institucional.</p></Card>
           </section>}
 
-          {user?.accountType === 'DIRECTOR' && <section className="mt-6 space-y-6" aria-label="Painel da direção">
+          {isManagement && <section className="mt-6 space-y-6" aria-label="Painel da gestão">
             <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-sm font-semibold text-graphite">{directorDashboard?.institutionName ?? 'Instituição'}</p><p className="text-xs text-graphite-400">Visão acadêmica, operacional e estratégica consolidada</p></div><Button size="sm" variant="outline" onClick={exportDirectorReport} disabled={!directorDashboard}>Exportar relatório CSV</Button></div>
             {directorError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{directorError}</p>}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">{[
@@ -479,24 +469,15 @@ export function Dashboard() {
               <Card className="bg-graphite text-white"><Lightbulb className="h-6 w-6 text-primary" /><p className="mt-4 text-xs font-semibold uppercase tracking-[0.16em] text-primary">Visão estratégica</p><h2 className="mt-2 text-xl font-semibold">{directorWeakestClass ? 'Priorize ' + directorWeakestClass.name : 'Acompanhe a evolução institucional'}</h2><p className="mt-2 text-sm leading-relaxed text-white/60">{directorWeakestClass ? 'A turma está com ' + directorWeakestClass.accuracy + '% de desempenho consolidado.' : 'Os direcionamentos aparecerão quando houver resultados das turmas.'}</p>{directorWeakestSubject && <p className="mt-4 rounded-xl bg-white/5 p-3 text-sm">Disciplina com maior oportunidade: <strong>{directorWeakestSubject.subject}</strong> ({directorWeakestSubject.accuracy}%).</p>}</Card>
             </div>
             <Card className="bg-white"><h2 className="text-lg font-semibold text-graphite">Desempenho acadêmico por turma</h2><div className="mt-4 grid gap-3 md:grid-cols-2">{directorDashboard?.classes.map(classRoom => <div key={classRoom.id} className="rounded-xl border border-surface-line p-4"><div className="flex justify-between gap-4"><div><p className="font-semibold text-graphite">{classRoom.name}</p><p className="text-xs text-graphite-400">{classRoom.studentCount} alunos · {classRoom.submissionCount} entregas</p></div><span className="text-lg font-bold">{classRoom.accuracy}%</span></div><div className="mt-3 h-2 rounded-full bg-surface-card"><div className="h-2 rounded-full bg-primary" style={{ width: String(classRoom.accuracy) + '%' }} /></div></div>)}{!directorDashboard?.classes.length && <p className="text-sm text-graphite-400">Nenhuma turma institucional disponível.</p>}</div></Card>
-            <Card className="bg-white p-0"><div className="border-b border-surface-line px-6 py-5"><h2 className="text-lg font-semibold text-graphite">Gestão de professores e coordenadores</h2><p className="mt-1 text-xs text-graphite-400">Ative, suspenda e altere o perfil dos membros da instituição.</p></div><div className="overflow-x-auto p-6"><table className="w-full min-w-[840px] text-left text-sm"><thead className="text-xs text-graphite-400"><tr><th className="pb-3 font-medium">Usuário</th><th className="pb-3 font-medium">Perfil</th><th className="pb-3 font-medium">Cargo</th><th className="pb-3 font-medium">Status</th><th className="pb-3 font-medium">Ações</th></tr></thead><tbody className="divide-y divide-surface-line">{directorDashboard?.members.map(member => { const isSelf = member.userId === user?.id; return <tr key={member.id}><td className="py-3"><p className="font-medium text-graphite">{member.name}</p><p className="text-xs text-graphite-400">{member.email}</p></td><td className="py-3">{member.accountType === 'TEACHER' ? 'Professor' : member.accountType === 'COORDINATOR' ? 'Coordenador' : member.accountType === 'DIRECTOR' ? 'Diretor' : member.accountType}</td><td className="py-3">{member.role}</td><td className="py-3"><span className={member.status === 'ACTIVE' ? 'rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success' : 'rounded-full bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-700'}>{member.status === 'ACTIVE' ? 'Ativo' : 'Suspenso'}</span></td><td className="py-3"><div className="flex items-center gap-2">{member.accountType === 'TEACHER' ? <Button size="sm" variant="outline" disabled={isSelf || directorBusyId === member.id} onClick={() => void updateDirectorMember(member.id, { accountType: 'COORDINATOR' })}>Tornar coordenador</Button> : member.accountType === 'COORDINATOR' ? <><input aria-label={'Disciplina de ' + member.name} placeholder="Disciplina" value={memberSubjects[member.id] ?? ''} onChange={event => setMemberSubjects(current => ({ ...current, [member.id]: event.target.value }))} className="w-32 rounded-lg border border-surface-line px-2 py-1.5 text-xs" /><Button size="sm" variant="outline" disabled={isSelf || directorBusyId === member.id || !(memberSubjects[member.id] ?? '').trim()} onClick={() => void updateDirectorMember(member.id, { accountType: 'TEACHER', subject: memberSubjects[member.id].trim() })}>Tornar professor</Button></> : null}<Button size="sm" variant="outline" disabled={isSelf || directorBusyId === member.id} onClick={() => void updateDirectorMember(member.id, { status: member.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' })}>{member.status === 'ACTIVE' ? 'Suspender' : 'Ativar'}</Button></div></td></tr>; })}</tbody></table>{!directorDashboard?.members.length && <p className="py-5 text-sm text-graphite-400">Nenhum membro institucional disponível.</p>}</div></Card>
+            <Card className="bg-white p-0"><div className="border-b border-surface-line px-6 py-5"><h2 className="text-lg font-semibold text-graphite">Gestão de professores e coordenadores</h2><p className="mt-1 text-xs text-graphite-400">Ative, suspenda e altere o perfil dos membros da instituição.</p></div><div className="overflow-x-auto p-6"><table className="w-full min-w-[840px] text-left text-sm"><thead className="text-xs text-graphite-400"><tr><th className="pb-3 font-medium">Usuário</th><th className="pb-3 font-medium">Perfil</th><th className="pb-3 font-medium">Cargo</th><th className="pb-3 font-medium">Status</th><th className="pb-3 font-medium">Ações</th></tr></thead><tbody className="divide-y divide-surface-line">{directorDashboard?.members.map(member => { const isSelf = member.userId === user?.id; return <tr key={member.id}><td className="py-3"><p className="font-medium text-graphite">{member.name}</p><p className="text-xs text-graphite-400">{member.email}</p></td><td className="py-3">{member.accountType === 'TEACHER' ? 'Professor' : member.accountType === 'COORDINATOR' ? 'Coordenador' : member.accountType === 'DIRECTOR' ? 'Diretor' : member.accountType}</td><td className="py-3">{member.role}</td><td className="py-3"><span className={member.status === 'ACTIVE' ? 'rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success' : 'rounded-full bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-700'}>{member.status === 'ACTIVE' ? 'Ativo' : 'Suspenso'}</span></td><td className="py-3"><div className="flex items-center gap-2">{member.accountType === 'TEACHER' ? <Button size="sm" variant="outline" disabled={isSelf || directorBusyId === member.id} onClick={() => void updateDirectorMember(member.id, { accountType: 'COORDINATOR' })}>Tornar coordenador</Button> : member.accountType === 'COORDINATOR' ? <><input aria-label={'Disciplina de ' + member.name} placeholder="Disciplina" value={memberSubjects[member.id] ?? ''} onChange={event => setMemberSubjects(current => ({ ...current, [member.id]: event.target.value }))} className="w-32 rounded-lg border border-surface-line px-2 py-1.5 text-xs" /><Button size="sm" variant="outline" disabled={isSelf || directorBusyId === member.id || !(memberSubjects[member.id] ?? '').trim()} onClick={() => void updateDirectorMember(member.id, { accountType: 'TEACHER', subject: memberSubjects[member.id].trim() })}>Tornar professor</Button></> : null}<Button size="sm" variant="outline" disabled={isSelf || member.accountType === 'DIRECTOR' || directorBusyId === member.id} title={member.accountType === 'DIRECTOR' ? 'O vínculo da direção não muda por esta tela.' : undefined} onClick={() => void updateDirectorMember(member.id, { status: member.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' })}>{member.status === 'ACTIVE' ? 'Suspender' : 'Ativar'}</Button></div></td></tr>; })}</tbody></table>{!directorDashboard?.members.length && <p className="py-5 text-sm text-graphite-400">Nenhum membro institucional disponível.</p>}</div></Card>
             {directorDashboard && <InviteManagementCard workspaceId={directorDashboard.workspaceId} invites={invites} inviteForm={inviteForm} setInviteForm={setInviteForm} inviteBusy={inviteBusy} inviteError={inviteError} onCreate={createInvite} onRevoke={revokeInvite} />}
           </section>}
 
-          {user?.accountType === 'COORDINATOR' && <section className="mt-6 space-y-6" aria-label="Painel da coordenação">
-            <div className="flex items-center justify-between gap-4"><p className="text-xs text-graphite-400">Indicadores pedagógicos consolidados da instituição</p><Button size="sm" variant="outline" onClick={exportCoordinatorReport} disabled={!coordinatorDashboard?.classes.length}>Exportar relatório CSV</Button></div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">{[
-              { label: 'Turmas', value: coordinatorDashboard?.summary.classCount ?? 0, icon: School },
-              { label: 'Alunos', value: coordinatorDashboard?.summary.studentCount ?? 0, icon: Users },
-              { label: 'Professores', value: coordinatorDashboard?.summary.teacherCount ?? 0, icon: UserRound },
-              { label: 'Média institucional', value: String(coordinatorDashboard?.summary.averageAccuracy ?? 0) + '%', icon: TrendingUp },
-              { label: 'Alunos em atenção', value: coordinatorDashboard?.summary.studentsAtRisk ?? 0, icon: AlertTriangle },
-            ].map(({ label, value, icon: Icon }) => <Card key={label} className="bg-white p-4"><Icon className="h-5 w-5 text-primary-700" /><p className="mt-3 text-2xl font-bold text-graphite">{value}</p><p className="text-xs text-graphite-400">{label}</p></Card>)}</div>
+          {isManagement && <section className="mt-6 space-y-6" aria-label="Indicadores pedagógicos">
             <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]"><Card className="bg-white"><h2 className="text-lg font-semibold text-graphite">Comparação entre turmas</h2><div className="mt-4 space-y-3">{coordinatorDashboard?.classes.map(classRoom => <div key={classRoom.id} className="rounded-xl border border-surface-line p-4"><div className="flex items-center justify-between gap-4"><div><p className="font-semibold text-graphite">{classRoom.name}</p><p className="text-xs text-graphite-400">{classRoom.studentCount} alunos · {classRoom.submissionCount} entregas</p></div><span className="text-xl font-bold">{classRoom.accuracy}%</span></div><div className="mt-3 h-2 rounded-full bg-surface-card"><div className="h-2 rounded-full bg-primary" style={{ width: String(classRoom.accuracy) + '%' }} /></div></div>)}{!coordinatorDashboard?.classes.length && <p className="text-sm text-graphite-400">Nenhuma turma institucional disponível.</p>}</div></Card>
               <Card className="bg-white"><h2 className="text-lg font-semibold text-graphite">Desempenho por disciplina</h2><div className="mt-4 space-y-3">{coordinatorDashboard?.bySubject.slice(0, 6).map(item => <div key={item.subject} className="flex items-center justify-between rounded-xl bg-surface-card p-4"><div><p className="text-sm font-semibold">{item.subject}</p><p className="text-xs text-graphite-400">{item.attempts} respostas</p></div><span className="font-bold">{item.accuracy}%</span></div>)}{!coordinatorDashboard?.bySubject.length && <p className="text-sm text-graphite-400">Aguardando resultados das turmas.</p>}</div></Card></div>
             <Card className="bg-white"><h2 className="text-lg font-semibold text-graphite">Acompanhamento dos professores</h2><div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{coordinatorDashboard?.teachers.map(teacher => <div key={teacher.id} className="rounded-xl border border-surface-line p-4"><p className="font-semibold text-graphite">{teacher.name}</p><p className="text-xs text-graphite-400">{teacher.subject}</p><p className="mt-3 text-sm">{teacher.classes.join(', ') || 'Sem turma ativa'}</p></div>)}{!coordinatorDashboard?.teachers.length && <p className="text-sm text-graphite-400">Nenhum professor vinculado.</p>}</div></Card>
             <Card className="bg-white"><h2 className="text-lg font-semibold text-graphite">Períodos letivos</h2><p className="mt-1 text-xs text-graphite-400">Cadastre o período vigente e preserve o histórico institucional.</p>{periodError && <p role="alert" className="mt-3 text-sm text-red-700">{periodError}</p>}<div className="mt-4 grid gap-3 md:grid-cols-4"><input aria-label="Nome do período" placeholder="Ex.: 2026.2" value={periodForm.name} onChange={event => setPeriodForm(current => ({ ...current, name: event.target.value }))} className="rounded-xl border border-surface-line px-3 py-2 text-sm" /><input aria-label="Início do período" type="date" value={periodForm.startsAt} onChange={event => setPeriodForm(current => ({ ...current, startsAt: event.target.value }))} className="rounded-xl border border-surface-line px-3 py-2 text-sm" /><input aria-label="Fim do período" type="date" value={periodForm.endsAt} onChange={event => setPeriodForm(current => ({ ...current, endsAt: event.target.value }))} className="rounded-xl border border-surface-line px-3 py-2 text-sm" /><Button disabled={periodBusy || !periodForm.name.trim() || !periodForm.startsAt || !periodForm.endsAt} onClick={() => void createAcademicPeriod()}>Criar período</Button></div><div className="mt-5 space-y-2">{academicPeriods.map(period => <div key={period.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-line p-4"><div><p className="font-semibold text-graphite">{period.name}</p><p className="text-xs text-graphite-400">{formatCalendarDate(period.startsAt)} a {formatCalendarDate(period.endsAt)}</p></div><button type="button" disabled={periodBusy} onClick={() => void setAcademicPeriodActive(period.id, !period.active)} className={`rounded-full px-3 py-1 text-xs font-semibold ${period.active ? 'bg-success/10 text-success' : 'bg-surface-card text-graphite-400'}`}>{period.active ? 'Vigente' : 'Ativar'}</button></div>)}{!academicPeriods.length && <p className="text-sm text-graphite-400">Nenhum período letivo cadastrado.</p>}</div></Card>
-            {coordinatorDashboard && <InviteManagementCard workspaceId={coordinatorDashboard.workspaceId} invites={invites} inviteForm={inviteForm} setInviteForm={setInviteForm} inviteBusy={inviteBusy} inviteError={inviteError} onCreate={createInvite} onRevoke={revokeInvite} />}
           </section>}
           {user?.accountType === 'TEACHER' && <section className="mt-6 space-y-6" aria-label="Painel do professor">
             <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-graphite-400">Atualização automática a cada 30 segundos</p><div className="flex items-center gap-2"><Link to="/app/acompanhamento"><Button size="sm" variant="outline">Acompanhamento analítico</Button></Link><Button size="sm" variant="outline" onClick={exportTeacherReport} disabled={!teacherDashboard?.classes.length}>Exportar relatório CSV</Button></div></div>

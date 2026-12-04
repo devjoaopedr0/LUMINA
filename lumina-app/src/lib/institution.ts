@@ -69,6 +69,8 @@ export interface ClassRoomParticipant {
 export interface ClassRoomState {
   serverTime: string;
   role: 'TEACHER' | 'STUDENT';
+  /** false para coordenação e direção: acompanham, mas não conduzem a sala. */
+  canControl?: boolean;
   class: { id: string; name: string; archived: boolean };
   subjects: Array<{ id: string; name: string }>;
   activities: Array<{ id: string; title: string; assessmentType: string; dueAt: string | null }>;

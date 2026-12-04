@@ -49,7 +49,7 @@ export function Classes() {
   return <main className="min-h-screen bg-surface-card px-5 py-8 text-graphite"><div className="mx-auto max-w-5xl">
     <Link to="/app">← Visão geral</Link><h1 className="my-6 text-3xl font-bold">Gestão de turmas</h1>
     <NoticeComposer />
-    {user?.accountType !== 'STUDENT_INDEPENDENT' && <Link to="/app/simulados" className="underline">Criar turma ou entrar com código</Link>}
+    {(user?.accountType === 'TEACHER' || user?.accountType === 'STUDENT_INSTITUTION') && <Link to="/app/simulados" className="underline">Criar turma ou entrar com código</Link>}
     {error && <p role="alert" className="my-4 rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
     {loading ? <p role="status" className="my-6">Carregando turmas…</p> : <>
       <nav aria-label="Turmas" className="my-6 flex flex-wrap gap-3">{classes.map(row => <button key={row.id} onClick={() => setParams({ id: row.id })} aria-pressed={id === row.id} className={`rounded-lg border px-4 py-2 ${id === row.id ? 'bg-graphite text-white' : 'bg-white'}`}>{row.name}{row.archived ? ' · Arquivada' : ''}</button>)}</nav>

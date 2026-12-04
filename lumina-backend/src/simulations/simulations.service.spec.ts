@@ -593,3 +593,41 @@ describe('SimulationsService — link de convite da turma', () => {
     expect(prisma.classMember.upsert).not.toHaveBeenCalled();
   });
 });
+
+describe('SimulationsService: coordenação e direção são a mesma gestão', () => {
+  function gestao(accountType: string, member: { userId: string; accountType: string } | null = null) {
+    const prisma: any = {
+      user: { findUnique: vi.fn().mockResolvedValue({ accountType }), update: vi.fn() },
+      workspaceMember: {
+        findFirst: vi.fn().mockImplementation(({ where }: any) => where.id
+          ? Promise.resolve(member && { id: where.id, userId: member.userId, user: { accountType: member.accountType } })
+          : Promise.resolve({ workspace: { id: 'escola-1', name: 'Escola' } })),
+        update: vi.fn(),
+      },
+      academicPeriod: { findMany: vi.fn().mockResolvedValue([]) },
+      teacherProfile: { upsert: vi.fn(), deleteMany: vi.fn() },
+      $transaction: vi.fn((cb: any) => cb(prisma)),
+    };
+    return { prisma, service: new SimulationsService(prisma as never, {} as never, {} as never) };
+  }
+
+  it.each(['COORDINATOR', 'DIRECTOR'])('%s acessa os períodos letivos', async (type) => {
+    await expect(gestao(type).service.coordinatorPeriods(userId)).resolves.toEqual([]);
+  });
+
+  it('professor não acessa o painel da gestão', async () => {
+    await expect(gestao('TEACHER').service.coordinatorPeriods(userId)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('coordenação suspende um professor', async () => {
+    const { service, prisma } = gestao('COORDINATOR', { userId: 'prof-1', accountType: 'TEACHER' });
+    await expect(service.updateDirectorMember(userId, 'm-1', { status: 'SUSPENDED' } as never)).resolves.toEqual({ updated: true });
+    expect(prisma.workspaceMember.update).toHaveBeenCalled();
+  });
+
+  it('ninguém altera o vínculo da direção por esta tela', async () => {
+    const { service, prisma } = gestao('COORDINATOR', { userId: 'dir-1', accountType: 'DIRECTOR' });
+    await expect(service.updateDirectorMember(userId, 'm-1', { status: 'SUSPENDED' } as never)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.workspaceMember.update).not.toHaveBeenCalled();
+  });
+});

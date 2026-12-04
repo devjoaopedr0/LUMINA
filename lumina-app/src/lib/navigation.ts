@@ -1,18 +1,93 @@
 /**
- * Quais itens do menu lateral cada pessoa vê.
+ * Quem acessa cada tela do app e quais itens do menu lateral cada pessoa vê.
+ *
+ * Cada perfil vê só o que é dele: o aluno, os estudos; o professor, as turmas
+ * e o ensino; a coordenação e a direção, a gestão; o admin, a operação da
+ * plataforma. A mesma tabela decide o menu e as rotas: digitar o endereço de
+ * uma tela de outro perfil leva de volta à visão geral.
  *
  * Regra "esconde até provar": item condicional só aparece depois que se sabe
  * quem é o usuário (e, para o aluno independente, se ele tem turma). Antes,
  * com dados ainda carregando, o item fica fora — assim nada aparece, recebe
  * clique e some em seguida.
+ *
+ * Isto organiza a interface. Quem garante os dados é a API: cada rota confere
+ * o perfil e o vínculo com a turma ou a instituição.
  */
 export type AccountType = 'STUDENT_INDEPENDENT' | 'STUDENT_INSTITUTION' | 'TEACHER' | 'COORDINATOR' | 'DIRECTOR' | 'ADMIN';
 
+export type Audience = 'student' | 'teacher' | 'management' | 'admin';
+
+export function audienceOf(accountType: AccountType): Audience {
+  if (accountType === 'STUDENT_INDEPENDENT' || accountType === 'STUDENT_INSTITUTION') return 'student';
+  if (accountType === 'TEACHER') return 'teacher';
+  if (accountType === 'ADMIN') return 'admin';
+  return 'management';
+}
+
+const ALL: Audience[] = ['student', 'teacher', 'management', 'admin'];
+const S: Audience[] = ['student'];
+const ST: Audience[] = ['student', 'teacher'];
+const STA: Audience[] = ['student', 'teacher', 'admin'];
+const STM: Audience[] = ['student', 'teacher', 'management'];
+const TM: Audience[] = ['teacher', 'management'];
+const T: Audience[] = ['teacher'];
+const TA: Audience[] = ['teacher', 'admin'];
+const A: Audience[] = ['admin'];
+
+/** A primeira regra que casa com o caminho vale. As mais específicas vêm antes. */
+const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
+  [/^\/app\/?$/, ALL],
+  [/^\/app\/perfil/, ALL],
+  // Link de convite de turma: qualquer conta logada pode abrir e aceitar.
+  [/^\/app\/turmas\/convite\//, ALL],
+  [/^\/app\/turmas/, STM],
+  [/^\/app\/materiais/, ST],
+  // Planos do próprio aluno. O professor cria e acompanha os da turma no Acompanhamento.
+  [/^\/app\/recuperacao/, S],
+  [/^\/app\/relatorios/, STM],
+  [/^\/app\/comparar/, STM],
+  [/^\/app\/acompanhamento/, TM],
+  // Criar atividade é do professor. A gestão só acompanha o desenvolvimento e o desempenho.
+  [/^\/app\/provas\/gerar/, T],
+  [/^\/app\/revisoes/, TA],
+  [/^\/app\/redacoes\/[^/]+\/revisao/, TA],
+  [/^\/app\/redacoes\/modelos/, ST],
+  [/^\/app\/redacoes\/?$/, S],
+  [/^\/app\/redacoes\/scanner/, S],
+  // Uma redação aberta pelo link: o aluno dono ou quem revisa (a API confere).
+  [/^\/app\/redacoes\//, ALL],
+  [/^\/app\/simulados\/adaptativo/, S],
+  [/^\/app\/simulados/, ST],
+  [/^\/app\/listas\/gerar/, ST],
+  [/^\/app\/questoes/, STA],
+  [/^\/app\/busca-web/, ST],
+  [/^\/app\/question-scanner/, ST],
+  [/^\/app\/gabarito-inteligente/, STA],
+  [/^\/app\/gabarito-scanner/, ST],
+  [/^\/app\/provas-antigas/, STA],
+  [/^\/app\/plano/, ST],
+  [/^\/app\/grupos\/denuncias/, A],
+  // Grupos de estudo são dos alunos; o admin entra para moderar denúncias.
+  [/^\/app\/grupos/, ['student', 'admin']],
+  [/^\/app\/testes/, A],
+  [/^\/app\/(cronograma|revisao-espacada|flashcards|dominio|caderno-de-erros|calculo-mental|caderno-formulas|caderno-repertorio)/, S],
+];
+
+/** Quem pode abrir o caminho. Fora de /app (login, termos, etc.), todos. */
+export function canAccessPath(path: string, accountType: AccountType | null | undefined): boolean {
+  if (!path.startsWith('/app')) return true;
+  const rule = ROUTE_ACCESS.find(([pattern]) => pattern.test(path));
+  // Tela nova sem regra: fica aberta para não quebrar; acrescente-a acima.
+  const audiences = rule ? rule[1] : ALL;
+  if (!accountType) return audiences.length === ALL.length;
+  return audiences.includes(audienceOf(accountType));
+}
+
 export interface NavRule {
+  to: string;
   /** Aluno independente só vê se tiver entrado em alguma turma. */
   onlyWithClasses?: boolean;
-  /** Só quem revisa redação (professores, coordenação, direção, admin). */
-  reviewersOnly?: boolean;
 }
 
 export interface NavContext {
@@ -21,14 +96,16 @@ export interface NavContext {
   hasClasses: boolean | null;
 }
 
-const STUDENTS: AccountType[] = ['STUDENT_INDEPENDENT', 'STUDENT_INSTITUTION'];
-
 export function isNavItemVisible(rule: NavRule, ctx: NavContext): boolean {
-  if (!rule.onlyWithClasses && !rule.reviewersOnly) return true;
-  if (!ctx.accountType) return false;
-  if (rule.reviewersOnly && STUDENTS.includes(ctx.accountType)) return false;
+  if (!canAccessPath(rule.to, ctx.accountType)) return false;
   if (rule.onlyWithClasses && ctx.accountType === 'STUDENT_INDEPENDENT' && ctx.hasClasses !== true) return false;
   return true;
+}
+
+/** Título da seção do menu para cada perfil. */
+export function navSectionTitle(accountType: AccountType | null | undefined): string {
+  if (!accountType) return '';
+  return { student: 'Estudos', teacher: 'Ensino', management: 'Gestão', admin: 'Administração' }[audienceOf(accountType)];
 }
 
 /** Cache por usuário e sessão de "tem turma?", para o menu não recalcular a cada tela. */
