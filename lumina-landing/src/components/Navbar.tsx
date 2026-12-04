@@ -53,6 +53,9 @@ export function Navbar() {
           <a href={`${APP_URL}/login`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
             Entrar
           </a>
+          <a href={`${APP_URL}/teste-gratis`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Teste grátis 1 mês
+          </a>
           <a href={`${APP_URL}/signup`} className={buttonVariants({ variant: "primary", size: "sm" })}>
             Criar conta grátis
           </a>
@@ -95,6 +98,13 @@ export function Navbar() {
                   className={buttonVariants({ variant: "outline", className: "w-full" })}
                 >
                   Entrar
+                </a>
+                <a
+                  href={`${APP_URL}/teste-gratis`}
+                  onClick={() => setOpen(false)}
+                  className={buttonVariants({ variant: "outline", className: "w-full" })}
+                >
+                  Teste grátis 1 mês
                 </a>
                 <a
                   href={`${APP_URL}/signup`}

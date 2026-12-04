@@ -3338,3 +3338,45 @@ export async function apiDownloadInterest(token: string): Promise<{ url: string;
   const fileName = `lumina-interessados-${new Date().toISOString().slice(0, 10)}.json`;
   return { url: URL.createObjectURL(await response.blob()), fileName };
 }
+
+/** Teste grátis de 1 mês: pedido feito na página /teste-gratis. */
+export interface TrialRequestPayload {
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: 'STUDENT' | 'TEACHER';
+  subject?: string;
+  consent: true;
+  source?: string;
+  website?: string;
+}
+export const apiRequestTrial = (payload: TrialRequestPayload): Promise<{ ok: true }> =>
+  request('/trials', { method: 'POST', body: JSON.stringify(payload) });
+
+export interface TrialRequestRow {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: 'STUDENT' | 'TEACHER';
+  subject: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  source: string;
+  userId: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  consentAcceptedAt: string | null;
+}
+export interface TrialApproval {
+  status: 'APPROVED';
+  emailSent: boolean;
+  accessUrl?: string;
+  accessUntil: string;
+  linkExpiresAt: string;
+}
+/** (Admin) Pedidos de teste, pendentes primeiro. */
+export const apiListTrials = (token: string): Promise<TrialRequestRow[]> => request('/trials', { headers: authHeaders(token) });
+export const apiApproveTrial = (token: string, id: string): Promise<TrialApproval> =>
+  request(`/trials/${id}/approve`, { method: 'POST', headers: authHeaders(token) });
+export const apiRejectTrial = (token: string, id: string): Promise<{ status: 'REJECTED' }> =>
+  request(`/trials/${id}/reject`, { method: 'POST', headers: authHeaders(token) });

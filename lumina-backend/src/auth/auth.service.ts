@@ -13,7 +13,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomInt } from 'crypto';
-import { Prisma, UserStatus, WorkspaceType } from '@prisma/client';
+import { PlanTier, Prisma, SubscriptionSource, SubscriptionStatus, UserStatus, WorkspaceType } from '@prisma/client';
 import { runInBackground } from '../common/serverless';
 import { SharedLimitsService } from '../common/shared-limits.service';
 import { PrismaService } from '../database/prisma.service';
@@ -26,6 +26,7 @@ import { AuthResponseDto } from './dto/auth-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { InstitutionsService } from '../institutions/institutions.service';
+import { addMonths } from '../plans/founder-policy';
 import { FoundersService } from '../plans/founders.service';
 import { EmailVerificationCodeRepository } from './email-verification-codes.repository';
 import { GoogleProfile } from './interfaces/google-profile.interface';
@@ -44,6 +45,8 @@ export class AuthService {
 
   // Validade do token de redefinição de senha enviado por e-mail.
   private static readonly PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+  /** Link do primeiro acesso de uma conta de teste: mais tempo que a redefinição. */
+  static readonly TRIAL_ACCESS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
   // Validade do código de verificação de e-mail enviado após o cadastro.
   private static readonly EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
@@ -134,6 +137,61 @@ export class AuthService {
     await this.foundersService?.claimForNewUser(user.id);
 
     return this.buildAuthResponse(user);
+  }
+
+  /**
+   * Conta de teste grátis (pedido aprovado em /teste-gratis): nasce sem senha,
+   * com o e-mail confirmado e Premium por `months` meses. Devolve o link em que
+   * a pessoa cria a senha; ele vale por 7 dias e uma vez só.
+   */
+  async createTrialAccount(input: {
+    email: string;
+    firstName: string;
+    lastName: string;
+    accountType: 'STUDENT_INDEPENDENT' | 'TEACHER';
+    teacherSubject?: string;
+    months: number;
+  }): Promise<{ user: UserWithProfile; accessUrl: string; accessUntil: Date; linkExpiresAt: Date }> {
+    if (input.accountType === 'TEACHER' && !input.teacherSubject) {
+      throw new BadRequestException('A matéria é obrigatória para contas de professor.');
+    }
+    if (await this.usersRepository.findByEmail(input.email)) {
+      throw new ConflictException('Já existe uma conta com este e-mail.');
+    }
+    const now = new Date();
+    const accessUntil = addMonths(now, input.months);
+    const user = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email: input.email,
+          emailVerified: true,
+          accountType: input.accountType,
+          ...(input.accountType === 'TEACHER' ? { teacherProfile: { create: { subject: input.teacherSubject! } } } : {}),
+          profile: { create: { firstName: input.firstName, lastName: input.lastName } },
+        },
+        include: { profile: true, teacherProfile: true },
+      });
+      await this.createPersonalWorkspace(tx, created.id, input.firstName);
+      await tx.subscription.create({
+        data: {
+          userId: created.id,
+          tier: PlanTier.PREMIUM,
+          status: SubscriptionStatus.ACTIVE,
+          source: SubscriptionSource.TRIAL,
+          currentPeriodEnd: accessUntil,
+          note: `Teste grátis de ${input.months} ${input.months === 1 ? 'mês' : 'meses'}`,
+        },
+      });
+      return created;
+    });
+
+    const token = randomBytes(32).toString('hex');
+    const linkExpiresAt = new Date(now.getTime() + AuthService.TRIAL_ACCESS_TTL_MS);
+    await this.passwordResetTokensRepository.create({ userId: user.id, tokenHash: this.hashSecret(token), expiresAt: linkExpiresAt });
+    const accessUrl = new URL('/redefinir-senha', this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:5174');
+    accessUrl.searchParams.set('token', token);
+    accessUrl.searchParams.set('primeiro', '1');
+    return { user, accessUrl: accessUrl.toString(), accessUntil, linkExpiresAt };
   }
 
   async login(dto: LoginDto): Promise<AuthResponseDto> {

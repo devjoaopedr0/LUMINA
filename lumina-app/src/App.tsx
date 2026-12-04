@@ -20,6 +20,8 @@ const SetPassword = lazy(() => import("@/pages/SetPassword").then((m) => ({ defa
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword })));
 const Unsubscribe = lazy(() => import("@/pages/Unsubscribe").then((m) => ({ default: m.Unsubscribe })));
 const Interest = lazy(() => import("@/pages/Interest").then((m) => ({ default: m.Interest })));
+const TrialSignup = lazy(() => import("@/pages/TrialSignup").then((m) => ({ default: m.TrialSignup })));
+const TrialRequestsAdmin = lazy(() => import("@/pages/TrialRequestsAdmin").then((m) => ({ default: m.TrialRequestsAdmin })));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword").then((m) => ({ default: m.ResetPassword })));
 const ConfirmEmail = lazy(() => import("@/pages/ConfirmEmail").then((m) => ({ default: m.ConfirmEmail })));
 const QuestionBank = lazy(() => import("@/pages/QuestionBank").then((m) => ({ default: m.QuestionBank })));
@@ -71,6 +73,7 @@ function App() {
         <Route path="/app/provas/gerar" element={<ProtectedRoute><ExamGeneratorPage /></ProtectedRoute>} />
         <Route path="/app/grupos" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
         <Route path="/app/grupos/denuncias" element={<ProtectedRoute><GroupReportsAdmin /></ProtectedRoute>} />
+        <Route path="/app/testes" element={<ProtectedRoute><TrialRequestsAdmin /></ProtectedRoute>} />
         <Route path="/app/grupos/:id" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
         <Route path="/app/acompanhamento" element={<ProtectedRoute><TeacherAnalyticsPage /></ProtectedRoute>} />
         <Route path="/app/recuperacao" element={<ProtectedRoute><RecoveryPlansPage /></ProtectedRoute>} />
@@ -104,6 +107,7 @@ function App() {
         <Route path="/esqueci-senha" element={<ForgotPassword />} />
         <Route path="/descadastrar" element={<Unsubscribe />} />
         <Route path="/interesse" element={<Interest />} />
+        <Route path="/teste-gratis" element={<TrialSignup />} />
         <Route path="/redefinir-senha" element={<ResetPassword />} />
         <Route
           path="/confirmar-email"

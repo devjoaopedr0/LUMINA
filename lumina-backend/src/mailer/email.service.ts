@@ -116,7 +116,7 @@ export class EmailService implements OnModuleInit {
    * Envio imediato, fora da fila, para mensagens com segredo (código e link de
    * senha): assim ele nunca é gravado. Se falhar de vez, a pessoa pede outro.
    */
-  async sendDirect(kind: 'email_verification' | 'password_reset', to: string, content: EmailContent): Promise<void> {
+  async sendDirect(kind: 'email_verification' | 'password_reset' | 'trial_access', to: string, content: EmailContent): Promise<void> {
     const idempotencyKey = randomUUID();
     // Vale para todas as tentativas: depois de uma falha sem resposta, não troca de serviço.
     const route: EmailRoute = { provider: null, save: async (provider) => { route.provider = provider; } };

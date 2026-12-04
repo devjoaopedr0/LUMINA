@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Download, LoaderCircle, QrCode } from "lucide-react";
+import { Download, Gift, LoaderCircle, QrCode } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,6 +41,9 @@ export function InterestExportCard() {
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           {busy ? "Preparando…" : "Baixar interessados"}
         </Button>
+        <Link to="/app/testes" className="ml-3 inline-flex items-center gap-1.5 text-sm font-semibold text-graphite underline">
+          <Gift className="h-4 w-4 text-primary-700" />Pedidos de teste grátis
+        </Link>
       </div>
     </Card>
   );

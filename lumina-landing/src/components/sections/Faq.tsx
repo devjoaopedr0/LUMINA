@@ -6,7 +6,7 @@ const FAQ_ITEMS = [
   {
     question: "A Lumina é gratuita?",
     answer:
-      "Sim. O plano Gratuito inclui cronograma, banco de questões, caderno de erros e revisão, com limites: 2 correções de redação e 2 simulados por mês e 10 mensagens por dia para a LuminIA, sem cartão de crédito. O Premium amplia esses limites (30 correções por mês, simulados ilimitados, 200 mensagens por dia e flashcards gerados por IA), no plano anual em até 12x no cartão ou no mensal. Os primeiros 100 alunos independentes ganham 4 meses de Premium sem cobrança.",
+      "Sim. O plano Gratuito inclui cronograma, banco de questões, caderno de erros e revisão, com limites: 2 correções de redação e 2 simulados por mês e 10 mensagens por dia para a LuminIA, sem cartão de crédito. O Premium amplia esses limites (30 correções por mês, simulados ilimitados, 200 mensagens por dia e flashcards gerados por IA), no plano anual em até 12x no cartão ou no mensal. Alunos e professores podem pedir o teste grátis de 1 mês do Premium, sem cartão e sem cobrança no fim.",
   },
   {
     question: "Como funciona o scanner inteligente?",

@@ -40,8 +40,8 @@ describe('limites do plano', () => {
 describe('benefício de fundador', () => {
   const policy = founderPolicyFromEnv({});
 
-  it('padrão: 100 vagas, 4 meses, campanha de 6 meses', () => {
-    expect(policy.slots).toBe(100);
+  it('padrão: campanha desligada (o teste de 1 mês substitui), 4 meses se reativada', () => {
+    expect(policy.slots).toBe(0);
     expect(policy.grantMonths).toBe(4);
     expect(policy.campaignEndsAt.toISOString()).toBe('2027-05-11T03:00:00.000Z');
   });
@@ -62,7 +62,8 @@ describe('benefício de fundador', () => {
 
   it('configuração vazia ou inválida cai no padrão', () => {
     const custom = founderPolicyFromEnv({ FOUNDER_STUDENT_SLOTS: '', FOUNDER_GRANT_MONTHS: 'x', FOUNDER_CAMPAIGN_ENDS_AT: '2027-01-01T00:00:00.000Z' });
-    expect(custom.slots).toBe(100);
+    expect(custom.slots).toBe(0);
+    expect(founderPolicyFromEnv({ FOUNDER_STUDENT_SLOTS: '100' }).slots).toBe(100);
     expect(custom.grantMonths).toBe(4);
     expect(custom.campaignEndsAt.toISOString()).toBe('2027-01-01T00:00:00.000Z');
   });

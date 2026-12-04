@@ -74,6 +74,18 @@ export function Hero() {
             Ver como funciona
           </a>
         </motion.div>
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.7, delay: 0.4 }}
+          className="mt-4 text-sm text-graphite-500"
+        >
+          Aluno ou professor?{" "}
+          <a href={`${APP_URL}/teste-gratis`} className="font-semibold text-graphite underline underline-offset-4 hover:text-primary-600">
+            Peça 1 mês de Premium grátis
+          </a>
+          , sem cartão.
+        </motion.p>
 
         <motion.div
           initial={{ opacity: 0 }}

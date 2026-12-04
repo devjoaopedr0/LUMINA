@@ -2605,6 +2605,8 @@ enum SubscriptionSource {
   ASAAS
   FOUNDER
   MANUAL
+  /// Teste grátis de 1 mês, liberado pela página /teste-gratis.
+  TRIAL
 }
 
 /// MONTHLY: assinatura recorrente mensal. YEARLY: plano anual, cobrado de
@@ -3371,4 +3373,31 @@ model InterestSignup {
 
   @@index([createdAt])
   @@map("interest_signups")
+}
+
+/// Pedidos de teste grátis (página /teste-gratis). A administração aprova; a
+/// Lumina cria a conta com 1 mês de Premium e manda o link de acesso por e-mail.
+/// Sem chave estrangeira: o pedido fica registrado mesmo se a conta for excluída.
+model TrialRequest {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(254)
+  firstName    String    @map("first_name") @db.VarChar(60)
+  lastName     String    @map("last_name") @db.VarChar(60)
+  /// STUDENT ou TEACHER.
+  role         String    @db.VarChar(20)
+  /// Matéria, só para professores.
+  subject      String?   @db.VarChar(60)
+  /// PENDING, APPROVED ou REJECTED.
+  status       String    @default("PENDING") @db.VarChar(20)
+  /// Texto da autorização aceita, com data, e a origem do pedido.
+  consent      Json
+  source       String    @db.VarChar(40)
+  userId       String?   @map("user_id") @db.Uuid
+  reviewedById String?   @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("trial_requests")
 }
