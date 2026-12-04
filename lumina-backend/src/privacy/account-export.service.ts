@@ -47,11 +47,13 @@ export class AccountExportService {
     const accessLogs = await this.prisma.accessLog
       .findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: MAX_ROWS_PER_TABLE })
       .catch(() => []);
+    const trialRequests = await this.prisma.trialRequest.findMany({ where: { userId } }).catch(() => []);
     return {
       geradoEm: now.toISOString(),
       aviso: 'Cópia dos seus dados na Lumina. Arquivos (fotos e PDFs) não estão incluídos. Guarde este arquivo em local seguro.',
       conta: clean(user as unknown as Record<string, unknown>),
       registrosDeAcesso: accessLogs.map((row) => clean(row as unknown as Record<string, unknown>)),
+      ...(trialRequests.length ? { pedidoDeTeste: trialRequests.map((row) => clean(row as unknown as Record<string, unknown>)) } : {}),
       dados: data,
       ...(truncated.length ? { incompletos: truncated } : {}),
     };

@@ -9,6 +9,10 @@
  *
  * Os números são configuráveis por variável de ambiente; a concessão já
  * feita não muda quando a configuração muda (fica gravada com o prazo).
+ *
+ * **Desligada em 03/12/2026:** o teste grátis de 1 mês (src/trials) a
+ * substitui. Sem vagas, ninguém novo recebe o benefício; quem já recebeu
+ * mantém o prazo. Para reativar, defina FOUNDER_STUDENT_SLOTS.
  */
 import { AccountType } from '@prisma/client';
 
@@ -22,7 +26,7 @@ export interface FounderPolicy {
 }
 
 export const DEFAULT_FOUNDER_POLICY: FounderPolicy = {
-  slots: 100,
+  slots: 0,
   grantMonths: 4,
   campaignStartsAt: new Date('2026-11-11T03:00:00.000Z'),
   campaignEndsAt: new Date('2027-05-11T03:00:00.000Z'),

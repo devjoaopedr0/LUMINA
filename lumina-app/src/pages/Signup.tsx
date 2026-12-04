@@ -14,12 +14,12 @@ import {
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { TEACHER_SUBJECTS } from "@/lib/teacher-subjects";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/api";
 import { EMAIL_PATTERN } from "@/lib/utils";
 
 type AccountType = "aluno" | "professor" | "instituicao";
-const TEACHER_SUBJECTS = ['Língua Portuguesa', 'Literatura', 'Redação', 'Matemática', 'Física', 'Química', 'Biologia', 'História', 'Geografia', 'Filosofia', 'Sociologia', 'Inglês', 'Espanhol'];
 
 const ACCOUNT_TYPES: {
   value: AccountType;

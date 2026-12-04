@@ -235,6 +235,7 @@ describe('BillingService.cancel (anual)', () => {
 });
 
 describe('FoundersService.claimForNewUser', () => {
+  afterEach(() => vi.unstubAllEnvs());
   function make(accountType: string, taken = 0) {
     const prisma = makePrisma();
     prisma.user.findUnique.mockResolvedValue({ accountType });
@@ -244,7 +245,12 @@ describe('FoundersService.claimForNewUser', () => {
     return { service: new FoundersService(prisma as any), prisma };
   }
 
-  it('aluno independente ganha 4 meses de Premium com o próximo número', async () => {
+  it('desligada por padrão: ninguém novo ganha', async () => {
+    expect(await make('STUDENT_INDEPENDENT', 0).service.claimForNewUser('user-1', NOW)).toBeNull();
+  });
+
+  it('reativada: aluno independente ganha 4 meses de Premium com o próximo número', async () => {
+    vi.stubEnv('FOUNDER_STUDENT_SLOTS', '100');
     const { service, prisma } = make('STUDENT_INDEPENDENT', 41);
     const grant = await service.claimForNewUser('user-1', NOW);
     expect(prisma.$executeRaw).toHaveBeenCalled();
@@ -259,6 +265,7 @@ describe('FoundersService.claimForNewUser', () => {
   });
 
   it('sem vaga, aluno de instituição ou equipe não ganham', async () => {
+    vi.stubEnv('FOUNDER_STUDENT_SLOTS', '100');
     expect(await make('STUDENT_INDEPENDENT', 100).service.claimForNewUser('user-1', NOW)).toBeNull();
     expect(await make('STUDENT_INSTITUTION').service.claimForNewUser('user-1', NOW)).toBeNull();
     expect(await make('TEACHER').service.claimForNewUser('user-1', NOW)).toBeNull();

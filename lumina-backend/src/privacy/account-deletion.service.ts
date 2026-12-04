@@ -79,6 +79,12 @@ export class AccountDeletionService {
       if (remove) await delegate(link.model).deleteMany({ where: { [link.field]: userId, ...link.where } });
     }
 
+    // Pedido de teste grátis: fica o registro, sem nome nem e-mail.
+    await tx.trialRequest.updateMany({
+      where: { userId },
+      data: { email: removedEmail(userId), firstName: 'Aluno', lastName: 'removido', subject: null },
+    });
+
     await tx.userProfile.updateMany({
       where: { userId },
       data: {
