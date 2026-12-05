@@ -32,6 +32,7 @@ const FlashcardsPage = lazy(() => import("@/pages/FlashcardsPage").then((m) => (
 const WebQuestionSearch = lazy(() => import("@/pages/WebQuestionSearch").then((m) => ({ default: m.WebQuestionSearch })));
 const StudySchedulePage = lazy(() => import("@/pages/StudySchedulePage").then((m) => ({ default: m.StudySchedulePage })));
 const Profile = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.Profile })));
+const EveReviewPage = lazy(() => import("@/pages/EveReviewPage").then((m) => ({ default: m.EveReviewPage })));
 const GoalsPage = lazy(() => import("@/pages/GoalsPage").then((m) => ({ default: m.GoalsPage })));
 const MentalMath = lazy(() => import("@/pages/MentalMath").then((m) => ({ default: m.MentalMath })));
 const Essays = lazy(() => import("@/pages/Essays").then((m) => ({ default: m.Essays })));
@@ -95,6 +96,7 @@ function App() {
         <Route path="/app/revisoes/divergencias" element={<ProtectedRoute><EssayReviewDivergencesPage /></ProtectedRoute>} />        <Route path="/app/redacoes/modelos" element={<ProtectedRoute><EssayModels /></ProtectedRoute>} />
         <Route path="/app/redacoes/scanner" element={<ProtectedRoute><EssayScanner /></ProtectedRoute>} />
         <Route path="/app/redacoes/scanner/:scanId" element={<ProtectedRoute><EssayScanner /></ProtectedRoute>} />
+        <Route path="/app/vespera" element={<ProtectedRoute><EveReviewPage /></ProtectedRoute>} />
         <Route path="/app/metas" element={<ProtectedRoute><GoalsPage /></ProtectedRoute>} />
         <Route path="/app/calculo-mental" element={<ProtectedRoute><MentalMath /></ProtectedRoute>} />
         <Route path="/app/provas-antigas" element={<ProtectedRoute><PastExams /></ProtectedRoute>} />

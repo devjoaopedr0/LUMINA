@@ -26,7 +26,7 @@ assert.equal(isNavItemVisible(turma, { accountType: 'TEACHER', hasClasses: null 
 
 // Cada perfil vê o que é dele.
 const can = (path: string, type: Parameters<typeof canAccessPath>[1]) => canAccessPath(path, type);
-for (const path of ['/app/cronograma', '/app/revisao-espacada', '/app/flashcards', '/app/dominio', '/app/caderno-de-erros', '/app/calculo-mental', '/app/metas', '/app/recuperacao', '/app/redacoes', '/app/grupos']) {
+for (const path of ['/app/cronograma', '/app/revisao-espacada', '/app/flashcards', '/app/dominio', '/app/caderno-de-erros', '/app/calculo-mental', '/app/metas', '/app/vespera', '/app/recuperacao', '/app/redacoes', '/app/grupos']) {
   assert.equal(can(path, 'STUDENT_INDEPENDENT'), true, `aluno em ${path}`);
   assert.equal(can(path, 'TEACHER'), false, `professor em ${path}`);
   assert.equal(can(path, 'COORDINATOR'), false, `coordenação em ${path}`);
