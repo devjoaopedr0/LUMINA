@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, ArrowRight, AlertCircle } from "lucide-react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { GoogleSignIn } from "@/components/auth/GoogleButton";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -49,6 +50,8 @@ export function Login() {
 
   return (
     <AuthLayout title="Bem-vindo de volta" subtitle="Entre na sua conta para continuar sua evolução.">
+      <GoogleSignIn />
+
       {error && (
         <div className="mt-4 flex items-start gap-2 rounded-xl border border-alert/20 bg-alert/5 p-3 text-sm text-alert">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />

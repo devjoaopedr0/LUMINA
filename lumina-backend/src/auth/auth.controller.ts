@@ -18,7 +18,7 @@ import { SetPasswordDto } from './dto/set-password.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { GoogleAuthGuard } from './guards/google-auth.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
-import { redirectOAuthError } from './oauth-redirect.util';
+import { oauthCallbackUrl, redirectOAuthError } from './oauth-redirect.util';
 
 /** Controller só recebe a requisição e delega ao AuthService — nenhuma regra
  * de negócio vive aqui. */
@@ -110,13 +110,10 @@ export class AuthController {
     try {
       const auth = await this.authService.finishOAuthLogin(user);
 
-      // Redireciona de volta pro app com os tokens na query string. O
-      // frontend lê os tokens na rota de callback e limpa a URL em seguida
-      // (history.replaceState) para não deixá-los no histórico do navegador.
-      const redirectUrl = new URL('/oauth/callback', frontendUrl);
-      redirectUrl.searchParams.set('accessToken', auth.accessToken);
-      redirectUrl.searchParams.set('refreshToken', auth.refreshToken);
-      res.redirect(redirectUrl.toString());
+      // Os tokens vão depois do "#": o navegador não envia essa parte a
+      // nenhum servidor, então eles não aparecem em logs nem no Referer. O
+      // app lê na rota de callback e limpa o endereço em seguida.
+      res.redirect(oauthCallbackUrl(frontendUrl, auth.accessToken, auth.refreshToken));
     } catch (error) {
       redirectOAuthError(res, frontendUrl, error);
     }

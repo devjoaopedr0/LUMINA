@@ -2,6 +2,7 @@ import type { Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildOAuthErrorLoginUrl,
+  oauthCallbackUrl,
   formatOAuthError,
   redirectOAuthError,
 } from './oauth-redirect.util';
@@ -48,5 +49,16 @@ describe('oauth-redirect.util', () => {
 
       expect(res.redirect).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('oauthCallbackUrl', () => {
+  it('põe os tokens no fragmento, fora da query', () => {
+    const url = new URL(oauthCallbackUrl('https://luminaeduapp.com.br', 'a.b.c', 'r+1/2'));
+    expect(url.pathname).toBe('/oauth/callback');
+    expect(url.search).toBe('');
+    const params = new URLSearchParams(url.hash.slice(1));
+    expect(params.get('accessToken')).toBe('a.b.c');
+    expect(params.get('refreshToken')).toBe('r+1/2');
   });
 });

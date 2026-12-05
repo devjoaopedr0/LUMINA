@@ -69,6 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }
 
+  async function loginWithTokens(accessToken: string, refreshToken: string) {
+    const me = await apiMe(accessToken);
+    setTokens(accessToken, refreshToken);
+    setUser(me);
+    return me;
+  }
+
   async function signup(data: SignupData) {
     const res = await apiRegister(data);
     setTokens(res.accessToken, res.refreshToken);
@@ -124,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     loading,
     login,
+    loginWithTokens,
     signup,
     setPassword,
     verifyEmail,
