@@ -71,7 +71,7 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   // Grupos de estudo são dos alunos; o admin entra para moderar denúncias.
   [/^\/app\/grupos/, ['student', 'admin']],
   [/^\/app\/testes/, A],
-  [/^\/app\/(cronograma|revisao-espacada|flashcards|dominio|caderno-de-erros|calculo-mental|caderno-formulas|caderno-repertorio)/, S],
+  [/^\/app\/(cronograma|revisao-espacada|flashcards|dominio|caderno-de-erros|calculo-mental|metas|caderno-formulas|caderno-repertorio)/, S],
 ];
 
 /** Quem pode abrir o caminho. Fora de /app (login, termos, etc.), todos. */
