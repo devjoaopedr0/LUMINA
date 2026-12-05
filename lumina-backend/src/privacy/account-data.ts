@@ -85,6 +85,7 @@ export const USER_LINKS: UserLink[] = [
   { model: 'PedagogicalAlert', field: 'teacherId', onDelete: 'staff', exported: false },
   { model: 'PendingUpload', field: 'userId', onDelete: 'delete', exported: false },
   { model: 'PlanUsage', field: 'userId', onDelete: 'delete', exported: true },
+  { model: 'PersonalGoal', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'Question', field: 'createdBy', onDelete: 'keep', exported: true },
   { model: 'QuestionAttempt', field: 'userId', onDelete: 'performance', exported: true },
   { model: 'QuestionScanResult', field: 'userId', onDelete: 'delete', exported: true },

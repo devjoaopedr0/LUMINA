@@ -3257,6 +3257,13 @@ export const apiRecoveryPlanVideo = (token: string, id: string): Promise<Recover
 export const apiCancelRecoveryPlan = (token: string, id: string): Promise<RecoveryPlanDto> =>
   request(`/recovery-plans/${id}/cancel`, { method: 'POST', headers: authHeaders(token) });
 
+// ------------------------------------------------- metas pessoais (item 52)
+type PersonalGoalDto = import("@/lib/goals").PersonalGoal;
+export const apiGoals = (token: string): Promise<PersonalGoalDto[]> => request('/goals', { headers: authHeaders(token) });
+export const apiCreateGoal = (token: string, payload: import("@/lib/goals").CreateGoalPayload): Promise<PersonalGoalDto> =>
+  request('/goals', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiArchiveGoal = (token: string, id: string): Promise<void> => request(`/goals/${id}`, { method: 'DELETE', headers: authHeaders(token) });
+
 // ------------------------------------------------- central de materiais (itens 48 a 50)
 type MaterialDto = import("@/lib/materials").Material;
 export const apiListMaterials = (token: string, filters: { classId?: string; subjectId?: string; kind?: string } = {}): Promise<MaterialDto[]> => {

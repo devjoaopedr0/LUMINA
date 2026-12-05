@@ -122,12 +122,15 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Perfil de estudos (opcional): telefone, data de nascimento, escola, série, curso e universidade desejados, modalidade no Sisu e preferências de horário.',
         'Uso da plataforma: respostas a questões, simulados, redações, fotos enviadas ao scanner, cadernos, flashcards, mensagens com a LuminIA e nos grupos, além de registros técnicos de acesso (data, hora e IP), que guardamos por 6 meses, como exige o Marco Civil da Internet.',
         'Pagamento: o CPF/CNPJ e os dados de cobrança vão direto para o Asaas. A Lumina não guarda número de cartão nem o CPF/CNPJ.',
+        'Lista de interessados (página de interesse, aberta pelo QR code): nome, e-mail, se você é aluno ou professor, de onde veio e a data da sua autorização.',
+        'Pedido de teste grátis: nome, sobrenome, e-mail, se você é aluno ou professor, a matéria (só para professores), a data da sua autorização e a situação do pedido (em análise, aprovado ou recusado).',
       ],
     },
     {
       title: '3. Para que usamos e com qual base legal',
       paragraphs: [
         'Prestar o serviço que você contratou (execução de contrato): criar sua conta, montar o cronograma, corrigir redações, gerar relatórios e permitir turmas e grupos.',
+        'Avisar sobre o lançamento e o acesso à plataforma, para quem entrou na lista de interessados, e analisar o pedido de teste grátis e enviar o acesso por e-mail (consentimento, dado ao marcar a autorização no formulário). Você pode retirar esse consentimento quando quiser.',
         'Segurança e prevenção a fraudes (legítimo interesse) e cumprimento de obrigações legais, como a guarda de registros de acesso e de dados fiscais.',
         'Melhorar a plataforma com estatísticas agregadas (legítimo interesse). Não vendemos seus dados e não os usamos para publicidade de terceiros.',
         'Dados de crianças e adolescentes são tratados no seu melhor interesse, com a autorização de um dos pais ou do responsável legal.',
@@ -145,6 +148,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       title: '5. Por quanto tempo guardamos',
       paragraphs: [
         'Enquanto sua conta estiver ativa. Depois do encerramento, apagamos ou anonimizamos os dados, exceto o que a lei manda guardar (registros de acesso por 6 meses e dados fiscais pelo prazo legal).',
+        'Lista de interessados: até o lançamento e o envio do aviso de acesso, ou até você pedir para sair. Pedidos de teste grátis: o pedido e a autorização ficam registrados para comprovar como o acesso foi liberado; você pode pedir a exclusão a qualquer momento.',
       ],
     },
     {

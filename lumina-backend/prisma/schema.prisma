@@ -43,6 +43,7 @@ model User {
   workspaceMembers           WorkspaceMember[]
   studySchedule              StudySchedule?
   studyTimeLogs              StudyTimeLog[]
+  personalGoals              PersonalGoal[]
   topicMasteries             TopicMastery[]
   topicMasteryHistory        TopicMasteryHistory[]
   selectedVestibular         UserVestibular?
@@ -3400,4 +3401,27 @@ model TrialRequest {
 
   @@index([status, createdAt])
   @@map("trial_requests")
+}
+
+/// Metas pessoais do aluno (item 52). O progresso é calculado na leitura, a
+/// partir do que o aluno já faz no app: tempo de estudo, questões e redações.
+/// WEEKLY recomeça toda segunda-feira (fuso de Brasília); CUSTOM vale entre
+/// startDate e endDate, inclusive.
+model PersonalGoal {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  /// STUDY_MINUTES, STUDY_DAYS, QUESTIONS ou ESSAYS.
+  metric     String    @db.VarChar(20)
+  target     Int
+  /// WEEKLY ou CUSTOM.
+  period     String    @db.VarChar(10)
+  /// AAAA-MM-DD, só em CUSTOM.
+  startDate  String?   @map("start_date") @db.VarChar(10)
+  endDate    String?   @map("end_date") @db.VarChar(10)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, archivedAt])
+  @@map("personal_goals")
 }

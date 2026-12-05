@@ -10,7 +10,8 @@
     // Só /api/* passa primeiro pelo Worker. O resto procura um arquivo antes.
     "run_worker_first": ["/api/*"]
   },
-  "workers_dev": true,
+  // Só o domínio próprio atende; o endereço .workers.dev fica desligado.
+  "workers_dev": false,
   // Versões de teste ficam sem endereço público: elas usariam a API real.
   "preview_urls": false,
   // Links de senha levam um código no endereço: ele não pode ir para os logs.
