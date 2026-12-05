@@ -29,3 +29,10 @@ export function redirectOAuthError(res: Response, frontendUrl: string, source: u
   const redirectUrl = buildOAuthErrorLoginUrl(frontendUrl, formatOAuthError(source));
   res.redirect(redirectUrl.toString());
 }
+
+/** Volta ao app depois do Google, com os tokens no fragmento (#), que não vai a servidor. */
+export function oauthCallbackUrl(frontendUrl: string, accessToken: string, refreshToken: string): string {
+  const url = new URL('/oauth/callback', frontendUrl);
+  url.hash = new URLSearchParams({ accessToken, refreshToken }).toString();
+  return url.toString();
+}

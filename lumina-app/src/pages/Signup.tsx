@@ -12,6 +12,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { GoogleSignIn } from "@/components/auth/GoogleButton";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { TEACHER_SUBJECTS } from "@/lib/teacher-subjects";
@@ -204,6 +205,9 @@ export function Signup() {
         {accountType === 'instituicao' ? 'Sou instituição' : accountType === 'professor' ? 'Sou professor' : 'Sou aluno'}
         <span className="text-graphite-400">· trocar</span>
       </button>
+
+      {/* Pelo Google a conta nasce como aluno independente; professor e instituição usam o formulário. */}
+      {accountType === 'aluno' ? <GoogleSignIn label="Criar conta com Google" /> : null}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {accountType === 'professor' ? <div><label htmlFor="teacher-subject" className="mb-1.5 block text-sm font-medium text-graphite">Matéria que você leciona</label><select id="teacher-subject" required value={teacherSubject} onChange={event => setTeacherSubject(event.target.value)} className="w-full rounded-xl border border-surface-line bg-white p-3"><option value="">Escolha sua matéria</option>{TEACHER_SUBJECTS.map(subject => <option key={subject} value={subject}>{subject}</option>)}</select><p className="mt-2 text-xs text-graphite-500">Suas questões ficarão no seu espaço pessoal até serem revisadas para publicação.</p></div> : null}

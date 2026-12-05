@@ -17,6 +17,8 @@ export interface AuthContextValue {
   user: ApiUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<ApiUser>;
+  /** Entra com tokens já emitidos pela API (volta do login com Google). */
+  loginWithTokens: (accessToken: string, refreshToken: string) => Promise<ApiUser>;
   signup: (data: SignupData) => Promise<ApiUser>;
   setPassword: (password: string) => Promise<ApiUser>;
   verifyEmail: (code: string) => Promise<ApiUser>;
