@@ -38,7 +38,7 @@ Ordem sugerida: primeiro o que o aluno usa todo dia e não depende de decisão e
 | 1 | ~~52. Metas pessoais do aluno~~ | **Feito em 05/12/2026** (PR #61). |
 | 2 | ~~35. Modo revisão de véspera~~ | **Feito em 05/12/2026** (`/app/vespera`). |
 | 3 | 36. Estratégia de prova | Pendente (falta registrar o tempo por questão no simulado) |
-| 4 | 44/45. Gamificação e conquistas | Parcial: só no Groups. Faltam XP, níveis, missões e conquistas pessoais. |
+| 4 | ~~44/45. Gamificação e conquistas~~ | **Feito em 05/12/2026** (`/app/conquistas`): XP, nível, sequência, missões semanais e 15 conquistas pessoais, sem ranking. |
 | 5 | 54. PWA e modo offline | Pendente |
 | 6 | 46. Desafios entre turmas | Planejado |
 | 7 | 53. Painel dos responsáveis | Depende da decisão jurídica sobre consentimento |
