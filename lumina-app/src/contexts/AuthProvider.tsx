@@ -16,22 +16,50 @@ import {
 } from "@/lib/api";
 import { CURRENT_TERMS_VERSION } from "@/content/legal";
 import { ACCESS_TOKEN_KEY, clearTokens, getAccessToken, setTokens } from "@/lib/auth";
+import { isSessionRejected } from "@/lib/api-client-core";
+
+/** Busca o usuário com até 3 tentativas (1 s e 3 s de espera) quando a falha é temporária. */
+async function loadSession(token: string): Promise<ApiUser> {
+  const waits = [1000, 3000];
+  for (let i = 0; ; i++) {
+    try {
+      // Depois de uma renovação, o token guardado é o novo.
+      return await apiMe(i === 0 ? token : getAccessToken() ?? token);
+    } catch (error) {
+      if (isSessionRejected(error) || i >= waits.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waits[i]));
+    }
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<ApiUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const token = getAccessToken();
     if (!token) {
       setLoading(false);
       return;
     }
-    apiMe(token)
-      .then(setUser)
-      .catch(() => clearTokens())
-      .finally(() => setLoading(false));
-  }, []);
+    setLoading(true);
+    setConnectionError(false);
+    // Recarregar a página não pode tirar o aluno da conta: só a recusa do
+    // servidor (sessão expirada ou encerrada) apaga os tokens. Falha de rede
+    // ou servidor acordando ganha novas tentativas.
+    loadSession(token)
+      .then((me) => { if (active) setUser(me); })
+      .catch((error) => {
+        if (!active) return;
+        if (isSessionRejected(error)) clearTokens();
+        else setConnectionError(true);
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
 
   useEffect(() => {
     function syncSession(event: StorageEvent) {
@@ -43,7 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       apiMe(event.newValue)
         .then(setUser)
-        .catch(() => {
+        .catch((error) => {
+          if (!isSessionRejected(error)) return;
           clearTokens();
           setUser(null);
         })
@@ -130,6 +159,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthContextValue = {
     user,
     loading,
+    connectionError,
+    retrySession: () => setAttempt((n) => n + 1),
     login,
     loginWithTokens,
     signup,

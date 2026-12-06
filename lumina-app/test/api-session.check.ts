@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ApiError, createApiClient } from '../src/lib/api-client-core.ts';
+import { ApiError, createApiClient, isSessionRejected } from '../src/lib/api-client-core.ts';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -56,6 +56,36 @@ async function checks() {
   assert.equal(expirationEvents, 1);
   assert.equal(clearCount, 1);
 
+  // Renovação com o servidor fora do ar (5xx) ou sem rede: o aluno continua logado.
+  for (const failure of ['server', 'network'] as const) {
+    let cleared = 0;
+    let expired = 0;
+    const flakyClient = createApiClient({
+      baseUrl: 'http://api.test',
+      getRefreshToken: () => 'refresh-ok',
+      setTokens: () => assert.fail('nada a salvar quando a renovação falha'),
+      clearTokens: () => { cleared++; },
+      fetch: async (input) => {
+        if (String(input).endsWith('/auth/refresh')) {
+          if (failure === 'network') throw new TypeError('Failed to fetch');
+          return jsonResponse({ message: 'erro' }, 503);
+        }
+        return jsonResponse({}, 401);
+      },
+    });
+    flakyClient.onSessionExpired(() => { expired++; });
+    await assert.rejects(
+      flakyClient.request('/auth/me', { headers: { Authorization: 'Bearer old' } }),
+      (error: unknown) => error instanceof ApiError && error.status === 503,
+    );
+    assert.equal(cleared, 0, `falha temporária (${failure}) não pode apagar a sessão`);
+    assert.equal(expired, 0);
+  }
+  assert.equal(isSessionRejected(new ApiError(401, 'x')), true);
+  assert.equal(isSessionRejected(new ApiError(403, 'x')), true);
+  assert.equal(isSessionRejected(new ApiError(503, 'x')), false);
+  assert.equal(isSessionRejected(new TypeError('Failed to fetch')), false);
+
   const offlineClient = createApiClient({
     baseUrl: 'http://api.test',
     getRefreshToken: () => null,
@@ -76,4 +106,4 @@ async function checks() {
 }
 
 await checks();
-console.log('API session checks passed: concurrency, expiration, offline failure, empty response.');
+console.log('API session checks passed: concurrency, expiration, temporary refresh failure, offline failure, empty response.');
