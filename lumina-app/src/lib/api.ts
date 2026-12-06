@@ -3264,6 +3264,9 @@ export const apiCreateGoal = (token: string, payload: import("@/lib/goals").Crea
   request('/goals', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiArchiveGoal = (token: string, id: string): Promise<void> => request(`/goals/${id}`, { method: 'DELETE', headers: authHeaders(token) });
 
+// ------------------------------------------------- gamificação pessoal (itens 44 e 45)
+export const apiGamification = (token: string): Promise<import("@/lib/gamification").GamificationView> => request('/gamification/me', { headers: authHeaders(token) });
+
 // ------------------------------------------------- central de materiais (itens 48 a 50)
 type MaterialDto = import("@/lib/materials").Material;
 export const apiListMaterials = (token: string, filters: { classId?: string; subjectId?: string; kind?: string } = {}): Promise<MaterialDto[]> => {

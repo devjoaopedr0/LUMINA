@@ -26,6 +26,7 @@ import { AnswerKeysModule } from './answer-keys/answer-keys.module';
 import { InstitutionalAnalyticsModule } from './institutional-analytics/institutional-analytics.module';
 import { RecoveryPlansModule } from './recovery-plans/recovery-plans.module';
 import { GoalsModule } from './goals/goals.module';
+import { GamificationModule } from './gamification/gamification.module';
 import { MaterialsModule } from './materials/materials.module';
 import { ReportsModule } from './reports/reports.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -74,6 +75,7 @@ import { PrivacyModule } from './privacy/privacy.module';
     InstitutionalAnalyticsModule,
     RecoveryPlansModule,
     GoalsModule,
+    GamificationModule,
     MaterialsModule,
     FlashcardsModule,
     ReportsModule,
