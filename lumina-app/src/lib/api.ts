@@ -2909,6 +2909,8 @@ export interface AnswerKeyExplanation {
   model: string | null;
   source: 'ai' | 'rules';
   hasImage: boolean;
+  /** A cota diária de mensagens da LuminIA acabou: o texto veio por regras. */
+  limitReached?: boolean;
 }
 export interface AnswerKeyLinkResult { linked: number; total: number; missing: number[] }
 export interface AnswerKeyPerformance {

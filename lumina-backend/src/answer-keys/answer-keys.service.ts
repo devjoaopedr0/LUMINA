@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, Optional, UnprocessableEntityException } from '@nestjs/common';
 import { AnswerKeyOrigin, AnswerKeyStatus, Prisma } from '@prisma/client';
 import { AiService } from '../ai/ai.service';
+import { SharedLimitsService } from '../common/shared-limits.service';
+import { PlanLimitExceededException, PlanUsageService } from '../plans/plan-usage.service';
 import { PrismaService } from '../database/prisma.service';
 import { EnemImportService } from '../questions/import/enem/enem-import.service';
 import { QUESTION_BANK_INSTITUTION_EMAIL, QuestionAccessService } from '../questions/question-access.service';
@@ -62,7 +64,37 @@ export class AnswerKeysService {
     @Optional() private readonly enem?: EnemImportService,
     @Optional() private readonly ai?: AiService,
     @Optional() private readonly access?: QuestionAccessService,
+    @Optional() private readonly planUsage?: PlanUsageService,
+    @Optional() private readonly limits?: SharedLimitsService,
   ) {}
+
+  /**
+   * Explicações já geradas nesta instância, por questão, gabarito e resposta
+   * marcada: pedir de novo a mesma explicação não chama a IA nem gasta cota.
+   */
+  private readonly explanations = new Map<string, { text: string; model: string | null; at: number }>();
+  private static readonly EXPLANATION_CACHE_MAX = 500;
+  private static readonly EXPLANATION_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+  /** Gabaritos sugeridos por IA que cada professor pode gerar por dia. */
+  static readonly AI_SUGGESTIONS_PER_DAY = 5;
+
+  private cachedExplanation(key: string, now = Date.now()) {
+    const hit = this.explanations.get(key);
+    if (!hit) return null;
+    if (now - hit.at > AnswerKeysService.EXPLANATION_CACHE_MS) {
+      this.explanations.delete(key);
+      return null;
+    }
+    return hit;
+  }
+
+  private rememberExplanation(key: string, text: string, model: string | null) {
+    if (this.explanations.size >= AnswerKeysService.EXPLANATION_CACHE_MAX) {
+      const oldest = this.explanations.keys().next().value;
+      if (oldest !== undefined) this.explanations.delete(oldest);
+    }
+    this.explanations.set(key, { text, model, at: Date.now() });
+  }
 
   /**
    * Professores cujos gabaritos publicados o usuário vê: os das turmas em que
@@ -312,8 +344,24 @@ export class AnswerKeysService {
     let explanation: string | null = null;
     let model: string | null = null;
     let source: 'ai' | 'rules' = 'rules';
-    if (this.ai) {
+    // Cota de mensagens da LuminIA: a explicação por IA conta como uma. Sem
+    // cota, o aluno recebe o roteiro de revisão por regras (nunca um erro).
+    let limitReached = false;
+    const cacheKey = `${item.question.id}:${item.answer ?? '-'}:${selected ?? '-'}`;
+    const cached = this.ai ? this.cachedExplanation(cacheKey) : null;
+    if (cached) {
+      explanation = cached.text;
+      model = cached.model;
+      source = 'ai';
+    } else if (this.ai) {
+      let period: string | null = null;
       try {
+        if (this.planUsage) period = (await this.planUsage.consume(viewer.id, 'LUMINIA_MESSAGE')).period;
+      } catch (error) {
+        if (!(error instanceof PlanLimitExceededException)) throw error;
+        limitReached = true;
+      }
+      if (!limitReached) try {
         const result = await this.ai.generateStructured({
           system: EXPLANATION_SYSTEM_PROMPT,
           prompt: explanationPrompt({
@@ -334,10 +382,13 @@ export class AnswerKeysService {
           explanation = plainExplanation(result.text);
           model = result.model;
           source = 'ai';
+          this.rememberExplanation(cacheKey, explanation, model);
         }
       } catch (error) {
         this.logger.warn(`LuminIA não explicou a questão ${number} do gabarito ${id}: ${error instanceof Error ? error.message : String(error)}`);
       }
+      // A IA não respondeu: a mensagem volta para a cota do aluno.
+      if (source !== 'ai' && period && this.planUsage) await this.planUsage.refund(viewer.id, 'LUMINIA_MESSAGE', period).catch(() => undefined);
     }
     if (!explanation) {
       explanation = fallbackExplanation({ correct: item.answer, selected: selected ?? null, stem: item.question.stem, alternatives });
@@ -356,6 +407,7 @@ export class AnswerKeysService {
       model,
       source,
       hasImage,
+      limitReached,
     };
   }
 
@@ -569,6 +621,26 @@ export class AnswerKeysService {
       select: { id: true },
     });
     if (official) throw new ConflictException('Esta prova já tem gabarito oficial: use o oficial em vez de gerar sugestões.');
+    // Uma sugestão em rascunho por prova: gerar de novo custaria outra rodada
+    // inteira de IA. O professor valida, edita ou arquiva a que já existe.
+    const pending = await this.prisma.answerKey.findFirst({
+      where: {
+        examId: exam.id,
+        origin: AnswerKeyOrigin.AI_SUGGESTED,
+        status: AnswerKeyStatus.DRAFT,
+        createdBy: viewer.id,
+        application,
+        day,
+        ...(bookletColor ? { bookletColor: { equals: bookletColor, mode: 'insensitive' as const } } : { bookletColor: null }),
+      },
+      select: { id: true },
+    });
+    if (pending) {
+      throw new ConflictException({
+        message: 'Você já tem um gabarito sugerido em rascunho para esta prova. Valide, edite ou arquive esse antes de gerar outro.',
+        answerKeyId: pending.id,
+      });
+    }
 
     const bank = await this.prisma.workspace.findFirst({
       where: { institution: { email: QUESTION_BANK_INSTITUTION_EMAIL } },
@@ -578,6 +650,11 @@ export class AnswerKeysService {
     const { picked, missing, isEnem } = await this.suggestionQuestions(exam, dto, allowed, bank?.id ?? null);
     if (!picked.size) {
       throw new UnprocessableEntityException(`Nenhuma questão acessível do banco foi encontrada para esta prova${isEnem && day ? ` (${day}º dia)` : ''}. Importe o caderno no banco de questões ou confira a prova escolhida.`);
+    }
+    // Cada geração faz uma chamada de IA por questão (até ~90 no Enem).
+    const perDay = AnswerKeysService.AI_SUGGESTIONS_PER_DAY;
+    if (this.limits && !(await this.limits.allow('answer-key-ai', viewer.id, perDay, 24 * 60 * 60 * 1000))) {
+      throw new HttpException(`Limite de ${perDay} gabaritos sugeridos por IA por dia atingido. Tente de novo amanhã.`, HttpStatus.TOO_MANY_REQUESTS);
     }
 
     const skipped: SuggestionSkip[] = [];

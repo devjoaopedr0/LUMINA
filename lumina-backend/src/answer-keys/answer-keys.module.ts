@@ -1,3 +1,4 @@
+import { PlansModule } from '../plans/plans.module';
 import { Body, Controller, Delete, Get, Module, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AiModule } from '../ai/ai.module';
@@ -50,7 +51,7 @@ export class AnswerKeysController {
 }
 
 @Module({
-  imports: [AiModule, QuestionsModule],
+  imports: [AiModule, QuestionsModule, PlansModule],
   controllers: [AnswerKeysController],
   providers: [AnswerKeysService, EnemImportService],
 })
