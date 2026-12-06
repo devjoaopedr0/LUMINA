@@ -56,6 +56,9 @@ export class SimulationAnswerDto {
   /** 0 = em branco. Só o simulado modelo ENEM aceita; os outros recusam no serviço. */
   @IsInt() @Min(0) @Max(5)
   selectedPosition!: number;
+  /** Segundos com o enunciado na tela (medido no app; estratégia de prova). */
+  @IsOptional() @IsInt() @Min(0) @Max(6 * 60 * 60)
+  timeSeconds?: number;
 }
 
 export class CreateEnemSimulationDto {

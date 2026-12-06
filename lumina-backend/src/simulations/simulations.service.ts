@@ -1,3 +1,4 @@
+import { examStrategy } from './exam-strategy';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { newActivityNotice } from '../notifications/notification-rules';
@@ -608,7 +609,7 @@ export class SimulationsService {
 
     try {
       await this.prisma.$transaction(async (tx) => {
-        await tx.simulationSubmission.create({ data: { id: randomUUID(), simulationId: id, userId, answers: answers.map(a => ({ position: a.position, selectedPosition: a.selectedPosition })), correct, total: simulation.items.length, startedAt: new Date() } });
+        await tx.simulationSubmission.create({ data: { id: randomUUID(), simulationId: id, userId, answers: answers.map(a => ({ position: a.position, selectedPosition: a.selectedPosition, ...(typeof a.timeSeconds === 'number' ? { timeSeconds: a.timeSeconds } : {}) })), correct, total: simulation.items.length, startedAt: new Date() } });
         if (!options.deferMastery) await this.applyMastery(userId, simulation.items, questionById, byPosition, tx);
       }, SUBMIT_TX_OPTIONS);
     } catch (error) {
@@ -659,10 +660,18 @@ export class SimulationsService {
   async submission(userId: string, id: string) {
     const row = await this.prisma.simulationSubmission.findUnique({ where: { simulationId_userId: { simulationId: id, userId } }, include: { simulation: { include: { items: { orderBy: { position: 'asc' } } } } } });
     if (!row) throw new NotFoundException('Resultado não encontrado.');
-    const answers = row.answers as { position: number; selectedPosition: number }[];
+    const answers = row.answers as { position: number; selectedPosition: number; timeSeconds?: number }[];
     const byPosition = new Map(answers.map(a => [a.position, a.selectedPosition]));
-    const timeSpentMinutes = row.startedAt ? Math.max(1, Math.round((row.submittedAt.getTime() - row.startedAt.getTime()) / 60000)) : null;
-    return { id: row.id, simulationId: id, correct: row.correct, total: row.total, submittedAt: row.submittedAt, startedAt: row.startedAt ?? null, timeSpentMinutes, items: row.simulation.items.map(item => ({ position: item.position, subject: item.subject, area: item.area ?? null, selectedPosition: byPosition.get(item.position), correctPosition: item.correctPosition, isCorrect: byPosition.get(item.position) === item.correctPosition })) };
+    const timeByPosition = new Map(answers.filter(a => typeof a.timeSeconds === 'number').map(a => [a.position, a.timeSeconds as number]));
+    const items = row.simulation.items.map(item => ({ position: item.position, subject: item.subject, area: item.area ?? null, selectedPosition: byPosition.get(item.position), correctPosition: item.correctPosition, isCorrect: byPosition.get(item.position) === item.correctPosition, timeSeconds: timeByPosition.get(item.position) ?? null }));
+    const strategy = examStrategy(
+      items.map(i => ({ position: i.position, subject: i.subject, area: i.area, correct: i.isCorrect, answered: Boolean(i.selectedPosition), timeSeconds: i.timeSeconds })),
+      { enem: Boolean(row.simulation.enemDay), durationMinutes: row.simulation.durationMinutes },
+    );
+    // O tempo vem da soma medida no app; o startedAt antigo era gravado no envio
+    // e dava sempre ~1 minuto.
+    const timeSpentMinutes = strategy ? Math.max(1, Math.round(strategy.totalSeconds / 60)) : null;
+    return { id: row.id, simulationId: id, correct: row.correct, total: row.total, submittedAt: row.submittedAt, startedAt: row.startedAt ?? null, timeSpentMinutes, items, strategy };
   }
 
   private publicSimulation(row: {
