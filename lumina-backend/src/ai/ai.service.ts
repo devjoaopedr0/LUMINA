@@ -1,5 +1,6 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { SharedLimitsService } from '../common/shared-limits.service';
 import { AiChatMessageDto, AiChatRequestDto, AiChatResponseDto } from './ai.dto';
 import { humanizeReasons, luminiaSystemPrompt } from './luminia-persona';
 import { socraticSystemPrompt } from './socratic-tutor';
@@ -96,7 +97,11 @@ export class AiService {
   /** Instantes das chamadas do último minuto, por provedor:modelo. */
   private readonly recentCalls = new Map<string, number[]>();
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    /** Contador no banco: o limite por minuto vale para todas as instâncias juntas. */
+    @Optional() private readonly limits?: SharedLimitsService,
+  ) {}
 
   /**
    * Envia mensagem para o provedor de IA configurado.
@@ -730,7 +735,12 @@ export class AiService {
     return value && Number.isFinite(value) && value > 0 ? value : null;
   }
 
-  /** Reserva uma vaga na janela de 60 s do modelo; false se a espera passar do máximo. */
+  /**
+   * Reserva uma vaga no limite por minuto do modelo; false se a espera passar
+   * do máximo. Duas camadas: a janela deslizante desta instância (evita rajadas
+   * locais) e o contador do minuto no banco, somado entre todas as instâncias
+   * da Vercel. Sem banco, vale só a camada local.
+   */
   private async acquireRateSlot(providerName: string, model: string): Promise<boolean> {
     const rpm = this.rpmLimit(providerName, model);
     if (!rpm) return true;
@@ -739,12 +749,20 @@ export class AiService {
     for (;;) {
       const now = Date.now();
       const recent = (this.recentCalls.get(key) ?? []).filter((t) => now - t < 60_000);
+      let wait: number;
       if (recent.length < rpm) {
-        recent.push(now);
-        this.recentCalls.set(key, recent);
-        return true;
+        const minute = Math.floor(now / 60_000);
+        const shared = this.limits ? await this.limits.take(`ai-rpm:${key}:${minute}`, rpm, 120_000) : null;
+        if (!shared || shared.allowed) {
+          recent.push(now);
+          this.recentCalls.set(key, recent);
+          return true;
+        }
+        // As outras instâncias já usaram o minuto: espera o próximo.
+        wait = (minute + 1) * 60_000 - Date.now() + 50;
+      } else {
+        wait = 60_000 - (now - recent[0]) + 50;
       }
-      const wait = 60_000 - (now - recent[0]) + 50;
       if (wait > budget) return false;
       budget -= wait;
       await new Promise((r) => setTimeout(r, wait));
