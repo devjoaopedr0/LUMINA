@@ -30,11 +30,18 @@ interface UploadTicket {
 
 type SessionExpiredListener = () => void;
 
+/** Sessão recusada pelo servidor (expirada ou encerrada): aí sim o login acabou. */
+export function isSessionRejected(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
+
+type RefreshResult = { status: "ok"; accessToken: string } | { status: "invalid" } | { status: "unavailable" };
+
 const AUTH_ENDPOINTS_WITHOUT_RETRY = new Set(["/auth/login", "/auth/register", "/auth/refresh"]);
 
 export function createApiClient(dependencies: ApiClientDependencies) {
   const listeners = new Set<SessionExpiredListener>();
-  let refreshInFlight: Promise<string | null> | null = null;
+  let refreshInFlight: Promise<RefreshResult> | null = null;
 
   function onSessionExpired(listener: SessionExpiredListener): () => void {
     listeners.add(listener);
@@ -45,9 +52,14 @@ export function createApiClient(dependencies: ApiClientDependencies) {
     listeners.forEach((listener) => listener());
   }
 
-  async function refreshAccessToken(): Promise<string | null> {
+  /**
+   * Renova o token de acesso. Só a recusa do servidor (400, 401 ou 403) conta
+   * como sessão inválida; queda de rede, demora ou erro 5xx são temporários e
+   * não podem tirar o aluno da conta.
+   */
+  async function refreshAccessToken(): Promise<RefreshResult> {
     const refreshToken = dependencies.getRefreshToken();
-    if (!refreshToken) return null;
+    if (!refreshToken) return { status: "invalid" };
 
     try {
       const response = await dependencies.fetch(`${dependencies.baseUrl}/auth/refresh`, {
@@ -55,14 +67,15 @@ export function createApiClient(dependencies: ApiClientDependencies) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken }),
       });
-      if (!response.ok) return null;
+      if (response.status === 400 || response.status === 401 || response.status === 403) return { status: "invalid" };
+      if (!response.ok) return { status: "unavailable" };
       const text = await response.text();
-      if (!text) return null;
+      if (!text) return { status: "unavailable" };
       const data = JSON.parse(text) as TokenResponse;
       dependencies.setTokens(data.accessToken, data.refreshToken);
-      return data.accessToken;
+      return { status: "ok", accessToken: data.accessToken };
     } catch {
-      return null;
+      return { status: "unavailable" };
     }
   }
 
@@ -107,13 +120,18 @@ export function createApiClient(dependencies: ApiClientDependencies) {
       refreshInFlight ??= refreshAccessToken().finally(() => {
         refreshInFlight = null;
       });
-      const newAccessToken = await refreshInFlight;
+      const refreshed = await refreshInFlight;
 
-      if (newAccessToken) {
+      if (refreshed.status === "ok") {
         return request<T>(path, {
           ...options,
-          headers: { ...options.headers, Authorization: `Bearer ${newAccessToken}` },
+          headers: { ...options.headers, Authorization: `Bearer ${refreshed.accessToken}` },
         }, true);
+      }
+
+      if (refreshed.status === "unavailable") {
+        // Mantém os tokens: na próxima tentativa a renovação deve funcionar.
+        throw new ApiError(503, "Não foi possível falar com o servidor agora. Tente de novo em instantes.");
       }
 
       dependencies.clearTokens();

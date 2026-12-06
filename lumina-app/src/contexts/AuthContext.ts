@@ -16,6 +16,10 @@ export interface SignupData {
 export interface AuthContextValue {
   user: ApiUser | null;
   loading: boolean;
+  /** A sessão existe, mas a API não respondeu (rede ou servidor). Não é logout. */
+  connectionError: boolean;
+  /** Tenta carregar a sessão de novo depois de uma falha de conexão. */
+  retrySession: () => void;
   login: (email: string, password: string) => Promise<ApiUser>;
   /** Entra com tokens já emitidos pela API (volta do login com Google). */
   loginWithTokens: (accessToken: string, refreshToken: string) => Promise<ApiUser>;
