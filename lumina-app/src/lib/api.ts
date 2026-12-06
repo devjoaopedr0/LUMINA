@@ -46,7 +46,8 @@ export interface ApiUser {
 
 export interface AuthResponse {
   accessToken: string;
-  refreshToken: string;
+  /** Só servidores antigos devolvem: o atual grava a sessão num cookie HttpOnly. */
+  refreshToken?: string;
   user: ApiUser;
 }
 
@@ -64,6 +65,7 @@ const apiClient = createApiClient({
 });
 
 export const onSessionExpired = apiClient.onSessionExpired;
+export const refreshSession = apiClient.refreshSession;
 const request = apiClient.request;
 
 export interface EssaySummary { id: string; title: string; theme: string; version: number; wordCount: number; createdAt: string; updatedAt: string }
@@ -812,6 +814,13 @@ export function apiChangePassword(accessToken: string, currentPassword: string, 
     headers: { Authorization: `Bearer ${accessToken}` },
     body: JSON.stringify({ currentPassword, newPassword }),
   });
+}
+
+/** Sair neste aparelho: a API encerra a sessão e apaga o cookie. */
+export function apiLogout(): Promise<void> {
+  const legacyToken = getRefreshToken();
+  // keepalive: o pedido termina mesmo com a página indo para o login.
+  return request('/auth/logout', { method: 'POST', keepalive: true, body: JSON.stringify(legacyToken ? { refreshToken: legacyToken } : {}) });
 }
 
 export function apiLogoutAll(accessToken: string): Promise<void> {

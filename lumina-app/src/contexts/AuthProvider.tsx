@@ -3,6 +3,7 @@ import { AuthContext, type AuthContextValue, type SignupData } from './AuthConte
 import {
   apiAcceptTerms,
   apiLogin,
+  apiLogout,
   apiLogoutAll,
   apiMe,
   apiRegister,
@@ -11,11 +12,12 @@ import {
   apiVerifyEmail,
   apiUpdateProfile,
   onSessionExpired,
+  refreshSession,
   type UpdateProfilePayload,
   type ApiUser,
 } from "@/lib/api";
 import { CURRENT_TERMS_VERSION } from "@/content/legal";
-import { ACCESS_TOKEN_KEY, clearTokens, getAccessToken, setTokens } from "@/lib/auth";
+import { ACCESS_TOKEN_KEY, clearTokens, getAccessToken, getRefreshToken, setTokens } from "@/lib/auth";
 import { isSessionRejected } from "@/lib/api-client-core";
 
 /** Busca o usuário com até 3 tentativas (1 s e 3 s de espera) quando a falha é temporária. */
@@ -51,7 +53,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // servidor (sessão expirada ou encerrada) apaga os tokens. Falha de rede
     // ou servidor acordando ganha novas tentativas.
     loadSession(token)
-      .then((me) => { if (active) setUser(me); })
+      .then((me) => {
+        if (!active) return;
+        setUser(me);
+        // Quem entrou antes do cookie ainda tem o refresh token no aparelho:
+        // a API o troca por cookie HttpOnly e a cópia local é apagada.
+        if (getRefreshToken()) void refreshSession();
+      })
       .catch((error) => {
         if (!active) return;
         if (isSessionRejected(error)) clearTokens();
@@ -98,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }
 
-  async function loginWithTokens(accessToken: string, refreshToken: string) {
+  async function loginWithTokens(accessToken: string, refreshToken?: string | null) {
     const me = await apiMe(accessToken);
     setTokens(accessToken, refreshToken);
     setUser(me);
@@ -146,6 +154,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
+    // Encerra a sessão no servidor e apaga o cookie; sair na tela não espera
+    // a resposta (sem rede, o cookie vence sozinho no prazo).
+    void apiLogout().catch(() => undefined);
     clearTokens();
     setUser(null);
   }
@@ -153,7 +164,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function logoutAll() {
     const token = getAccessToken();
     await apiLogoutAll(token ?? '');
-    logout();
+    clearTokens();
+    setUser(null);
   }
 
   const value: AuthContextValue = {

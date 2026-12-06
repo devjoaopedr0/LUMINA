@@ -240,6 +240,20 @@ export class AuthService {
     ]);
   }
 
+  /** Sair neste aparelho: encerra a sessão do refresh token (mesmo vencido). */
+  async logoutSession(refreshToken: string): Promise<void> {
+    let payload: JwtPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<JwtPayload>(refreshToken, {
+        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
+        ignoreExpiration: true,
+      });
+    } catch {
+      return;
+    }
+    if (payload.sessionId) await this.revokeSession(payload.sub, payload.sessionId);
+  }
+
   async listSessions(userId: string, currentSessionId?: string) {
     const sessions = await this.prisma.authSession.findMany({ where: { userId, revokedAt: null }, orderBy: { createdAt: 'desc' } });
     return sessions.map(({ id, createdAt, lastUsedAt }) => ({ id, createdAt, lastUsedAt, current: id === currentSessionId }));

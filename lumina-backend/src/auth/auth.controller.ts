@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { UsersService } from '../users/users.service';
@@ -19,6 +19,7 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 import { GoogleAuthGuard } from './guards/google-auth.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { oauthCallbackUrl, redirectOAuthError } from './oauth-redirect.util';
+import { clearRefreshCookie, deliverSession, readRefreshCookie, refreshCookieConfig, setRefreshCookie } from './refresh-cookie';
 
 /** Controller só recebe a requisição e delega ao AuthService — nenhuma regra
  * de negócio vive aqui. */
@@ -36,8 +37,12 @@ export class AuthController {
   @ApiOperation({ summary: 'Cria uma conta de usuário e seu Workspace pessoal.' })
   @ApiResponse({ status: 201, type: AuthResponseDto })
   @ApiResponse({ status: 409, description: 'E-mail ou username já cadastrados.' })
-  register(@Body() dto: RegisterDto): Promise<AuthResponseDto> {
-    return this.authService.register(dto);
+  async register(@Body() dto: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return deliverSession(req, res, await this.authService.register(dto), this.cookieConfig());
+  }
+
+  private cookieConfig() {
+    return refreshCookieConfig(this.configService);
   }
 
   @Post('login')
@@ -46,8 +51,8 @@ export class AuthController {
   @ApiResponse({ status: 200, type: AuthResponseDto })
   @ApiResponse({ status: 401, description: 'E-mail ou senha incorretos.' })
   @ApiResponse({ status: 403, description: 'Conta inativa/suspensa.' })
-  login(@Body() dto: LoginDto): Promise<AuthResponseDto> {
-    return this.authService.login(dto);
+  async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return deliverSession(req, res, await this.authService.login(dto), this.cookieConfig());
   }
 
   @Post('refresh')
@@ -57,8 +62,26 @@ export class AuthController {
   })
   @ApiResponse({ status: 200, type: AuthResponseDto })
   @ApiResponse({ status: 401, description: 'Refresh token ausente, inválido ou expirado.' })
-  refresh(@Body() dto: RefreshTokenDto): Promise<AuthResponseDto> {
-    return this.authService.refresh(dto.refreshToken);
+  async refresh(@Body() dto: RefreshTokenDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // O token do corpo vem de uma versão antiga do app (ou da migração dela);
+    // com ele, o app novo passa a guardar a sessão no cookie.
+    const token = dto.refreshToken || readRefreshCookie(req);
+    if (!token) throw new UnauthorizedException('Sessão expirada. Faça login novamente.');
+    try {
+      return deliverSession(req, res, await this.authService.refresh(token), this.cookieConfig());
+    } catch (error) {
+      if (error instanceof UnauthorizedException) clearRefreshCookie(res, this.cookieConfig());
+      throw error;
+    }
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Encerra a sessão deste aparelho e apaga o cookie da sessão.' })
+  async logout(@Body() dto: RefreshTokenDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    const token = dto.refreshToken || readRefreshCookie(req);
+    if (token) await this.authService.logoutSession(token);
+    clearRefreshCookie(res, this.cookieConfig());
   }
 
   @Post('logout-all')
@@ -66,8 +89,9 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Encerra todas as sessões do usuário, incluindo a atual.' })
-  logoutAll(@CurrentUser() user: UserWithProfile): Promise<void> {
-    return this.authService.logoutAll(user.id);
+  async logoutAll(@CurrentUser() user: UserWithProfile, @Res({ passthrough: true }) res: Response): Promise<void> {
+    await this.authService.logoutAll(user.id);
+    clearRefreshCookie(res, this.cookieConfig());
   }
 
   @Get('sessions')
@@ -110,10 +134,12 @@ export class AuthController {
     try {
       const auth = await this.authService.finishOAuthLogin(user);
 
-      // Os tokens vão depois do "#": o navegador não envia essa parte a
-      // nenhum servidor, então eles não aparecem em logs nem no Referer. O
-      // app lê na rota de callback e limpa o endereço em seguida.
-      res.redirect(oauthCallbackUrl(frontendUrl, auth.accessToken, auth.refreshToken));
+      // A sessão longa fica no cookie HttpOnly. Só o access token (15 min) vai
+      // depois do "#": o navegador não envia essa parte a nenhum servidor,
+      // então ele não aparece em logs nem no Referer. O app lê na rota de
+      // callback e limpa o endereço em seguida.
+      setRefreshCookie(res, auth.refreshToken, this.cookieConfig());
+      res.redirect(oauthCallbackUrl(frontendUrl, auth.accessToken));
     } catch (error) {
       redirectOAuthError(res, frontendUrl, error);
     }

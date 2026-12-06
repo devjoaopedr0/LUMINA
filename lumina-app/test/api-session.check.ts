@@ -103,7 +103,44 @@ async function checks() {
     fetch: async () => new Response(null, { status: 200 }),
   });
   assert.equal(await emptyClient.request('/study/schedule'), null);
+
+  // Sessão no cookie HttpOnly: o app não guarda nem envia o refresh token; o
+  // navegador manda o cookie (credentials) e o cabeçalho prova que é o app.
+  const seen: { url: string; init?: RequestInit }[] = [];
+  const saved: [string, string | null | undefined][] = [];
+  let legacy: string | null = null;
+  const cookieClient = createApiClient({
+    baseUrl: 'http://api.test',
+    getRefreshToken: () => legacy,
+    setTokens: (access, refresh) => { saved.push([access, refresh]); },
+    clearTokens: () => undefined,
+    fetch: async (input, init) => {
+      const url = String(input);
+      seen.push({ url, init });
+      if (url.endsWith('/auth/refresh')) return jsonResponse({ accessToken: 'access-cookie' });
+      const authorization = new Headers(init?.headers).get('Authorization');
+      return authorization === 'Bearer access-cookie' ? jsonResponse({ ok: true }) : jsonResponse({}, 401);
+    },
+  });
+  assert.deepEqual(await cookieClient.request('/auth/me', { headers: { Authorization: 'Bearer velho' } }), { ok: true });
+  const refreshCall = seen.find((c) => c.url.endsWith('/auth/refresh'));
+  assert.ok(refreshCall, 'sem token guardado, a renovação ainda tenta pelo cookie');
+  assert.equal(refreshCall.init?.credentials, 'include');
+  assert.equal(new Headers(refreshCall.init?.headers).get('X-Lumina-Refresh'), 'cookie');
+  assert.equal(refreshCall.init?.body, '{}', 'o refresh token não sai do app');
+  assert.deepEqual(saved, [['access-cookie', undefined]], 'sem refresh no corpo, nada de refresh token no aparelho');
+  for (const call of seen) {
+    assert.equal(call.init?.credentials, 'include', `${call.url} precisa enviar o cookie`);
+    assert.equal(new Headers(call.init?.headers).get('X-Lumina-Refresh'), 'cookie');
+  }
+
+  // Migração: o token antigo vai uma última vez no corpo.
+  seen.length = 0;
+  legacy = 'refresh-antigo';
+  await cookieClient.refreshSession();
+  assert.equal(seen[0].init?.body, JSON.stringify({ refreshToken: 'refresh-antigo' }));
+
 }
 
 await checks();
-console.log('API session checks passed: concurrency, expiration, temporary refresh failure, offline failure, empty response.');
+console.log('API session checks passed: concurrency, expiration, temporary refresh failure, offline failure, empty response, cookie session, legacy migration.');

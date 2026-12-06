@@ -286,6 +286,108 @@ describe('Auth (e2e)', () => {
     expect(res.status).toBe(401);
   });
 
+  describe('sessão no cookie HttpOnly (modo do app atual)', () => {
+    const cookieOf = (res: request.Response) => {
+      const raw = res.headers['set-cookie'] as unknown as string[] | undefined;
+      return (raw ?? []).find((c) => c.startsWith('lumina_rt='));
+    };
+    const loginWithCookie = () =>
+      request(app.getHttpServer())
+        .post('/auth/login')
+        .set('X-Lumina-Refresh', 'cookie')
+        .send({ email: registerPayload.email, password: registerPayload.password });
+
+    it('login grava o refresh no cookie HttpOnly e não o devolve no corpo', async () => {
+      const res = await loginWithCookie();
+      expect(res.status).toBe(200);
+      expect(res.body.accessToken).toBeDefined();
+      expect(res.body.refreshToken).toBeUndefined();
+      const cookie = cookieOf(res);
+      expect(cookie).toBeDefined();
+      expect(cookie).toMatch(/HttpOnly/i);
+      expect(cookie).toMatch(/SameSite=Strict/i);
+      expect(cookie).toMatch(/Path=\/(api\/)?auth/);
+      expect(cookie).toMatch(/Max-Age=\d+/);
+    });
+
+    it('sem o cabeçalho do app, o login continua como antes (versões antigas)', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: registerPayload.email, password: registerPayload.password });
+      expect(res.body.refreshToken).toBeDefined();
+      expect(cookieOf(res)).toBeUndefined();
+    });
+
+    it('refresh pelo cookie renova a sessão e gira o cookie', async () => {
+      const login = await loginWithCookie();
+      const cookie = cookieOf(login)!.split(';')[0];
+      const res = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .set('X-Lumina-Refresh', 'cookie')
+        .set('Cookie', cookie)
+        .send({});
+      expect(res.status).toBe(200);
+      expect(res.body.accessToken).toBeDefined();
+      expect(res.body.refreshToken).toBeUndefined();
+      expect(cookieOf(res)).toBeDefined();
+      const me = await request(app.getHttpServer()).get('/auth/me').set('Authorization', `Bearer ${res.body.accessToken}`);
+      expect(me.status).toBe(200);
+    });
+
+    it('o cookie sem o cabeçalho do app é ignorado (proteção contra CSRF)', async () => {
+      const login = await loginWithCookie();
+      const cookie = cookieOf(login)!.split(';')[0];
+      const res = await request(app.getHttpServer()).post('/auth/refresh').set('Cookie', cookie).send({});
+      expect(res.status).toBe(401);
+    });
+
+    it('migração: o token antigo no corpo vira cookie e sai do corpo', async () => {
+      const legacy = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: registerPayload.email, password: registerPayload.password });
+      const res = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .set('X-Lumina-Refresh', 'cookie')
+        .send({ refreshToken: legacy.body.refreshToken });
+      expect(res.status).toBe(200);
+      expect(res.body.refreshToken).toBeUndefined();
+      expect(cookieOf(res)).toBeDefined();
+    });
+
+    it('cookie inválido: 401 e o cookie é apagado', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .set('X-Lumina-Refresh', 'cookie')
+        .set('Cookie', 'lumina_rt=token-invalido')
+        .send({});
+      expect(res.status).toBe(401);
+      expect(cookieOf(res)).toMatch(/lumina_rt=;/);
+    });
+
+    it('logout encerra a sessão deste aparelho: o mesmo cookie não renova mais', async () => {
+      const login = await loginWithCookie();
+      const cookie = cookieOf(login)!.split(';')[0];
+      const out = await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('X-Lumina-Refresh', 'cookie')
+        .set('Cookie', cookie)
+        .send({});
+      expect(out.status).toBe(204);
+      expect(cookieOf(out)).toMatch(/lumina_rt=;/);
+      const again = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .set('X-Lumina-Refresh', 'cookie')
+        .set('Cookie', cookie)
+        .send({});
+      expect(again.status).toBe(401);
+    });
+
+    it('logout sem sessão responde 204 sem erro', async () => {
+      const out = await request(app.getHttpServer()).post('/auth/logout').set('X-Lumina-Refresh', 'cookie').send({});
+      expect(out.status).toBe(204);
+    });
+  });
+
   it('POST /auth/set-password numa conta que já tem senha retorna 409', async () => {
     const login = await request(app.getHttpServer())
       .post('/auth/login')

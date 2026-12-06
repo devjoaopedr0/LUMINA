@@ -30,9 +30,12 @@ export function redirectOAuthError(res: Response, frontendUrl: string, source: u
   res.redirect(redirectUrl.toString());
 }
 
-/** Volta ao app depois do Google, com os tokens no fragmento (#), que não vai a servidor. */
-export function oauthCallbackUrl(frontendUrl: string, accessToken: string, refreshToken: string): string {
+/**
+ * Volta ao app depois do Google, com o access token no fragmento (#), que não
+ * vai a servidor. A sessão longa (refresh) já foi gravada no cookie HttpOnly.
+ */
+export function oauthCallbackUrl(frontendUrl: string, accessToken: string): string {
   const url = new URL('/oauth/callback', frontendUrl);
-  url.hash = new URLSearchParams({ accessToken, refreshToken }).toString();
+  url.hash = new URLSearchParams({ accessToken }).toString();
   return url.toString();
 }

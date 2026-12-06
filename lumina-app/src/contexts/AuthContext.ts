@@ -22,7 +22,7 @@ export interface AuthContextValue {
   retrySession: () => void;
   login: (email: string, password: string) => Promise<ApiUser>;
   /** Entra com tokens já emitidos pela API (volta do login com Google). */
-  loginWithTokens: (accessToken: string, refreshToken: string) => Promise<ApiUser>;
+  loginWithTokens: (accessToken: string, refreshToken?: string | null) => Promise<ApiUser>;
   signup: (data: SignupData) => Promise<ApiUser>;
   setPassword: (password: string) => Promise<ApiUser>;
   verifyEmail: (code: string) => Promise<ApiUser>;
