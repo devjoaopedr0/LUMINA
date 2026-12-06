@@ -110,7 +110,7 @@ function QuestionExplanation({ answerKeyId, question }: { answerKeyId: string; q
         <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
           <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             <Sparkles size={14} />{state.data.source === 'ai' ? 'Explicação da LuminIA' : 'Roteiro de revisão'}
-            {state.data.source === 'rules' ? <span className="font-normal text-graphite-500">(IA indisponível agora: texto determinístico, sem conteúdo inventado)</span> : null}
+            {state.data.source === 'rules' ? <span className="font-normal text-graphite-500">{state.data.limitReached ? '(Suas mensagens da LuminIA de hoje acabaram: segue um roteiro de revisão. Amanhã a explicação por IA volta.)' : '(IA indisponível agora: texto determinístico, sem conteúdo inventado)'}</span> : null}
           </p>
           <details className="mt-2 text-xs text-graphite-600">
             <summary className="cursor-pointer font-medium">Ver enunciado da questão</summary>

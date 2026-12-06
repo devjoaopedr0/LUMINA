@@ -53,12 +53,12 @@ describe('oauth-redirect.util', () => {
 });
 
 describe('oauthCallbackUrl', () => {
-  it('põe os tokens no fragmento, fora da query', () => {
-    const url = new URL(oauthCallbackUrl('https://luminaeduapp.com.br', 'a.b.c', 'r+1/2'));
+  it('põe só o access token no fragmento, fora da query; o refresh fica no cookie', () => {
+    const url = new URL(oauthCallbackUrl('https://luminaeduapp.com.br', 'a.b+c/'));
     expect(url.pathname).toBe('/oauth/callback');
     expect(url.search).toBe('');
     const params = new URLSearchParams(url.hash.slice(1));
-    expect(params.get('accessToken')).toBe('a.b.c');
-    expect(params.get('refreshToken')).toBe('r+1/2');
+    expect(params.get('accessToken')).toBe('a.b+c/');
+    expect(params.has('refreshToken')).toBe(false);
   });
 });

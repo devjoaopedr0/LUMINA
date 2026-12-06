@@ -26,7 +26,8 @@ export function OAuthCallback() {
 
     window.history.replaceState({}, "", "/oauth/callback");
 
-    if (!accessToken || !refreshToken) {
+    // O refresh token chega no cookie HttpOnly; no fragmento, só de servidores antigos.
+    if (!accessToken) {
       setError("Não recebemos os dados de login do Google. Tente novamente.");
       return;
     }

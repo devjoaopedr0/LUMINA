@@ -9,13 +9,22 @@ export class ApiError extends Error {
 
 interface TokenResponse {
   accessToken: string;
-  refreshToken: string;
+  /** Só servidores antigos devolvem; o atual grava a sessão no cookie HttpOnly. */
+  refreshToken?: string;
 }
+
+/**
+ * Avisa a API que este app guarda a sessão no cookie HttpOnly: ela grava o
+ * cookie e tira o refresh token das respostas. O cabeçalho também é a prova,
+ * para a API, de que o pedido veio do app (proteção contra CSRF).
+ */
+export const REFRESH_MODE_HEADERS = { "X-Lumina-Refresh": "cookie" } as const;
 
 interface ApiClientDependencies {
   baseUrl: string;
+  /** Refresh token antigo (antes do cookie), para migrar; null depois. */
   getRefreshToken: () => string | null;
-  setTokens: (accessToken: string, refreshToken: string) => void;
+  setTokens: (accessToken: string, refreshToken?: string | null) => void;
   clearTokens: () => void;
   fetch: typeof globalThis.fetch;
   /** Corpos maiores que isto (em bytes) vão em partes; sem valor, vão inteiros. */
@@ -58,14 +67,16 @@ export function createApiClient(dependencies: ApiClientDependencies) {
    * não podem tirar o aluno da conta.
    */
   async function refreshAccessToken(): Promise<RefreshResult> {
-    const refreshToken = dependencies.getRefreshToken();
-    if (!refreshToken) return { status: "invalid" };
+    // A sessão vai no cookie (o navegador envia sozinho). O token antigo, se
+    // ainda houver, vai no corpo uma última vez: a API o troca por cookie.
+    const legacyToken = dependencies.getRefreshToken();
 
     try {
       const response = await dependencies.fetch(`${dependencies.baseUrl}/auth/refresh`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json", ...REFRESH_MODE_HEADERS },
+        body: JSON.stringify(legacyToken ? { refreshToken: legacyToken } : {}),
       });
       if (response.status === 400 || response.status === 401 || response.status === 403) return { status: "invalid" };
       if (!response.ok) return { status: "unavailable" };
@@ -111,16 +122,16 @@ export function createApiClient(dependencies: ApiClientDependencies) {
     }
 
     const response = await dependencies.fetch(`${dependencies.baseUrl}${path}`, {
+      // Em desenvolvimento o app e a API ficam em portas diferentes: sem
+      // isto, o navegador não grava nem envia o cookie da sessão.
+      credentials: "include",
       ...options,
-      headers: { "Content-Type": "application/json", ...options.headers },
+      headers: { "Content-Type": "application/json", ...REFRESH_MODE_HEADERS, ...options.headers },
     });
 
     const authHeader = (options.headers as Record<string, string> | undefined)?.Authorization;
     if (response.status === 401 && !isRetry && authHeader && !AUTH_ENDPOINTS_WITHOUT_RETRY.has(path)) {
-      refreshInFlight ??= refreshAccessToken().finally(() => {
-        refreshInFlight = null;
-      });
-      const refreshed = await refreshInFlight;
+      const refreshed = await refreshSession();
 
       if (refreshed.status === "ok") {
         return request<T>(path, {
@@ -153,5 +164,13 @@ export function createApiClient(dependencies: ApiClientDependencies) {
     return JSON.parse(text) as T;
   }
 
-  return { onSessionExpired, request };
+  /** Renova agora (por exemplo, para migrar o token antigo para o cookie). */
+  function refreshSession(): Promise<RefreshResult> {
+    refreshInFlight ??= refreshAccessToken().finally(() => {
+      refreshInFlight = null;
+    });
+    return refreshInFlight;
+  }
+
+  return { onSessionExpired, request, refreshSession };
 }
