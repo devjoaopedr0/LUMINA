@@ -859,7 +859,20 @@ export interface SimulationTri {
   /** Média das áreas — só no simulado modelo ENEM. */
   average: number | null;
 }
-export interface SimulationResult { id: string; simulationId: string; correct: number; total: number; submittedAt: string; startedAt: string | null; timeSpentMinutes: number | null; tri?: SimulationTri | null; items: { position: number; subject: string; area: string | null; selectedPosition: number; correctPosition: number; isCorrect: boolean }[] }
+export interface SubjectPace { name: string; questions: number; correct: number; seconds: number; secondsPerQuestion: number; correctPerHour: number }
+/** Estratégia de prova (item 36): só vem quando o tempo por questão foi medido. */
+export interface ExamStrategy {
+  timedQuestions: number;
+  totalSeconds: number;
+  secondsPerQuestion: number;
+  targetSecondsPerQuestion: number;
+  order: SubjectPace[];
+  slowMisses: { positions: number[]; seconds: number };
+  rushedMisses: { positions: number[] };
+  halves: { first: number | null; second: number | null };
+  tips: string[];
+}
+export interface SimulationResult { id: string; simulationId: string; correct: number; total: number; submittedAt: string; startedAt: string | null; timeSpentMinutes: number | null; tri?: SimulationTri | null; strategy?: ExamStrategy | null; items: { position: number; subject: string; area: string | null; selectedPosition: number; correctPosition: number; isCorrect: boolean; timeSeconds?: number | null }[] }
 
 // Adaptive Simulation (item 16)
 export interface AdaptiveSessionSummary {
@@ -1174,7 +1187,7 @@ export const apiCreateSimulation = (token: string, title: string, questionIds: s
 export const apiCreateEnemSimulation = (token: string, day: 1 | 2): Promise<{ simulationId: string }> => request('/simulations/enem', { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ day }) });
 export const apiSimulation = (token: string, id: string, answers = false): Promise<Simulation> => request(`/simulations/${id}${answers ? '?answers=true' : ''}`, { headers: authHeaders(token) });
 export const apiSimulationResult = (token: string, id: string): Promise<SimulationResult> => request(`/simulations/${id}/submission`, { headers: authHeaders(token) });
-export const apiSubmitSimulation = (token: string, id: string, answers: { position: number; selectedPosition: number }[]): Promise<SimulationResult> => request(`/simulations/${id}/submission`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ answers }) });
+export const apiSubmitSimulation = (token: string, id: string, answers: { position: number; selectedPosition: number; timeSeconds?: number }[]): Promise<SimulationResult> => request(`/simulations/${id}/submission`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ answers }) });
 
 // Adaptive Simulation (item 16)
 export const apiAdaptiveStart = (token: string, examId?: string): Promise<{ sessionId: string }> => request('/simulations/adaptive/start', { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ examId }) });

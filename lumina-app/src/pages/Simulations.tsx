@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getAccessToken } from '@/lib/auth';
+import { addTime, clearTimes, loadTimes, mostVisible, saveTimes, withTimes, type QuestionTimes } from '@/lib/question-timer';
+import { ExamStrategyCard } from '@/components/simulations/ExamStrategyCard';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   apiCreateQuestion,
@@ -118,6 +120,14 @@ export function Simulations() {
   const [timerActive, setTimerActive] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAtRef = useRef<Date | null>(null);
+  // Tempo por questão (estratégia de prova): soma por enunciado visível.
+  const questionTimesRef = useRef<QuestionTimes>({});
+  // O cronômetro roda num setInterval criado antes do simulado carregar: ele
+  // precisa ler o simulado e as respostas atuais, não os da hora em que começou.
+  const simulationRef = useRef<Simulation | null>(null);
+  const answersRef = useRef<Record<number, number>>({});
+  simulationRef.current = simulation;
+  answersRef.current = answers;
 
   const refresh = async () => {
     const [nextClasses, nextList] = await Promise.all([apiSimulationClasses(token()), apiSimulations(token())]);
@@ -143,6 +153,38 @@ export function Simulations() {
       .catch(() => { if (active) setError('Não foi possível abrir o simulado.'); });
     return () => { active = false; };
   }, [id]);
+
+  // Tempo por questão: a cada segundo com a aba ativa, soma para o enunciado
+  // mais visível. Só enquanto o simulado está aberto e ainda não foi enviado.
+  useEffect(() => {
+    if (!simulation || result) return;
+    const simulationId = simulation.id;
+    questionTimesRef.current = loadTimes(simulationId);
+    const ratios = new Map<number, number>();
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const position = Number((entry.target as HTMLElement).dataset.questionPosition);
+        if (Number.isInteger(position)) ratios.set(position, entry.intersectionRatio);
+      }
+    }, { threshold: [0, 0.2, 0.4, 0.6, 0.8, 1] });
+    document.querySelectorAll<HTMLElement>('[data-question-position]').forEach((el) => observer?.observe(el));
+    let ticks = 0;
+    const interval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      questionTimesRef.current = addTime(questionTimesRef.current, mostVisible(ratios), 1);
+      if (++ticks % 5 === 0) saveTimes(simulationId, questionTimesRef.current);
+    }, 1000);
+    return () => {
+      clearInterval(interval);
+      observer?.disconnect();
+      saveTimes(simulationId, questionTimesRef.current);
+    };
+  }, [simulation, result]);
+
+  /** Respostas no formato do envio, com o tempo de cada questão. */
+  function submissionAnswers(row: Simulation, chosen: Record<number, number>) {
+    return withTimes(row.items.map(item => ({ position: item.position, selectedPosition: chosen[item.position] ?? 0 })), questionTimesRef.current);
+  }
 
   // Disciplinas para a escolha por tema (carrega uma vez).
   useEffect(() => {
@@ -201,11 +243,12 @@ export function Simulations() {
   }
 
   async function autoSubmit() {
-    if (busy || !simulation) return;
+    const current = simulationRef.current;
+    if (!current) return;
     setBusy(true); setError('');
     try {
-      const saved = await apiSubmitSimulation(token(), simulation.id,
-        simulation.items.map(item => ({ position: item.position, selectedPosition: answers[item.position] ?? 0 })));
+      const saved = await apiSubmitSimulation(token(), current.id, submissionAnswers(current, answersRef.current));
+      clearTimes(current.id);
       setResult(saved);
       stopTimer();
       await refresh();
@@ -376,7 +419,7 @@ export function Simulations() {
         <p className="mb-8 text-sm">Nome: ____________________________________ Data: ____ / ____ / ______</p>
 
         {/* Print version: questions grouped by area if available */}
-        {simulation.items.map(item => <section key={item.id} className="mb-7 break-inside-avoid rounded-xl border bg-white p-5">
+        {simulation.items.map(item => <section key={item.id} data-question-position={item.position} className="mb-7 break-inside-avoid rounded-xl border bg-white p-5">
           <div className="flex items-baseline justify-between mb-2">
             <h3 className="font-semibold">{item.position}. {item.stem}</h3>
             {item.area && <span className="px-2 py-0.5 rounded bg-surface-card text-xs text-graphite-500">{item.area}</span>}
@@ -418,7 +461,8 @@ export function Simulations() {
                   </p>
                 </div>
               )}
-              {result.timeSpentMinutes && <p className="mb-3 text-sm text-graphite-500">Tempo gasto: {result.timeSpentMinutes} min</p>}
+              {result.strategy && <ExamStrategyCard strategy={result.strategy} />}
+              {result.timeSpentMinutes && <p className="mb-3 text-sm text-graphite-500">Tempo com as questões na tela: cerca de {result.timeSpentMinutes} min</p>}
               {result.startedAt && <p className="mb-3 text-sm text-graphite-500">Iniciado em: {new Date(result.startedAt).toLocaleString('pt-BR')}</p>}
               {result.items.map(item => (
                 <p key={item.position} className={item.isCorrect ? 'text-green-700' : 'text-red-700'}>
@@ -449,8 +493,8 @@ export function Simulations() {
               <button
                 disabled={busy || !canSubmit || (isRealExamMode && timerActive)}
                 onClick={() => void run(async () => {
-                  const saved = await apiSubmitSimulation(token(), simulation!.id,
-                    simulation!.items.map(item => ({ position: item.position, selectedPosition: answers[item.position] ?? 0 })));
+                  const saved = await apiSubmitSimulation(token(), simulation!.id, submissionAnswers(simulation!, answers));
+                  clearTimes(simulation!.id);
                   setResult(saved);
                   stopTimer();
                 })}
