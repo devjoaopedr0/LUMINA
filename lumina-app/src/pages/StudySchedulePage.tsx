@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Clock,
   CirclePause,
+  Download,
   Edit,
   FileQuestion,
   ListChecks,
@@ -38,6 +39,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { DiagnosticQuiz } from "@/components/schedule/DiagnosticQuiz";
 import { ReplanMenu } from "@/components/schedule/ReplanMenu";
+import { ScheduleGridExport } from "@/components/schedule/ScheduleGridExport";
 import { ScheduleForm } from "@/components/schedule/ScheduleForm";
 import { SubjectTopicsView } from "@/components/schedule/SubjectTopicsView";
 import { TaskLesson } from "@/components/schedule/TaskLesson";
@@ -482,6 +484,7 @@ export function StudySchedulePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showGridExport, setShowGridExport] = useState(false);
   const [activeTab, setActiveTab] = useState<"daily" | "subjects" | "timer" | "weekly" | "monthly" | "tasks">("daily");
   const [currentDate, setCurrentDate] = useState(new Date());
   const [taskFilter, setTaskFilter] = useState<"all" | "PENDING" | "IN_PROGRESS" | "DONE">("all");
@@ -745,13 +748,20 @@ export function StudySchedulePage() {
                   </p>
                 )}
               </div>
-              {schedule.status === "ACTIVE" && (
-                <Button size="sm" onClick={() => setShowCreateForm(true)}>
-                  <Edit className="h-4 w-4" />
-                  Editar cronograma
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button size="sm" variant="outline" onClick={() => setShowGridExport(true)}>
+                  <Download className="h-4 w-4" />
+                  Baixar grade
                 </Button>
-              )}
+                {schedule.status === "ACTIVE" && (
+                  <Button size="sm" onClick={() => setShowCreateForm(true)}>
+                    <Edit className="h-4 w-4" />
+                    Editar cronograma
+                  </Button>
+                )}
+              </div>
             </div>
+            {showGridExport && <ScheduleGridExport schedule={schedule} onClose={() => setShowGridExport(false)} />}
 
             <CutoffTargetCard className="mt-6" />
             <ScoreEstimateCard className="mt-4" />
