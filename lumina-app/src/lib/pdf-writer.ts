@@ -78,3 +78,49 @@ export function bytesToBase64(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
 }
+
+/**
+ * PDF de uma página A4 deitada com uma imagem JPEG colorida (DCTDecode: o
+ * leitor de PDF abre o JPEG direto, sem recomprimir). Usado na grade do cronograma.
+ */
+export function buildJpegPdf(jpeg: Uint8Array, width: number, height: number): Uint8Array {
+  const page = { width: A4.height, height: A4.width }; // paisagem
+  const margin = 24;
+  const scale = Math.min((page.width - margin * 2) / width, (page.height - margin * 2) / height);
+  const w = width * scale;
+  const h = height * scale;
+  const x = (page.width - w) / 2;
+  const y = (page.height - h) / 2;
+  const content = encoder.encode(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`);
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let length = 0;
+  const push = (part: string | Uint8Array) => {
+    const bytes = typeof part === 'string' ? encoder.encode(part) : part;
+    chunks.push(bytes);
+    length += bytes.length;
+  };
+  const object = (id: number, parts: (string | Uint8Array)[]) => {
+    offsets[id] = length;
+    push(`${id} 0 obj\n`);
+    parts.forEach(push);
+    push('\nendobj\n');
+  };
+  push('%PDF-1.4\n');
+  object(1, ['<< /Type /Catalog /Pages 2 0 R >>']);
+  object(2, ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
+  object(3, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width.toFixed(2)} ${page.height.toFixed(2)}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`]);
+  object(4, [`<< /Length ${content.length} >>\nstream\n`, content, '\nendstream']);
+  object(5, [`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream']);
+  const xref = length;
+  push(`xref\n0 6\n0000000000 65535 f \n`);
+  for (let id = 1; id < 6; id++) push(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(length);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
+}
