@@ -640,10 +640,21 @@
     -  Avaliações com compra verificada, denúncias e moderação
     -  Recomendações da LuminIA transparentes e sem viés comercial
     -  Nenhum dado de cartão armazenado na Lumina
-63. 63. Quadro branco do aluno [IMPLEMENTADO EM 07/12/2026 — VER docs/QUADRO_BRANCO.md; MIGRATION AGUARDA AUTORIZAÇÃO]
+63. 63. Quadro branco do aluno [IMPLEMENTADO EM 07/12/2026 — VER docs/QUADRO_BRANCO.md; MIGRATION APLICADA EM 07/12/2026]
     -  Lápis, borracha, cores, espessura, desfazer e refazer, limpar, texto, formas, zoom e deslocamento (Excalidraw)
     -  Na resolução de questões: um quadro por questão, ligado à última tentativa
     -  Nas videoaulas: vídeo tocando dentro da Lumina, quadro ao lado e marcação do momento da aula
     -  Salvamento automático no servidor, rascunho local se a conexão cair e aviso de conflito entre aparelhos
     -  Página "Minhas anotações" para rever, refazer a questão, continuar e apagar
     -  Cada quadro é só do aluno que o criou
+64. 64. Banco Multibancas [IMPLEMENTADO EM 07/12/2026 — VER docs/BANCO_MULTIBANCAS.md; MIGRATION APLICADA E 338 QUESTÕES SEMENTE EXCLUÍDAS (COM BACKUP) EM 07/12/2026]
+    -  Banca → exame → edição → aplicação → fase → prova/caderno → questões (ENEM, FUVEST, UERJ, UECE, UNICAMP, UNESP e outras)
+    -  Formatos: múltipla escolha, verdadeiro ou falso, somatório, numérica, resposta curta, discursiva (com autoavaliação), redação e questões com subitens
+    -  Enunciado com fórmulas, tabelas e imagens
+    -  Origem completa: banca, edição, fase, caderno, número original, página, documento e licença; oficial, autoral, licenciada e contribuição separadas
+    -  Situação do gabarito: não verificado, oficial, revisado, contestado; conferência com o gabarito oficial do caderno
+    -  Rascunho → revisão → publicada (ou rejeitada com motivo, ou arquivada); o aluno só vê publicadas
+    -  Duplicatas por conteúdo ou por edição e número, com mescla que preserva as respostas
+    -  Histórico de mudanças por questão
+    -  Área da equipe em /app/banco-multibancas: painel, bancas e provas, questões e revisão, duplicatas, importação em JSON
+    -  Listas, simulados e prova ENEM usam só múltipla escolha; nivelamento usa os formatos corrigidos automaticamente

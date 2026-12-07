@@ -236,6 +236,12 @@ export function createFakePrisma() {
     if (where.sourceType && question.sourceType !== where.sourceType) return false;
     if (where.sourceId && question.sourceId !== where.sourceId) return false;
     if (where.contentHash && question.contentHash !== where.contentHash) return false;
+    // Banco Multibancas: situação, formato e subitem.
+    if ('parentId' in where && where.parentId === null && question.parentId) return false;
+    if (typeof where.status === 'string' && question.status !== where.status) return false;
+    if (typeof where.type === 'string' && question.type !== where.type) return false;
+    if (Array.isArray(where.type?.in) && !where.type.in.includes(question.type)) return false;
+    if (Array.isArray(where.AND) && !where.AND.every((clause: any) => questionMatches(question, clause))) return false;
     // Cláusula OR: ao menos um dos ramos precisa casar com a questão. Usada
     // pela busca de questões na web (item 10) para varrer assunto/tópico/
     // prova/enunciado pelo mesmo termo. Os ramos são reavaliados por esta
@@ -611,6 +617,12 @@ export function createFakePrisma() {
           id,
           workspaceId: data.workspaceId,
           sourceType: data.sourceType ?? 'OFFICIAL',
+          type: data.type ?? 'MULTIPLE_CHOICE',
+          status: data.status ?? 'PUBLISHED',
+          answerStatus: data.answerStatus ?? 'UNVERIFIED',
+          answerData: data.answerData ?? null,
+          parentId: data.parentId ?? null,
+          partLabel: data.partLabel ?? null,
           sourceName: data.sourceName ?? 'Lumina',
           sourceId: data.sourceId ?? null,
           contentHash: data.contentHash ?? null,

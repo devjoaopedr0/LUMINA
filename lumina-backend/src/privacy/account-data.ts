@@ -91,7 +91,10 @@ export const USER_LINKS: UserLink[] = [
   { model: 'PlanUsage', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'PersonalGoal', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'Question', field: 'createdBy', onDelete: 'keep', exported: true },
+  // Revisão do Banco Multibancas: só a equipe do banco revisa e edita.
+  { model: 'Question', field: 'reviewedById', onDelete: 'staff', exported: false },
   { model: 'QuestionAttempt', field: 'userId', onDelete: 'performance', exported: true },
+  { model: 'QuestionRevision', field: 'authorId', onDelete: 'staff', exported: false },
   { model: 'QuestionScanResult', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'QuestionScanUpload', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'StudentExam', field: 'userId', onDelete: 'delete', exported: true },

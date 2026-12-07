@@ -4,7 +4,9 @@
  * nunca vira HTML: só a matemática passa pelo KaTeX, na hora de desenhar.
  *
  * Blocos: fórmula em destaque ($$…$$ ou \[…\]), título curto (#), lista
- * (com "-", "*", "•" ou "1."), parágrafo. Dentro do texto: **negrito**,
+ * (com "-", "*", "•" ou "1."), tabela (| a | b |), imagem sozinha na linha
+ * (![descrição](asset:ID), imagem da questão, ou https), parágrafo.
+ * Dentro do texto: **negrito**,
  * *itálico*, `código` e fórmula na linha ($…$ ou \(…\)).
  */
 export type Inline =
@@ -18,7 +20,27 @@ export type Block =
   | { kind: 'math'; tex: string }
   | { kind: 'heading'; children: Inline[] }
   | { kind: 'list'; ordered: boolean; start: number; items: Inline[][] }
+  | { kind: 'table'; header: Inline[][] | null; rows: Inline[][][] }
+  | { kind: 'image'; alt: string; src: string }
   | { kind: 'paragraph'; children: Inline[] };
+
+const IMAGE_LINE = /^!\[([^\]]{0,300})\]\((asset:[0-9a-f-]{36}|https:\/\/[^\s)]+)\)$/i;
+const TABLE_SEPARATOR = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+
+/** "| a | b |" → ["a", "b"]. A barra escapada (\|) fica no texto. */
+function tableCells(line: string): string[] {
+  const body = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '');
+  return body.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|'));
+}
+
+function tableBlock(lines: string[]): Block {
+  const hasHeader = lines.length > 1 && TABLE_SEPARATOR.test(lines[1]);
+  const header = hasHeader ? tableCells(lines[0]).map((cell) => parseInline(cell)) : null;
+  const rows = (hasHeader ? lines.slice(2) : lines)
+    .filter((line) => !TABLE_SEPARATOR.test(line))
+    .map((line) => tableCells(line).map((cell) => parseInline(cell)));
+  return { kind: 'table', header, rows };
+}
 
 const DISPLAY_MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g;
 
@@ -49,6 +71,11 @@ function textBlocks(chunk: string): Block[] {
   const blocks: Block[] = [];
   let paragraph: string[] = [];
   let list: { ordered: boolean; start: number; items: string[] } | null = null;
+  let table: string[] = [];
+  const flushTable = () => {
+    if (table.length) blocks.push(tableBlock(table));
+    table = [];
+  };
   const flushParagraph = () => {
     if (paragraph.length) blocks.push({ kind: 'paragraph', children: parseInline(paragraph.join(' ')) });
     paragraph = [];
@@ -60,9 +87,23 @@ function textBlocks(chunk: string): Block[] {
 
   for (const raw of chunk.split('\n')) {
     const line = raw.trim();
+    if (line.startsWith('|')) {
+      flushParagraph();
+      flushList();
+      table.push(line);
+      continue;
+    }
+    flushTable();
     if (!line) {
       flushParagraph();
       flushList();
+      continue;
+    }
+    const image = IMAGE_LINE.exec(line);
+    if (image) {
+      flushParagraph();
+      flushList();
+      blocks.push({ kind: 'image', alt: image[1].trim(), src: image[2] });
       continue;
     }
     const heading = /^#{1,6}\s+(.*)$/.exec(line);
@@ -91,6 +132,7 @@ function textBlocks(chunk: string): Block[] {
     flushList();
     paragraph.push(line);
   }
+  flushTable();
   flushParagraph();
   flushList();
   return blocks;
@@ -115,6 +157,12 @@ export function plainText(blocks: Block[]): string {
   const inline = (parts: Inline[]): string =>
     parts.map((p) => (p.kind === 'text' || p.kind === 'code' ? p.text : p.kind === 'math' ? p.tex : inline(p.children))).join('');
   return blocks
-    .map((b) => (b.kind === 'math' ? b.tex : b.kind === 'list' ? b.items.map((i, k) => `${b.ordered ? `${b.start + k}.` : '-'} ${inline(i)}`).join('\n') : inline(b.children)))
+    .map((b) => {
+      if (b.kind === 'math') return b.tex;
+      if (b.kind === 'image') return b.alt ? `[imagem: ${b.alt}]` : '[imagem]';
+      if (b.kind === 'table') return [...(b.header ? [b.header] : []), ...b.rows].map((row) => row.map(inline).join(' | ')).join('\n');
+      if (b.kind === 'list') return b.items.map((i, k) => `${b.ordered ? `${b.start + k}.` : '-'} ${inline(i)}`).join('\n');
+      return inline(b.children);
+    })
     .join('\n\n');
 }

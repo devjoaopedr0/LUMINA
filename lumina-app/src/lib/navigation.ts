@@ -75,6 +75,7 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   [/^\/app\/grupos/, ['student', 'admin']],
   [/^\/app\/testes/, A],
   [/^\/app\/custos-ia/, A],
+  [/^\/app\/banco-multibancas/, A],
   [/^\/app\/(cronograma|revisao-espacada|flashcards|dominio|caderno-de-erros|calculo-mental|metas|vespera|conquistas|caderno-formulas|caderno-repertorio)/, S],
 ];
 

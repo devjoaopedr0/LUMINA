@@ -573,7 +573,7 @@ export function apiAcceptTerms(accessToken: string, version: string): Promise<Ap
 }
 
 export type QuestionDifficulty = "FACIL" | "MEDIA" | "DIFICIL";
-export type QuestionSourceType = "OFFICIAL" | "PARTNER" | "GENERATED" | "IMPORTED";
+export type QuestionSourceType = "OFFICIAL" | "PARTNER" | "GENERATED" | "IMPORTED" | "AUTHORED" | "LICENSED" | "CONTRIBUTION";
 
 export interface QuestionAlternative {
   id: string;
@@ -595,8 +595,43 @@ export interface QuestionUserProgress {
   markedForReview: boolean;
 }
 
+/** De onde a questão veio no Banco Multibancas. */
+export interface QuestionProvenance {
+  origin: "OFFICIAL" | "AUTHORED" | "LICENSED" | "CONTRIBUTION" | "GENERATED" | "IMPORTED";
+  originLabel: string;
+  board: { id: string; name: string; shortName: string } | null;
+  series: { id: string; name: string } | null;
+  edition: { id: string; name: string; year: number | null } | null;
+  application: string | null;
+  phase: string | null;
+  paperId: string | null;
+  booklet: string | null;
+  language: string | null;
+  originalNumber: number | null;
+  page: number | null;
+  sourceUrl: string | null;
+  license: string | null;
+}
+
+export interface QuestionAsset {
+  id: string;
+  alt: string;
+  url: string;
+}
+
 export interface Question {
   id: string;
+  type?: import("@/lib/question-formats").QuestionType;
+  typeLabel?: string;
+  status?: import("@/lib/question-formats").QuestionStatus;
+  answerStatus?: import("@/lib/question-formats").QuestionAnswerStatus;
+  format?: import("@/lib/question-formats").QuestionFormat | null;
+  /** Só na visão de autor. */
+  answerData?: unknown;
+  provenance?: QuestionProvenance;
+  assets?: QuestionAsset[];
+  partLabel?: string | null;
+  parts?: Question[];
   sourceType?: QuestionSourceType;
   sourceName?: string;
   subject: string;
@@ -694,6 +729,11 @@ export interface QuestionFilters {
   examId?: string;
   year?: number;
   enemSkill?: string;
+  /** Banco Multibancas: formato, situação (só a equipe), banca e exame. */
+  type?: import("@/lib/question-formats").QuestionType;
+  status?: import("@/lib/question-formats").QuestionStatus;
+  boardId?: string;
+  seriesId?: string;
   sort?: QuestionSort;
   page?: number;
   limit?: number;
@@ -736,8 +776,15 @@ export interface AttemptResult {
   /** Id da tentativa: o quadro branco aberto na questão se liga a ela. */
   attemptId?: string;
   isCorrect: boolean;
-  selectedPosition: number;
-  correctPosition: number;
+  /** Só múltipla escolha. */
+  selectedPosition: number | null;
+  correctPosition: number | null;
+  type?: import("@/lib/question-formats").QuestionType;
+  /** 0 a 1. Nula na discursiva até a autoavaliação. */
+  score?: number | null;
+  /** Gabarito dos formatos sem alternativas, entregue depois da resposta. */
+  expected?: unknown;
+  needsSelfAssessment?: boolean;
   explanations?: AlternativeFeedback[];
   stats?: QuestionStats | null;
   /** Estado da questão no caderno de erros depois desta tentativa. Vem junto
@@ -1226,6 +1273,10 @@ export function apiListQuestions(
   else if (filters.exam) params.set("exam", filters.exam);
   if (filters.year) params.set("year", String(filters.year));
   if (filters.enemSkill) params.set("enemSkill", filters.enemSkill);
+  if (filters.type) params.set("type", filters.type);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.seriesId) params.set("seriesId", filters.seriesId);
+  else if (filters.boardId) params.set("boardId", filters.boardId);
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.page) params.set("page", String(filters.page));
   if (filters.limit) params.set("limit", String(filters.limit));
@@ -1367,6 +1418,36 @@ export function apiAnswerQuestion(
     headers: authHeaders(accessToken),
     body: JSON.stringify({ selectedPosition }),
   });
+}
+
+/** Formatos sem alternativas (V/F, somatório, numérica, curta, discursiva). */
+export function apiAnswerQuestionResponse(
+  accessToken: string,
+  id: string,
+  response: Record<string, unknown>,
+  timeSpent?: number
+): Promise<AttemptResult> {
+  return request(`/questions/${id}/attempt`, {
+    method: "POST",
+    headers: authHeaders(accessToken),
+    body: JSON.stringify({ response, ...(timeSpent !== undefined ? { timeSpent } : {}) }),
+  });
+}
+
+/** Autoavaliação da discursiva: 0, 0,5 ou 1. */
+export function apiSelfAssessAttempt(accessToken: string, id: string, attemptId: string, score: number): Promise<AttemptResult> {
+  return request(`/questions/${id}/attempts/${attemptId}/self-assessment`, {
+    method: "PATCH",
+    headers: authHeaders(accessToken),
+    body: JSON.stringify({ score }),
+  });
+}
+
+/** Imagem da questão (rota autenticada) como endereço local do navegador. */
+export async function apiQuestionAssetUrl(token: string, path: string): Promise<string> {
+  const response = await fetch(`${API_URL}${path}`, { headers: authHeaders(token) });
+  if (!response.ok) throw new ApiError(response.status, 'Não foi possível carregar a imagem da questão.');
+  return URL.createObjectURL(await response.blob());
 }
 
 /** Dica que destrava a questão sem revelar a resposta. Níveis 1 a 3: quanto
@@ -3340,3 +3421,26 @@ export const apiDeleteWhiteboard = (token: string, id: string): Promise<void> =>
 // ---------------------------------------------------------------- custo da IA (admin)
 export const apiAiUsage = (token: string, days: number): Promise<import("@/lib/ai-costs").AiUsageReport> =>
   request(`/ai/usage?days=${days}`, { headers: authHeaders(token) });
+
+// ---------------------------------------------------------------- Banco Multibancas
+export const apiExamBankCatalog = (token: string): Promise<import("@/lib/exam-bank").BankBoard[]> => request('/exam-bank/catalog', { headers: authHeaders(token) });
+export const apiExamBankSummary = (token: string): Promise<import("@/lib/exam-bank").BankSummary> => request('/exam-bank/summary', { headers: authHeaders(token) });
+export const apiExamBankEdition = (token: string, id: string): Promise<import("@/lib/exam-bank").BankEdition> => request(`/exam-bank/editions/${id}`, { headers: authHeaders(token) });
+export const apiExamBankCreate = <K extends keyof import("@/lib/exam-bank").BankCreatePayloads>(token: string, kind: K, payload: import("@/lib/exam-bank").BankCreatePayloads[K]): Promise<{ id: string }> =>
+  request(`/exam-bank/${kind}`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiExamBankAnswerKey = (token: string, paperId: string, answers: Record<string, string>): Promise<import("@/lib/exam-bank").AnswerKeyReport> =>
+  request(`/exam-bank/papers/${paperId}/answer-key`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ answers }) });
+export const apiExamBankSaveQuestion = (token: string, payload: import("@/lib/exam-bank").BankQuestionPayload, id?: string): Promise<Question> =>
+  request(id ? `/exam-bank/questions/${id}` : '/exam-bank/questions', { method: id ? 'PATCH' : 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiExamBankImport = (token: string, questions: import("@/lib/exam-bank").BankQuestionPayload[]): Promise<{ created: number; ids: string[]; errors: { index: number; message: string }[] }> =>
+  request('/exam-bank/questions/import', { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ questions }) });
+export const apiExamBankStatus = (token: string, id: string, status: import("@/lib/question-formats").QuestionStatus, note?: string): Promise<Question> =>
+  request(`/exam-bank/questions/${id}/status`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ status, ...(note ? { note } : {}) }) });
+export const apiExamBankRevisions = (token: string, id: string): Promise<import("@/lib/exam-bank").BankRevision[]> => request(`/exam-bank/questions/${id}/revisions`, { headers: authHeaders(token) });
+export const apiExamBankDuplicates = (token: string): Promise<import("@/lib/exam-bank").DuplicateGroup[]> => request('/exam-bank/duplicates', { headers: authHeaders(token) });
+export const apiExamBankMerge = (token: string, id: string, keepId: string): Promise<{ archived: string; kept: string }> =>
+  request(`/exam-bank/questions/${id}/merge`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ keepId }) });
+export const apiExamBankAddAsset = (token: string, id: string, payload: { mimeType: string; dataBase64: string; alt?: string }): Promise<{ id: string; url: string; markdown: string }> =>
+  request(`/exam-bank/questions/${id}/assets`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiExamBankRemoveAsset = (token: string, id: string, assetId: string): Promise<void> =>
+  request(`/exam-bank/questions/${id}/assets/${assetId}`, { method: 'DELETE', headers: authHeaders(token) });

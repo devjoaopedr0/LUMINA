@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { QuestionDifficulty, QuestionSourceType } from '@prisma/client';
+import { QuestionAnswerStatus, QuestionDifficulty, QuestionSourceType, QuestionStatus, QuestionType } from '@prisma/client';
 import { ErrorNotebookEntryDto } from './error-notebook.dto';
 
 /**
@@ -64,9 +64,114 @@ export class QuestionStatsDto {
   accuracyPercent: number;
 }
 
+/** Imagem da questão, servida por GET /questions/:id/assets/:assetId. */
+export class QuestionAssetDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ description: 'Texto alternativo (acessibilidade).' })
+  alt: string;
+
+  @ApiProperty({ description: 'Caminho relativo à API.' })
+  url: string;
+}
+
+/** O que o aluno precisa para responder os formatos sem alternativas. Nunca traz o gabarito. */
+export class QuestionFormatDto {
+  @ApiPropertyOptional({ description: 'Verdadeiro ou falso: afirmações, sem a marcação.' })
+  statements?: { label: string; text: string }[];
+
+  @ApiPropertyOptional({ description: 'Somatório: proposições e seus valores (01, 02, 04…).' })
+  propositions?: { value: number; text: string }[];
+
+  @ApiPropertyOptional({ nullable: true, description: 'Resposta numérica: unidade esperada.' })
+  unit?: string | null;
+
+  @ApiPropertyOptional({ description: 'Redação: tema.' })
+  theme?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  instructions?: string | null;
+}
+
+/** De onde a questão veio: banca, exame, edição, aplicação, fase, caderno. */
+export class QuestionProvenanceDto {
+  @ApiProperty({ enum: ['OFFICIAL', 'AUTHORED', 'LICENSED', 'CONTRIBUTION', 'GENERATED', 'IMPORTED'] })
+  origin: string;
+
+  @ApiProperty({ example: 'Questão oficial' })
+  originLabel: string;
+
+  @ApiProperty({ nullable: true })
+  board: { id: string; name: string; shortName: string } | null;
+
+  @ApiProperty({ nullable: true })
+  series: { id: string; name: string } | null;
+
+  @ApiProperty({ nullable: true })
+  edition: { id: string; name: string; year: number | null } | null;
+
+  @ApiProperty({ nullable: true })
+  application: string | null;
+
+  @ApiProperty({ nullable: true })
+  phase: string | null;
+
+  @ApiProperty({ nullable: true })
+  paperId: string | null;
+
+  @ApiProperty({ nullable: true })
+  booklet: string | null;
+
+  @ApiProperty({ nullable: true })
+  language: string | null;
+
+  @ApiProperty({ nullable: true })
+  originalNumber: number | null;
+
+  @ApiProperty({ nullable: true })
+  page: number | null;
+
+  @ApiProperty({ nullable: true })
+  sourceUrl: string | null;
+
+  @ApiProperty({ nullable: true })
+  license: string | null;
+}
+
 export class QuestionResponseDto {
   @ApiProperty()
   id: string;
+
+  @ApiProperty({ enum: QuestionType, description: 'Formato da questão.' })
+  type: QuestionType;
+
+  @ApiProperty({ example: 'Múltipla escolha' })
+  typeLabel: string;
+
+  @ApiProperty({ enum: QuestionStatus, description: 'Publicação. O aluno só recebe PUBLISHED.' })
+  status: QuestionStatus;
+
+  @ApiProperty({ enum: QuestionAnswerStatus, description: 'Situação do gabarito (oficial, revisado, não verificado, contestado).' })
+  answerStatus: QuestionAnswerStatus;
+
+  @ApiPropertyOptional({ type: () => QuestionFormatDto, nullable: true })
+  format?: QuestionFormatDto | null;
+
+  @ApiPropertyOptional({ description: 'Gabarito estruturado dos formatos sem alternativas. Só na visão de autor.' })
+  answerData?: unknown;
+
+  @ApiPropertyOptional({ type: () => QuestionProvenanceDto })
+  provenance?: QuestionProvenanceDto;
+
+  @ApiPropertyOptional({ type: () => [QuestionAssetDto] })
+  assets?: QuestionAssetDto[];
+
+  @ApiPropertyOptional({ nullable: true, description: 'Rótulo do subitem (a, b, c…).' })
+  partLabel?: string | null;
+
+  @ApiPropertyOptional({ type: () => [QuestionResponseDto], description: 'Subitens, quando a questão tem.' })
+  parts?: QuestionResponseDto[];
 
   @ApiProperty({ enum: QuestionSourceType })
   sourceType: QuestionSourceType;
@@ -180,11 +285,23 @@ export class AttemptResultDto {
   @ApiProperty({ description: 'true se a alternativa escolhida é a correta.' })
   isCorrect: boolean;
 
-  @ApiProperty({ description: 'Posição da alternativa escolhida.' })
-  selectedPosition: number;
+  @ApiProperty({ nullable: true, description: 'Posição da alternativa escolhida (só múltipla escolha).' })
+  selectedPosition: number | null;
 
-  @ApiProperty({ description: 'Posição da alternativa correta.' })
-  correctPosition: number;
+  @ApiProperty({ nullable: true, description: 'Posição da alternativa correta (só múltipla escolha).' })
+  correctPosition: number | null;
+
+  @ApiPropertyOptional({ enum: QuestionType })
+  type?: QuestionType;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Nota de 0 a 1. Nula na discursiva até a autoavaliação.' })
+  score?: number | null;
+
+  @ApiPropertyOptional({ description: 'Gabarito do formato, entregue depois da resposta.' })
+  expected?: unknown;
+
+  @ApiPropertyOptional({ description: 'true na discursiva: o aluno compara com a resposta esperada e se avalia.' })
+  needsSelfAssessment?: boolean;
 
   @ApiPropertyOptional({
     type: () => [AlternativeFeedbackDto],

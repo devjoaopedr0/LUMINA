@@ -47,6 +47,7 @@ const NAV_ITEMS = [
   { to: "/app/comparar", label: "Evolução", icon: TrendingUp },
   { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
   { to: "/app/custos-ia", label: "Custo da IA", icon: TrendingUp },
+  { to: "/app/banco-multibancas", label: "Banco Multibancas", icon: Database },
   { to: "/app/grupos/denuncias", label: "Denúncias de grupos", icon: AlertTriangle },
   { to: "/app/plano", label: "Meu plano", icon: Crown },
   { to: "/app/perfil", label: "Meu perfil", icon: UserRound },

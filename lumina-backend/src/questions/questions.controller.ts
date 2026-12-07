@@ -10,8 +10,11 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { sendFile } from '../common/send-file';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -21,7 +24,7 @@ import {
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserWithProfile } from '../users/users.repository';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CreateAttemptDto } from './dto/create-attempt.dto';
+import { CreateAttemptDto, SelfAssessmentDto } from './dto/create-attempt.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { ImportEnemDto } from './dto/import-enem.dto';
 import {
@@ -232,6 +235,35 @@ export class QuestionsController {
     @Body() dto: CreateAttemptDto,
   ): Promise<AttemptResultDto> {
     return this.questionsService.answer(user.id, id, dto);
+  }
+
+  @Patch(':id/attempts/:attemptId/self-assessment')
+  @ApiOperation({
+    summary:
+      'Autoavaliação da discursiva (0, 0,5 ou 1) depois de comparar com a resposta esperada. Só então a tentativa conta no desempenho.',
+  })
+  @ApiResponse({ status: 200, type: AttemptResultDto })
+  selfAssess(
+    @CurrentUser() user: UserWithProfile,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+    @Body() dto: SelfAssessmentDto,
+  ): Promise<AttemptResultDto> {
+    return this.questionsService.selfAssess(user.id, id, attemptId, dto);
+  }
+
+  @Get(':id/assets/:assetId')
+  @ApiOperation({ summary: 'Imagem da questão (figura, gráfico, tabela em imagem).' })
+  async asset(
+    @CurrentUser() user: UserWithProfile,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('assetId', ParseUUIDPipe) assetId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const asset = await this.questionsService.getAsset(user.id, id, assetId);
+    res.setHeader('Content-Type', asset.mimeType);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    await sendFile(res, Buffer.from(asset.data));
   }
 
   @Get(':id/hint')

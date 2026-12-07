@@ -24,6 +24,12 @@ describe('QuestionsService', () => {
     id: 'question-1',
     workspaceId: 'ws-1',
     sourceType: 'OFFICIAL',
+    type: 'MULTIPLE_CHOICE',
+    status: 'PUBLISHED',
+    answerStatus: 'UNVERIFIED',
+    answerData: null,
+    parentId: null,
+    partLabel: null,
     sourceName: 'Lumina',
     sourceId: null,
     subject: 'Matemática',
@@ -472,7 +478,9 @@ describe('QuestionsService', () => {
 
       expect(result).toEqual({
         attemptId: 'tentativa-1',
+        type: 'MULTIPLE_CHOICE',
         isCorrect: true,
+        score: 1,
         selectedPosition: 3,
         correctPosition: 3,
         // nenhuma alternativa tem explicação escrita pelo autor neste caso
@@ -489,6 +497,7 @@ describe('QuestionsService', () => {
           selectedPosition: 3,
           isCorrect: true,
           timeSpent: null,
+          score: 1,
         },
         prisma,
       );
@@ -1045,6 +1054,95 @@ describe('QuestionsService', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(questionsRepository.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Banco Multibancas: formatos e visibilidade', () => {
+    const vf = {
+      ...baseQuestion,
+      type: 'TRUE_FALSE',
+      answerData: {
+        statements: [
+          { label: 'I', text: 'A', correct: true },
+          { label: 'II', text: 'B', correct: false },
+        ],
+      },
+      alternatives: [],
+    };
+
+    it('corrige V/F com nota parcial e grava a resposta', async () => {
+      questionsRepository.findById.mockResolvedValue(vf);
+      const result = await service.answer('user-1', 'question-1', { response: { answers: [true, true] } });
+      expect(result).toMatchObject({ type: 'TRUE_FALSE', isCorrect: false, score: 0.5, selectedPosition: null, expected: [true, false] });
+      expect(questionAttemptsRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ selectedPosition: null, response: { answers: [true, true] }, score: 0.5, isCorrect: false }),
+        prisma,
+      );
+      expect(questionProgressRepository.recordAttempt).toHaveBeenCalledWith('user-1', 'question-1', false, prisma);
+    });
+
+    it('recusa resposta que não combina com o formato', async () => {
+      questionsRepository.findById.mockResolvedValue(vf);
+      await expect(service.answer('user-1', 'question-1', { response: { answers: [true] } })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.answer('user-1', 'question-1', { selectedPosition: 1 })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('discursiva só conta no desempenho depois da autoavaliação', async () => {
+      const discursive = { ...baseQuestion, type: 'DISCURSIVE', answerData: { expected: 'Fotossíntese' }, alternatives: [] };
+      questionsRepository.findById.mockResolvedValue(discursive);
+      const result = await service.answer('user-1', 'question-1', { response: { text: 'É a fotossíntese.' } });
+      expect(result).toMatchObject({ needsSelfAssessment: true, score: null, expected: { expected: 'Fotossíntese', rubric: null } });
+      expect(questionProgressRepository.recordAttempt).not.toHaveBeenCalled();
+      expect(topicMasteryService.registerAttempt).not.toHaveBeenCalled();
+
+      prisma.questionAttempt = {
+        findFirst: vi.fn().mockResolvedValue({ id: 'tentativa-1', score: null }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      };
+      const assessed = await service.selfAssess('user-1', 'question-1', 'tentativa-1', { score: 1 });
+      expect(assessed).toMatchObject({ isCorrect: true, score: 1, needsSelfAssessment: false });
+      expect(prisma.questionAttempt.updateMany).toHaveBeenCalledWith({ where: { id: 'tentativa-1', score: null }, data: { score: 1, isCorrect: true } });
+      expect(questionProgressRepository.recordAttempt).toHaveBeenCalledWith('user-1', 'question-1', true, prisma);
+
+      prisma.questionAttempt.findFirst.mockResolvedValue({ id: 'tentativa-1', score: 1 });
+      await expect(service.selfAssess('user-1', 'question-1', 'tentativa-1', { score: 0 })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('subitens: a questão-mãe não é respondida diretamente', async () => {
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, type: 'COMPOSITE', alternatives: [] });
+      await expect(service.answer('user-1', 'question-1', { response: {} })).rejects.toThrow('Responda cada subitem');
+    });
+
+    it('rascunho não existe para quem não gerencia o banco', async () => {
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, workspaceId: 'ws-1', status: 'DRAFT', alternatives });
+      await expect(service.findById('user-1', 'question-1', false)).rejects.toBeInstanceOf(NotFoundException);
+      questionAccessService.hasManagePermission.mockResolvedValue(true);
+      questionAttemptsRepository.countsByQuestionIds.mockResolvedValue(new Map());
+      await expect(service.findById('user-1', 'question-1', false)).resolves.toMatchObject({ status: 'DRAFT' });
+    });
+
+    it('a visão do aluno mostra as afirmações sem o gabarito e a origem da questão', async () => {
+      questionsRepository.findById.mockResolvedValue({
+        ...vf,
+        examRef: { id: 'exam-1', name: 'FUVEST 2024', year: 2024, series: { id: 's-1', name: 'FUVEST', examName: 'FUVEST', board: { id: 'b-1', name: 'Fundação Universitária para o Vestibular', shortName: 'FUVEST' } } },
+        examPaperQuestions: [{ number: 12, pageNumber: 4, paper: { id: 'p-1', bookletName: 'Prova V', bookletColor: null, language: null, phase: { name: '1ª fase', application: { name: 'Regular' } } } }],
+        assets: [{ id: 'asset-1', alt: 'Gráfico', mimeType: 'image/png' }],
+      });
+      const view = await service.findById('user-1', 'question-1', false);
+      expect(view.format).toEqual({ statements: [{ label: 'I', text: 'A' }, { label: 'II', text: 'B' }] });
+      expect(JSON.stringify(view)).not.toContain('"correct"');
+      expect(view.answerData).toBeUndefined();
+      expect(view.provenance).toMatchObject({ board: { shortName: 'FUVEST' }, phase: '1ª fase', application: 'Regular', booklet: 'Prova V', originalNumber: 12, page: 4 });
+      expect(view.assets).toEqual([{ id: 'asset-1', alt: 'Gráfico', url: '/questions/question-1/assets/asset-1' }]);
+    });
+
+    it('a listagem do aluno pede só publicadas e sem subitens', async () => {
+      questionsRepository.count.mockResolvedValue(0);
+      questionsRepository.findMany.mockResolvedValue([]);
+      await service.findAll('user-1', {} as any);
+      const where = questionsRepository.count.mock.calls[0][0];
+      expect(where.parentId).toBeNull();
+      expect(where.AND).toEqual([{ OR: [{ status: 'PUBLISHED' }, { workspaceId: 'ws-1' }] }]);
     });
   });
 });

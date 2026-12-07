@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { PUBLISHED_ALTERNATIVE_QUESTION } from '../questions/question-visibility';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { ListGeneratorService } from './list-generator.service';
@@ -59,7 +60,7 @@ export class ExamGeneratorService {
         ...(input.exam ? { exam: { equals: input.exam, mode: 'insensitive' as const } } : {}),
       };
       const rows = (await this.prisma.question.findMany({
-        where,
+        where: { ...where, ...PUBLISHED_ALTERNATIVE_QUESTION },
         take: LIST_RULES.candidatePool,
         select: { id: true, stem: true, subject: true, topic: true, topicId: true, difficulty: true, exam: true, year: true, enemSkill: true, alternatives: { select: { position: true, isCorrect: true } } },
       })).filter((q) => isSheetCompatible(q.alternatives) && !chosen.has(q.id));

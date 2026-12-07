@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { PUBLISHED_QUESTION } from '../questions/question-visibility';
 import { StudyActivityType, StudyArea, StudyTaskStatus, TopicMasteryStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { SCHEDULE_CONTEXT_GUIDANCE } from '../ai/luminia-persona';
@@ -191,7 +192,7 @@ export class ScheduleInsightsService {
     const [topics, masteries, questionRows] = await Promise.all([
       this.prisma.topic.findMany({ where: { subjectId: { in: subjectIds } }, orderBy: { name: 'asc' } }),
       this.prisma.topicMastery.findMany({ where: { userId, subjectId: { in: subjectIds } } }),
-      this.prisma.question.findMany({ where: { subjectId: { in: subjectIds } }, select: { topicId: true } }),
+      this.prisma.question.findMany({ where: { subjectId: { in: subjectIds }, ...PUBLISHED_QUESTION }, select: { topicId: true } }),
     ]);
     const masteryByTopic = new Map(masteries.map((m) => [m.topicId, m]));
     const questionCount = new Map<string, number>();

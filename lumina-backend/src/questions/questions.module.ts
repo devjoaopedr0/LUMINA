@@ -28,6 +28,8 @@ import { EnemSkillsController } from './enem-skills/enem-skills.controller';
 import { SkillMasteryService } from './enem-skills/skill-mastery.service';
 import { TopicMasteryService } from './topic-mastery.service';
 import { ReviewQueueController } from './review-queue.controller';
+import { ExamBankController } from './exam-bank/exam-bank.controller';
+import { ExamBankService } from './exam-bank/exam-bank.service';
 import { ReviewQueueService } from './review-queue.service';
 import { UserQuestionProgressRepository } from './user-question-progress.repository';
 import {
@@ -46,6 +48,7 @@ import {
     TopicMasteryController,
     EnemSkillsController,
     ReviewQueueController,
+    ExamBankController,
   ],
   exports: [
     SkillMasteryService,
@@ -68,6 +71,7 @@ import {
     ErrorNotebookService,
     TopicMasteryService,
     ReviewQueueService,
+    ExamBankService,
     QuestionTextSearchRepository,
     SubjectsRepository,
     ExamsRepository,

@@ -102,6 +102,8 @@ model User {
   levelingPlansCreated       LevelingPlan[]              @relation("LevelingPlanCreatedBy")
   whiteboardNotes            WhiteboardNote[]
   aiUsageEvents              AiUsageEvent[]
+  questionRevisions          QuestionRevision[]          @relation("QuestionRevisionAuthor")
+  questionsReviewed          Question[]                  @relation("QuestionReviewedBy")
   materials                  Material[]                  @relation("MaterialOwner")
   reportSnapshots            ReportSnapshot[]            @relation("ReportSnapshotRequester")
 
@@ -787,6 +789,10 @@ model Exam {
   year             Int?
   institution      String?
   description      String?
+  /// Exame a que esta edição pertence (Banco Multibancas). Nulo nas edições antigas ainda não organizadas.
+  seriesId         String?                     @map("series_id") @db.Uuid
+  series           ExamSeries?                 @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  applications     ExamApplication[]
   createdAt        DateTime                    @default(now()) @map("created_at")
   updatedAt        DateTime                    @updatedAt @map("updated_at")
   questions        Question[]                  @relation("QuestionExam")
@@ -796,6 +802,7 @@ model Exam {
   answerKeys       AnswerKey[]
 
   @@index([name, year])
+  @@index([seriesId])
   @@map("exams")
 }
 
@@ -838,6 +845,35 @@ model Question {
   enemSkillValidated Boolean                  @default(false) @map("enem_skill_validated")
   /// Justificativa curta da classificação automática.
   enemSkillNote      String?                  @map("enem_skill_note")
+  /// Formato da questão (docs/BANCO_MULTIBANCAS.md). As antigas são de múltipla escolha.
+  type               QuestionType             @default(MULTIPLE_CHOICE)
+  /// Publicação: o aluno só vê PUBLISHED. As antigas já estavam publicadas.
+  status             QuestionStatus           @default(PUBLISHED)
+  /// Situação do gabarito.
+  answerStatus       QuestionAnswerStatus     @default(UNVERIFIED) @map("answer_status")
+  /// Resposta dos formatos sem alternativas (V/F, somatório, numérica, curta, discursiva).
+  answerData         Json?                    @map("answer_data")
+  /// Questão com subitens: o subitem aponta para a questão-mãe.
+  parentId           String?                  @map("parent_id") @db.Uuid
+  parent             Question?                @relation("QuestionParts", fields: [parentId], references: [id], onDelete: Cascade)
+  parts              Question[]               @relation("QuestionParts")
+  /// Rótulo do subitem: "a", "b", "c"…
+  partLabel          String?                  @map("part_label") @db.VarChar(10)
+  /// Documento de origem (página do PDF oficial, edital, site da banca).
+  sourceUrl          String?                  @map("source_url") @db.VarChar(500)
+  /// Licença ou autorização de uso (questões licenciadas e de parceiros).
+  license            String?                  @db.VarChar(200)
+  /// Cópia arquivada ao mesclar duplicatas: aponta para a questão que ficou.
+  duplicateOfId      String?                  @map("duplicate_of_id") @db.Uuid
+  duplicateOf        Question?                @relation("QuestionDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates         Question[]               @relation("QuestionDuplicates")
+  reviewedById       String?                  @map("reviewed_by_id") @db.Uuid
+  reviewedBy         User?                    @relation("QuestionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt         DateTime?                @map("reviewed_at")
+  reviewNote         String?                  @map("review_note")
+  publishedAt        DateTime?                @map("published_at")
+  assets             QuestionAsset[]
+  revisions          QuestionRevision[]
   alternatives       QuestionAlternative[]
   simulationItems    SimulationItem[]
   attempts           QuestionAttempt[]
@@ -865,6 +901,8 @@ model Question {
   @@index([workspaceId, examId])
   @@index([sourceType])
   @@index([contentHash])
+  @@index([status, type])
+  @@index([parentId])
   @@map("questions")
 }
 
@@ -980,8 +1018,13 @@ model QuestionAttempt {
   questionId       String           @map("question_id") @db.Uuid
   workspaceId      String           @map("workspace_id") @db.Uuid
   userId           String           @map("user_id") @db.Uuid
-  selectedPosition Int              @map("selected_position")
+  /// Alternativa escolhida (múltipla escolha). Nula nos outros formatos.
+  selectedPosition Int?             @map("selected_position")
   isCorrect        Boolean          @map("is_correct")
+  /// Resposta dos formatos sem alternativas (V/F, somatório, numérica, texto).
+  response         Json?
+  /// Nota de 0 a 1 (parcial no V/F; autoavaliação na discursiva). Nula = ainda não avaliada.
+  score            Float?
   createdAt        DateTime         @default(now()) @map("created_at")
   timeSpent        Int?             @map("time_spent")
   question         Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
@@ -1222,6 +1265,9 @@ enum QuestionSourceType {
   PARTNER
   GENERATED
   IMPORTED
+  AUTHORED
+  LICENSED
+  CONTRIBUTION
 
   @@map("question_source_type")
 }
@@ -1902,6 +1948,14 @@ model ExamPaper {
   /// Edição dentro do ano (ex.: "D1" e "D2" para os dois dias do ENEM).
   /// Vazio nas provas de um caderno só.
   edition            String                @default("") @db.VarChar(40)
+  /// Fase da edição (Banco Multibancas). Nulo nas provas antigas.
+  phaseId            String?               @map("phase_id") @db.Uuid
+  phase              ExamPhase?            @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+  /// Nome do caderno ou da prova: "Caderno Azul", "Conhecimentos Gerais", "Prova V".
+  bookletName        String?               @map("booklet_name") @db.VarChar(80)
+  bookletColor       String?               @map("booklet_color") @db.VarChar(30)
+  /// Língua estrangeira do caderno, quando a prova separa (ENEM: inglês/espanhol).
+  language           String?               @db.VarChar(20)
   status             ExamPaperStatus       @default(DRAFT)
   publishedAt        DateTime?             @map("published_at")
   createdAt          DateTime              @default(now()) @map("created_at")
@@ -1913,6 +1967,7 @@ model ExamPaper {
 
   @@unique([examId, year, edition])
   @@index([examId, year])
+  @@index([phaseId])
   @@map("exam_papers")
 }
 
@@ -3520,4 +3575,144 @@ model AiUsageEvent {
   @@index([feature, createdAt])
   @@index([userId, createdAt])
   @@map("ai_usage_events")
+}
+
+// ------------------------------------------------------------ Banco Multibancas
+
+/// Banca ou organizadora: INEP, Fuvest, Comvest, Vunesp, CEV/UECE, DSEA/UERJ.
+model ExamBoard {
+  id        String       @id @default(uuid()) @db.Uuid
+  slug      String       @unique @db.VarChar(40)
+  name      String       @db.VarChar(160)
+  shortName String       @map("short_name") @db.VarChar(40)
+  website   String?      @db.VarChar(300)
+  notes     String?
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  series    ExamSeries[]
+
+  @@map("exam_boards")
+}
+
+/// Exame aplicado por uma banca: ENEM, FUVEST, Vestibular UNICAMP…
+model ExamSeries {
+  id          String    @id @default(uuid()) @db.Uuid
+  boardId     String    @map("board_id") @db.Uuid
+  board       ExamBoard @relation(fields: [boardId], references: [id], onDelete: Restrict)
+  slug        String    @unique @db.VarChar(40)
+  name        String    @db.VarChar(160)
+  /// Nome usado nas edições e nas questões ("ENEM", "FUVEST"): liga às edições antigas.
+  examName    String    @map("exam_name") @db.VarChar(60)
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  editions    Exam[]
+
+  @@index([boardId])
+  @@map("exam_series")
+}
+
+/// Aplicação de uma edição: Regular, PPL, Reaplicação, 1º Exame de Qualificação…
+model ExamApplication {
+  id        String      @id @default(uuid()) @db.Uuid
+  examId    String      @map("exam_id") @db.Uuid
+  exam      Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  name      String      @db.VarChar(80)
+  position  Int         @default(0)
+  createdAt DateTime    @default(now()) @map("created_at")
+  phases    ExamPhase[]
+
+  @@unique([examId, name])
+  @@map("exam_applications")
+}
+
+/// Fase ou dia de uma aplicação: 1º dia, 1ª fase, Exame Discursivo…
+model ExamPhase {
+  id            String          @id @default(uuid()) @db.Uuid
+  applicationId String          @map("application_id") @db.Uuid
+  application   ExamApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  name          String          @db.VarChar(80)
+  position      Int             @default(0)
+  date          DateTime?       @db.Date
+  createdAt     DateTime        @default(now()) @map("created_at")
+  papers        ExamPaper[]
+
+  @@unique([applicationId, name])
+  @@map("exam_phases")
+}
+
+/// Imagem da questão (figura, gráfico, tabela escaneada), citada no enunciado como ![descrição](asset:ID).
+model QuestionAsset {
+  id         String   @id @default(uuid()) @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  mimeType   String   @map("mime_type") @db.VarChar(40)
+  sizeBytes  Int      @map("size_bytes")
+  data       Bytes
+  /// Descrição para leitores de tela e para a IA.
+  alt        String   @default("") @db.VarChar(300)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([questionId])
+  @@map("question_assets")
+}
+
+/// Histórico de alterações de uma questão: criação, edição, revisão, mescla.
+model QuestionRevision {
+  id         String                 @id @default(uuid()) @db.Uuid
+  questionId String                 @map("question_id") @db.Uuid
+  question   Question               @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  authorId   String?                @map("author_id") @db.Uuid
+  author     User?                  @relation("QuestionRevisionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  action     QuestionRevisionAction
+  /// Campos alterados: { campo: { from, to } }.
+  changes    Json?
+  note       String?
+  createdAt  DateTime               @default(now()) @map("created_at")
+
+  @@index([questionId, createdAt])
+  @@map("question_revisions")
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SUMMATION
+  NUMERIC
+  SHORT_TEXT
+  DISCURSIVE
+  ESSAY
+  COMPOSITE
+
+  @@map("question_type")
+}
+
+enum QuestionStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+
+  @@map("question_status")
+}
+
+enum QuestionAnswerStatus {
+  UNVERIFIED
+  OFFICIAL
+  REVIEWED
+  DISPUTED
+
+  @@map("question_answer_status")
+}
+
+enum QuestionRevisionAction {
+  CREATED
+  UPDATED
+  STATUS_CHANGED
+  ANSWER_CHANGED
+  MERGED
+  IMPORTED
+
+  @@map("question_revision_action")
 }

@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { PUBLISHED_ALTERNATIVE_QUESTION } from '../questions/question-visibility';
 import { QuestionDifficulty, StudyArea } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from '../questions/question-access.service';
@@ -63,6 +64,7 @@ export class EnemSimulationService {
       const names = subjectNamesOfArea(area);
       const pool = await this.prisma.question.findMany({
         where: {
+          ...PUBLISHED_ALTERNATIVE_QUESTION,
           workspaceId: { in: workspaceIds },
           OR: [{ subjectRef: { name: { in: names } } }, { subjectId: null, subject: { in: names } }],
         },

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, QuestionDifficulty, QuestionSourceType, UserQuestionProgress, Workspace } from '@prisma/client';
+import { Prisma, QuestionDifficulty, QuestionSourceType, QuestionStatus, QuestionType, UserQuestionProgress, Workspace } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from './question-access.service';
 import {
@@ -13,7 +13,7 @@ import {
 } from './question-attempts.repository';
 import { UserQuestionProgressRepository, UserQuestionState } from './user-question-progress.repository';
 import { CreateQuestionDto } from './dto/create-question.dto';
-import { CreateAttemptDto } from './dto/create-attempt.dto';
+import { CreateAttemptDto, SelfAssessmentDto } from './dto/create-attempt.dto';
 import {
   AlternativeFeedbackDto,
   AttemptResultDto,
@@ -37,6 +37,9 @@ import { SubjectsRepository } from './subjects.repository';
 import { ExamsRepository } from './exams.repository';
 import { QuestionTextSearchRepository } from './question-text-search.repository';
 import { ENEM_MATRIX, areaForSubject, findSkill } from './enem-skills/enem-matrix';
+import { AnswerDataError, gradeResponse } from './question-formats';
+import { formatView, provenanceView, safeAnswerData, typeLabel } from './question-view';
+import { PUBLISHED_QUESTION } from './question-visibility';
 
 interface QuestionClassification {
   subject: string;
@@ -153,7 +156,20 @@ export class QuestionsService {
       [personal?.id, bank?.id].filter((id): id is string => Boolean(id)),
     );
 
-    const where: Prisma.QuestionWhereInput = { workspaceId: { in: workspaceIds } };
+    // Subitens vêm dentro da questão-mãe. Rascunho, revisão, rejeitada e
+    // arquivada do banco só aparecem para quem o gerencia; no workspace
+    // pessoal o dono vê tudo o que é dele.
+    const canManageBank = bank ? await this.questionAccessService.hasManagePermission(userId, bank.id) : false;
+    const where: Prisma.QuestionWhereInput = { workspaceId: { in: workspaceIds }, parentId: null };
+    const and: Prisma.QuestionWhereInput[] = [];
+    if (!canManageBank) {
+      and.push({ OR: [{ status: QuestionStatus.PUBLISHED }, ...(personal ? [{ workspaceId: personal.id }] : [])] });
+    }
+    if (query.status) where.status = query.status;
+    if (query.type) where.type = query.type;
+    if (query.seriesId) and.push({ examRef: { seriesId: query.seriesId } });
+    else if (query.boardId) and.push({ examRef: { series: { boardId: query.boardId } } });
+    if (and.length) where.AND = and;
     if (query.subject) where.subject = this.contains(query.subject);
     if (query.topic) where.topic = this.contains(query.topic);
     if (query.subjectId) where.subjectId = query.subjectId;
@@ -183,14 +199,13 @@ export class QuestionsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    const [total, rows, canManageBank] = await Promise.all([
+    const [total, rows] = await Promise.all([
       this.questionsRepository.count(where),
       this.questionsRepository.findMany(where, {
         skip: (page - 1) * limit,
         take: limit,
         orderBy: this.resolveSort(query.sort),
       }),
-      bank ? this.questionAccessService.hasManagePermission(userId, bank.id) : false,
     ]);
 
     // Estatísticas agregadas de acerto de todas as questões da página — uma
@@ -323,6 +338,13 @@ export class QuestionsService {
     dto: CreateAttemptDto,
   ): Promise<AttemptResultDto> {
     const question = await this.findAccessible(userId, questionId);
+    if (question.type !== QuestionType.MULTIPLE_CHOICE) {
+      return this.answerFormat(userId, question, dto);
+    }
+    if (dto.selectedPosition === undefined) {
+      throw new BadRequestException('Escolha uma alternativa.');
+    }
+    const selectedPosition = dto.selectedPosition;
 
     const selected = question.alternatives.find(
       (alternative) => alternative.position === dto.selectedPosition,
@@ -349,44 +371,15 @@ export class QuestionsService {
           questionId: question.id,
           workspaceId: question.workspaceId,
           userId,
-          selectedPosition: dto.selectedPosition,
+          selectedPosition,
           isCorrect,
           timeSpent: dto.timeSpent ?? null,
+          score: isCorrect ? 1 : 0,
         },
         tx,
       );
       attemptId = attempt.id;
-      await this.questionProgressRepository.recordAttempt(userId, question.id, isCorrect, tx);
-      // Errar cria (ou reabre) a entrada do caderno; acertar só evolui uma
-      // entrada que já existe. Devolve o estado novo para a interface mostrar
-      // sem segunda chamada.
-      const entry = await this.errorNotebookService.registerAttempt(
-        userId,
-        question.id,
-        isCorrect,
-        tx,
-      );
-      if (entry) {
-        notebook = this.errorNotebookService.toEntryDto(entry);
-        // A questão dominada no caderno não deve voltar pela fila manual: a
-        // marcação "revisar depois" cumpriu o papel dela. Sem isso, uma questão
-        // marcada antes do erro reapareceria na central depois do segundo acerto.
-        if (entry.status === 'DOMINADA') {
-          await this.questionProgressRepository.setMarkedForReview(
-            userId,
-            question.id,
-            false,
-            tx,
-          );
-        }
-      }
-      await this.topicMasteryService.registerAttempt(
-        userId,
-        question.subjectId,
-        question.topicId,
-        isCorrect,
-        tx,
-      );
+      notebook = await this.applyAttemptEffects(userId, question, isCorrect, tx);
     });
 
     // Estatísticas agregadas já contando a tentativa recém-registrada.
@@ -395,18 +388,184 @@ export class QuestionsService {
     return {
       // O quadro branco aberto na questão se liga a esta tentativa.
       attemptId,
+      type: QuestionType.MULTIPLE_CHOICE,
       isCorrect,
-      selectedPosition: dto.selectedPosition,
+      score: isCorrect ? 1 : 0,
+      selectedPosition,
       correctPosition: correct.position,
       // As explicações do autor só saem aqui — depois que o aluno respondeu.
       explanations: QuestionsService.toAlternativeFeedback(
         question.alternatives,
-        dto.selectedPosition,
+        selectedPosition,
       ),
       stats: QuestionsService.toStats(counts.get(question.id)),
       // Presente só quando a questão está no caderno (depois de um erro).
       errorNotebook: notebook,
     };
+  }
+
+  /**
+   * Formatos sem alternativas (docs/BANCO_MULTIBANCAS.md). V/F, somatório,
+   * numérica e curta são corrigidas na hora. A discursiva guarda o texto e
+   * devolve a resposta esperada; o desempenho só conta depois da
+   * autoavaliação (PATCH /questions/:id/attempts/:attemptId/self-assessment).
+   */
+  private async answerFormat(
+    userId: string,
+    question: QuestionWithAlternatives,
+    dto: CreateAttemptDto,
+  ): Promise<AttemptResultDto> {
+    if (question.type === QuestionType.COMPOSITE) {
+      throw new BadRequestException('Responda cada subitem desta questão.');
+    }
+    if (question.type === QuestionType.ESSAY) {
+      throw new BadRequestException('A redação é enviada pela correção de redação.');
+    }
+    const answer = safeAnswerData(question.type, question.answerData);
+    if (!answer) {
+      throw new BadRequestException('Esta questão ainda não tem gabarito cadastrado.');
+    }
+    let grade: ReturnType<typeof gradeResponse>;
+    try {
+      grade = gradeResponse(answer, dto.response);
+    } catch (error) {
+      if (error instanceof AnswerDataError) throw new BadRequestException(error.message);
+      throw error;
+    }
+    const pending = grade.score === null;
+
+    let notebook: ErrorNotebookEntryDto | null = null;
+    let attemptId = '';
+    await this.prisma.$transaction(async (tx) => {
+      const attempt = await this.questionAttemptsRepository.create(
+        {
+          questionId: question.id,
+          workspaceId: question.workspaceId,
+          userId,
+          selectedPosition: null,
+          isCorrect: grade.isCorrect,
+          timeSpent: dto.timeSpent ?? null,
+          response: (dto.response ?? {}) as Prisma.InputJsonValue,
+          score: grade.score,
+        },
+        tx,
+      );
+      attemptId = attempt.id;
+      if (!pending) notebook = await this.applyAttemptEffects(userId, question, grade.isCorrect, tx);
+    });
+
+    const counts = await this.questionAttemptsRepository.countsByQuestionIds([question.id]);
+    return {
+      attemptId,
+      type: question.type,
+      isCorrect: grade.isCorrect,
+      score: grade.score,
+      selectedPosition: null,
+      correctPosition: null,
+      expected: grade.expected,
+      needsSelfAssessment: pending,
+      stats: QuestionsService.toStats(counts.get(question.id)),
+      errorNotebook: notebook,
+    };
+  }
+
+  /** Autoavaliação da discursiva: só uma vez, só do próprio aluno. A partir
+   * dela a tentativa conta no progresso, no caderno de erros e no domínio. */
+  async selfAssess(
+    userId: string,
+    questionId: string,
+    attemptId: string,
+    dto: SelfAssessmentDto,
+  ): Promise<AttemptResultDto> {
+    const question = await this.findAccessible(userId, questionId);
+    const attempt = await this.prisma.questionAttempt.findFirst({
+      where: { id: attemptId, questionId: question.id, userId },
+    });
+    if (!attempt) throw new NotFoundException('Tentativa não encontrada.');
+    if (question.type !== QuestionType.DISCURSIVE) {
+      throw new BadRequestException('Só a discursiva é autoavaliada.');
+    }
+    if (attempt.score !== null) {
+      throw new BadRequestException('Esta resposta já foi avaliada.');
+    }
+    const isCorrect = dto.score === 1;
+    let notebook: ErrorNotebookEntryDto | null = null;
+    await this.prisma.$transaction(async (tx) => {
+      // Condição no próprio update: duas abas avaliando ao mesmo tempo não contam duas vezes.
+      const updated = await tx.questionAttempt.updateMany({
+        where: { id: attempt.id, score: null },
+        data: { score: dto.score, isCorrect },
+      });
+      if (updated.count === 0) throw new BadRequestException('Esta resposta já foi avaliada.');
+      notebook = await this.applyAttemptEffects(userId, question, isCorrect, tx);
+    });
+    const answer = safeAnswerData(question.type, question.answerData);
+    const counts = await this.questionAttemptsRepository.countsByQuestionIds([question.id]);
+    return {
+      attemptId: attempt.id,
+      type: question.type,
+      isCorrect,
+      score: dto.score,
+      selectedPosition: null,
+      correctPosition: null,
+      expected: answer && answer.kind === 'DISCURSIVE' ? { expected: answer.expected, rubric: answer.rubric ?? null } : null,
+      needsSelfAssessment: false,
+      stats: QuestionsService.toStats(counts.get(question.id)),
+      errorNotebook: notebook,
+    };
+  }
+
+  /** Bytes de uma imagem da questão, com a mesma fronteira de acesso da questão. */
+  async getAsset(userId: string, questionId: string, assetId: string): Promise<{ data: Uint8Array; mimeType: string }> {
+    const question = await this.findAccessible(userId, questionId);
+    const asset = await this.prisma.questionAsset.findFirst({
+      where: { id: assetId, questionId: question.id },
+      select: { data: true, mimeType: true },
+    });
+    if (!asset) throw new NotFoundException('Imagem não encontrada.');
+    return asset;
+  }
+
+  /** Progresso, caderno de erros e domínio do assunto depois de uma resposta corrigida. */
+  private async applyAttemptEffects(
+    userId: string,
+    question: QuestionWithAlternatives,
+    isCorrect: boolean,
+    tx: Prisma.TransactionClient,
+  ): Promise<ErrorNotebookEntryDto | null> {
+    let notebook: ErrorNotebookEntryDto | null = null;
+    await this.questionProgressRepository.recordAttempt(userId, question.id, isCorrect, tx);
+    // Errar cria (ou reabre) a entrada do caderno; acertar só evolui uma
+    // entrada que já existe. Devolve o estado novo para a interface mostrar
+    // sem segunda chamada.
+    const entry = await this.errorNotebookService.registerAttempt(
+      userId,
+      question.id,
+      isCorrect,
+      tx,
+    );
+    if (entry) {
+      notebook = this.errorNotebookService.toEntryDto(entry);
+      // A questão dominada no caderno não deve voltar pela fila manual: a
+      // marcação "revisar depois" cumpriu o papel dela. Sem isso, uma questão
+      // marcada antes do erro reapareceria na central depois do segundo acerto.
+      if (entry.status === 'DOMINADA') {
+        await this.questionProgressRepository.setMarkedForReview(
+          userId,
+          question.id,
+          false,
+          tx,
+        );
+      }
+    }
+    await this.topicMasteryService.registerAttempt(
+      userId,
+      question.subjectId,
+      question.topicId,
+      isCorrect,
+      tx,
+    );
+    return notebook;
   }
 
   /**
@@ -557,6 +716,7 @@ export class QuestionsService {
     const ranked = new Map<string, { question: QuestionWithAlternatives; score: number }>();
     const consider = (candidate: QuestionWithAlternatives, score: number) => {
       if (candidate.id === id) return;
+      if (candidate.status !== QuestionStatus.PUBLISHED || candidate.parentId) return;
       const previous = ranked.get(candidate.id);
       if (!previous || score > previous.score) {
         ranked.set(candidate.id, { question: candidate, score });
@@ -564,7 +724,7 @@ export class QuestionsService {
     };
 
     for (const pool of pools) {
-      const candidates = await this.questionsRepository.findMany(pool.where, {
+      const candidates = await this.questionsRepository.findMany({ ...pool.where, ...PUBLISHED_QUESTION }, {
         skip: 0,
         take: 60,
       });
@@ -717,6 +877,13 @@ export class QuestionsService {
       throw new NotFoundException('Questão não encontrada.');
     }
     await this.questionAccessService.assertCanUse(userId, question.workspaceId);
+    // Fora de PUBLISHED, a questão só existe para quem gerencia o workspace dela.
+    if (
+      question.status !== QuestionStatus.PUBLISHED &&
+      !(await this.questionAccessService.hasManagePermission(userId, question.workspaceId))
+    ) {
+      throw new NotFoundException('Questão não encontrada.');
+    }
     return question;
   }
 
@@ -905,6 +1072,21 @@ export class QuestionsService {
   ): QuestionResponseDto {
     return {
       id: question.id,
+      type: question.type,
+      typeLabel: typeLabel(question.type),
+      status: question.status,
+      answerStatus: question.answerStatus,
+      format: formatView(question.type, question.answerData),
+      provenance: provenanceView(question),
+      assets: (question.assets ?? []).map((asset) => ({
+        id: asset.id,
+        alt: asset.alt,
+        url: `/questions/${question.id}/assets/${asset.id}`,
+      })),
+      partLabel: question.partLabel,
+      parts: (question.parts ?? [])
+        .filter((part) => canManage || part.status === QuestionStatus.PUBLISHED)
+        .map((part) => this.toResponse(part, canManage)),
       sourceType: question.sourceType,
       sourceName: question.sourceName,
       sourceId: question.sourceId,
@@ -944,6 +1126,8 @@ export class QuestionsService {
   ): QuestionResponseDto {
     return {
       ...this.toResponse(question, canManage, stats),
+      answerData: question.answerData,
+      parts: (question.parts ?? []).map((part) => this.toAuthorResponse(part, canManage)),
       alternatives: question.alternatives.map((alternative) => ({
         id: alternative.id,
         text: alternative.text,

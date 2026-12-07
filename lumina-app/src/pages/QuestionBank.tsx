@@ -20,6 +20,10 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { QuestionResolution } from "@/components/QuestionResolution";
+import { QuestionStem } from "@/components/question/QuestionStem";
+import { QuestionProvenance } from "@/components/question/QuestionProvenance";
+import { TYPE_LABEL, type QuestionType } from "@/lib/question-formats";
+import type { BankBoard } from "@/lib/exam-bank";
 import { EnemSkillBadge, EnemSkillField, useEnemMatrix } from "@/components/EnemSkill";
 import { skillFromMatrix } from "@/lib/enem-skills";
 import { Card } from "@/components/ui/Card";
@@ -35,6 +39,7 @@ import {
   apiGetSubjectTopics,
   apiListExams,
   apiListQuestions,
+  apiExamBankCatalog,
   apiListSubjects,
   apiSetQuestionReview,
   apiUpdateQuestion,
@@ -604,7 +609,7 @@ function QuestionCard({ question, onEdit, onDelete, showSimilar = true }: Questi
           >
             {ROTULO_DIFICULDADE[question.difficulty]}
           </span>
-          {origin && (
+          {origin && !question.provenance && (
             <span className="rounded-full bg-graphite/5 px-3 py-1 text-xs font-medium text-graphite-500">
               {origin}
             </span>
@@ -665,17 +670,43 @@ function QuestionCard({ question, onEdit, onDelete, showSimilar = true }: Questi
         )}
       </div>
 
-      <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-graphite">
-        {question.stem}
-      </p>
+      <QuestionProvenance question={question} />
+      <QuestionStem className="mt-4" questionId={question.id} stem={question.stem} assets={question.assets} />
       {question.sourcePdf ? <a className="mt-2 inline-block text-sm text-primary-700 underline" href={`${question.sourcePdf.url}#page=${question.sourcePdf.page}`} target="_blank" rel="noopener noreferrer">Ver página {question.sourcePdf.page} no PDF oficial</a> : null}
 
-      <QuestionResolution
-        questionId={question.id}
-        alternatives={question.alternatives}
-        explanation={question.explanation}
-        allowSimilarQuestion={question.sourceType !== "GENERATED"}
-      />
+      {question.type === "COMPOSITE" ? (
+        <ol className="mt-5 flex flex-col gap-5">
+          {(question.parts ?? []).map((part) => (
+            <li key={part.id} className="rounded-2xl border border-surface-line p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-graphite-500">Item {part.partLabel}</p>
+              <QuestionStem className="mt-2" questionId={part.id} stem={part.stem} assets={part.assets} />
+              <QuestionResolution
+                questionId={part.id}
+                alternatives={part.alternatives}
+                explanation={part.explanation}
+                type={part.type}
+                format={part.format}
+                allowSimilarQuestion={false}
+              />
+            </li>
+          ))}
+        </ol>
+      ) : question.type === "ESSAY" ? (
+        <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
+          <p className="font-semibold">Proposta de redação{question.format?.theme ? `: ${question.format.theme}` : ""}</p>
+          {question.format?.instructions ? <p className="mt-1 whitespace-pre-line text-graphite-600">{question.format.instructions}</p> : null}
+          <a href="/app/redacoes" className="mt-2 inline-block font-semibold text-primary-700 underline">Escrever na correção de redação</a>
+        </div>
+      ) : (
+        <QuestionResolution
+          questionId={question.id}
+          alternatives={question.alternatives}
+          explanation={question.explanation}
+          type={question.type}
+          format={question.format}
+          allowSimilarQuestion={question.sourceType !== "GENERATED" && (!question.type || question.type === "MULTIPLE_CHOICE")}
+        />
+      )}
 
       {showSimilar && (
         <div className="mt-5 border-t border-surface-line pt-4">
@@ -783,7 +814,14 @@ export function QuestionBank() {
     difficulty: "",
     examName: "",
     year: "",
+    type: "",
+    boardId: "",
   });
+  // Bancas do Banco Multibancas para o filtro (ENEM, FUVEST, UERJ…).
+  const [boards, setBoards] = useState<BankBoard[]>([]);
+  useEffect(() => {
+    apiExamBankCatalog(getAccessToken() ?? "").then(setBoards).catch(() => setBoards([]));
+  }, []);
   const [sort, setSort] = useState<QuestionSort>("newest");
   const [limit, setLimit] = useState(10);
   const [data, setData] = useState<PaginatedQuestions | null>(null);
@@ -847,11 +885,13 @@ export function QuestionBank() {
       examId: year ? catalog.examIdFor(draft.examName, year) : undefined,
       exam: draft.examName || undefined,
       year,
+      type: (draft.type || undefined) as QuestionType | undefined,
+      boardId: draft.boardId || undefined,
     });
   }
 
   function clearFilters() {
-    setDraft({ search: "", examNumber: "", subjectId: "", topicId: "", difficulty: "", examName: "", year: "" });
+    setDraft({ search: "", examNumber: "", subjectId: "", topicId: "", difficulty: "", examName: "", year: "", type: "", boardId: "" });
     setSort("newest");
     setLimit(10);
     setFilters({ page: 1, limit: 10, sort: "newest" });
@@ -1128,6 +1168,30 @@ export function QuestionBank() {
                   <option value="MEDIA">Média</option>
                   <option value="DIFICIL">Difícil</option>
                 </select>
+                <select
+                  value={draft.type}
+                  onChange={(e) => setDraft((d) => ({ ...d, type: e.target.value }))}
+                  className={filterSelectClass()}
+                  aria-label="Formato"
+                >
+                  <option value="">Formato</option>
+                  {(Object.keys(TYPE_LABEL) as QuestionType[]).filter((t) => t !== "ESSAY").map((t) => (
+                    <option key={t} value={t}>{TYPE_LABEL[t]}</option>
+                  ))}
+                </select>
+                {boards.length > 0 && (
+                  <select
+                    value={draft.boardId}
+                    onChange={(e) => setDraft((d) => ({ ...d, boardId: e.target.value }))}
+                    className={filterSelectClass()}
+                    aria-label="Banca"
+                  >
+                    <option value="">Banca</option>
+                    {boards.map((b) => (
+                      <option key={b.id} value={b.id}>{b.shortName}</option>
+                    ))}
+                  </select>
+                )}
                 <div className="flex items-center gap-2 md:col-span-5">
                   <Button type="submit" size="sm">
                     <Search className="h-4 w-4" />

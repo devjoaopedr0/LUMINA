@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PUBLISHED_AUTO_GRADED_QUESTION } from '../questions/question-visibility';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, LevelingPlan } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -192,13 +193,13 @@ export class LevelingService {
     const workspaceId = { in: [personal?.id, bank?.id].filter((id): id is string => Boolean(id)) };
     const select = { id: true, difficulty: true, enemSkill: true } as const;
 
-    const byTopic = await this.prisma.question.findMany({ where: { workspaceId, topicId }, select, take: POOL_LIMIT });
+    const byTopic = await this.prisma.question.findMany({ where: { workspaceId, topicId, ...PUBLISHED_AUTO_GRADED_QUESTION }, select, take: POOL_LIMIT });
     const skills = [...new Set(byTopic.map((q) => q.enemSkill).filter((s): s is string => Boolean(s)))];
     const bySkill = skills.length
-      ? await this.prisma.question.findMany({ where: { workspaceId, subjectId, enemSkill: { in: skills }, NOT: { topicId } }, select, take: POOL_LIMIT })
+      ? await this.prisma.question.findMany({ where: { workspaceId, subjectId, enemSkill: { in: skills }, NOT: { topicId }, ...PUBLISHED_AUTO_GRADED_QUESTION }, select, take: POOL_LIMIT })
       : [];
     const seen = new Set([...byTopic, ...bySkill].map((q) => q.id));
-    const bySubject = (await this.prisma.question.findMany({ where: { workspaceId, subjectId, NOT: { topicId } }, select, take: POOL_LIMIT })).filter((q) => !seen.has(q.id));
+    const bySubject = (await this.prisma.question.findMany({ where: { workspaceId, subjectId, NOT: { topicId }, ...PUBLISHED_AUTO_GRADED_QUESTION }, select, take: POOL_LIMIT })).filter((q) => !seen.has(q.id));
 
     const all = [
       ...byTopic.map((q) => ({ ...q, source: 'TOPIC' as PoolSource })),
