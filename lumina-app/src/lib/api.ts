@@ -733,6 +733,8 @@ export interface AlternativeFeedback {
 }
 
 export interface AttemptResult {
+  /** Id da tentativa: o quadro branco aberto na questão se liga a ela. */
+  attemptId?: string;
   isCorrect: boolean;
   selectedPosition: number;
   correctPosition: number;
@@ -1333,108 +1335,6 @@ export function apiImportQuestionFile(
     method: "POST",
     headers: authHeaders(accessToken),
     body: JSON.stringify(body),
-  });
-}
-
-/* ------------------------------------------------------------------ *
- * Item 10 — Busca de questões públicas na web.
- *
- * O backend devolve APENAS metadados públicos do resultado (título, link,
- * trecho) + atribuição da fonte + classificação automática. O conteúdo
- * integral NUNCA vem da web: o usuário transcreve a questão e só então a
- * salva, sempre marcada como IMPORTED com o link original preservado.
- * ------------------------------------------------------------------ */
-
-export interface WebQuestionClassification {
-  subject?: string | null;
-  subjectId?: string | null;
-  topic?: string | null;
-  topicId?: string | null;
-  exam?: string | null;
-  examId?: string | null;
-  year?: number | null;
-  difficulty?: QuestionDifficulty | null;
-}
-
-export interface WebSearchHit {
-  title: string;
-  link: string;
-  snippet?: string;
-  sourceName?: string;
-  sourceId?: string;
-  classification?: WebQuestionClassification | null;
-}
-
-export interface WebSearchQuery {
-  q: string;
-  exam?: string;
-  subject?: string;
-  topic?: string;
-  difficulty?: QuestionDifficulty;
-  limit?: number;
-}
-
-export interface WebSearchResults {
-  /** Provedor ativo: "tavily" ou "google-cse" (busca real) ou "demo" (demonstração). */
-  provider: string;
-  /** true quando a busca NÃO saiu de um provedor real (sem chaves da Tavily nem do Google CSE). */
-  demoMode: boolean;
-  query: WebSearchQuery;
-  items: WebSearchHit[];
-  total: number;
-}
-
-/** Questão transcrita pelo usuário a partir de um resultado da web. */
-export interface WebQuestionPayload {
-  sourceType: "OFFICIAL" | "PARTNER" | "GENERATED" | "IMPORTED";
-  sourceName: string;
-  sourceId?: string;
-  exam?: string;
-  year?: number;
-  examNumber?: number;
-  subject: string;
-  topic?: string;
-  difficulty: QuestionDifficulty;
-  stem: string;
-  options: Array<{ text: string; correct?: boolean }>;
-  correctOptionIndex?: number;
-  correctLetter?: string;
-  explanation?: string;
-}
-
-export interface SaveWebQuestionPayload {
-  /** URL original da fonte — preservada como `sourceId` da questão. */
-  sourceUrl: string;
-  sourceName: string;
-  question: WebQuestionPayload;
-}
-
-export function apiSearchWebQuestions(
-  accessToken: string,
-  filters: WebSearchQuery
-): Promise<WebSearchResults> {
-  const params = new URLSearchParams();
-  if (filters.q) params.set("q", filters.q);
-  if (filters.exam) params.set("exam", filters.exam);
-  if (filters.subject) params.set("subject", filters.subject);
-  if (filters.topic) params.set("topic", filters.topic);
-  if (filters.difficulty) params.set("difficulty", filters.difficulty);
-  if (filters.limit) params.set("limit", String(filters.limit));
-  return request(`/search/web?${params.toString()}`, {
-    headers: authHeaders(accessToken),
-  });
-}
-
-/** Salva a questão transcrita no banco via pipeline de importação
- * (validação, deduplicação e atribuição preservada). Retorna o relatório. */
-export function apiSaveWebQuestion(
-  accessToken: string,
-  payload: SaveWebQuestionPayload
-): Promise<QuestionImportReport> {
-  return request("/search/save", {
-    method: "POST",
-    headers: authHeaders(accessToken),
-    body: JSON.stringify(payload),
   });
 }
 
@@ -3222,8 +3122,9 @@ export const apiReportScopeLite = (accessToken: string): Promise<import("@/lib/i
   request("/reports/scope", { headers: authHeaders(accessToken) });
 export const apiCompareClasses = (accessToken: string, ids: string[], days: number): Promise<import("@/lib/institution").ClassComparison> =>
   request(`/reports/compare/classes?ids=${ids.join(",")}&days=${days}`, { headers: authHeaders(accessToken) });
-export const apiCompareMe = (accessToken: string, days: number): Promise<import("@/lib/institution").StudentComparison> =>
-  request(`/reports/compare/me?days=${days}`, { headers: authHeaders(accessToken) });
+/** Evolução individual: o aluno só com o próprio histórico ("me" ou o id do aluno, para professor e gestão). */
+export const apiStudentEvolution = (accessToken: string, studentId: 'me' | string, days: number): Promise<import("@/lib/institution").StudentEvolution> =>
+  request(studentId === 'me' ? `/reports/evolution/me?days=${days}` : `/reports/evolution/student/${studentId}?days=${days}`, { headers: authHeaders(accessToken) });
 
 // Fase 3: sala de estudo da turma (item 47).
 type ClassRoom = import("@/lib/institution").ClassRoomState;
@@ -3268,18 +3169,22 @@ export const apiArchiveGroup = (accessToken: string, id: string, archived: boole
 export const apiDeleteGroup = (accessToken: string, id: string): Promise<unknown> =>
   request(`/groups/${id}`, { method: "DELETE", headers: authHeaders(accessToken) });
 
-// ------------------------------------------------- plano de recuperação (item 42)
-type RecoveryPlanDto = import("@/lib/recovery-plans").RecoveryPlan;
-export const apiCreateRecoveryPlan = (token: string, payload: { studentId?: string; topicId?: string; subjectId?: string; classId?: string; alertId?: string }): Promise<RecoveryPlanDto> =>
-  request('/recovery-plans', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
-export const apiMyRecoveryPlans = (token: string): Promise<RecoveryPlanDto[]> => request('/recovery-plans/mine', { headers: authHeaders(token) });
-export const apiTeacherRecoveryPlans = (token: string, studentId?: string): Promise<RecoveryPlanDto[]> =>
-  request(`/recovery-plans/teacher${studentId ? `?studentId=${studentId}` : ''}`, { headers: authHeaders(token) });
-export const apiGetRecoveryPlan = (token: string, id: string): Promise<RecoveryPlanDto> => request(`/recovery-plans/${id}`, { headers: authHeaders(token) });
-export const apiRecoveryPlanVideo = (token: string, id: string): Promise<RecoveryPlanDto> =>
-  request(`/recovery-plans/${id}/video`, { method: 'POST', headers: authHeaders(token) });
-export const apiCancelRecoveryPlan = (token: string, id: string): Promise<RecoveryPlanDto> =>
-  request(`/recovery-plans/${id}/cancel`, { method: 'POST', headers: authHeaders(token) });
+// ------------------------------------------------- nivelamento (item 42)
+type LevelingPlanDto = import("@/lib/leveling").LevelingPlan;
+export const apiLevelingDiagnosis = (token: string, studentId?: string): Promise<import("@/lib/leveling").LevelingDiagnosis> =>
+  request(`/leveling/diagnosis${studentId ? `?studentId=${studentId}` : ''}`, { headers: authHeaders(token) });
+export const apiCreateLevelingTrack = (token: string, payload: { subjectId: string; studentId?: string; classId?: string }): Promise<import("@/lib/leveling").LevelingTrack> =>
+  request('/leveling/track', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiCreateLevelingPlan = (token: string, payload: { studentId?: string; topicId?: string; subjectId?: string; classId?: string; alertId?: string }): Promise<LevelingPlanDto> =>
+  request('/leveling', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiMyLevelingPlans = (token: string): Promise<LevelingPlanDto[]> => request('/leveling/mine', { headers: authHeaders(token) });
+export const apiTeacherLevelingPlans = (token: string, studentId?: string): Promise<LevelingPlanDto[]> =>
+  request(`/leveling/teacher${studentId ? `?studentId=${studentId}` : ''}`, { headers: authHeaders(token) });
+export const apiGetLevelingPlan = (token: string, id: string): Promise<LevelingPlanDto> => request(`/leveling/${id}`, { headers: authHeaders(token) });
+export const apiLevelingFundamentalsDone = (token: string, id: string): Promise<LevelingPlanDto> =>
+  request(`/leveling/${id}/video`, { method: 'POST', headers: authHeaders(token) });
+export const apiCancelLevelingPlan = (token: string, id: string): Promise<LevelingPlanDto> =>
+  request(`/leveling/${id}/cancel`, { method: 'POST', headers: authHeaders(token) });
 
 // ------------------------------------------------- metas pessoais (item 52)
 type PersonalGoalDto = import("@/lib/goals").PersonalGoal;
@@ -3358,8 +3263,6 @@ export const apiSubjectReport = (token: string, subject: string, p: Period, clas
   request(`/reports/subject?${new URLSearchParams({ subject, ...(classId ? { classId } : {}) })}&${periodQuery(p)}`, { headers: authHeaders(token) });
 export const apiInstitutionReport = (token: string, p: Period): Promise<import("@/lib/reports").InstitutionReport> =>
   request(`/reports/institution?${periodQuery(p)}`, { headers: authHeaders(token) });
-export const apiStudentReport = (token: string, studentId: string, p: Period): Promise<import("@/lib/reports").StudentReport> =>
-  request(`/reports/student/${studentId}?${periodQuery(p)}`, { headers: authHeaders(token) });
 export const apiReportSnapshots = (token: string): Promise<import("@/lib/reports").SnapshotSummary[]> => request('/reports/snapshots', { headers: authHeaders(token) });
 export const apiSaveReport = (token: string, payload: { type: import("@/lib/reports").ReportType; scopeId: string; subject?: string } & Period) =>
   request('/reports/snapshots', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
@@ -3422,3 +3325,18 @@ export const apiApproveTrial = (token: string, id: string): Promise<TrialApprova
   request(`/trials/${id}/approve`, { method: 'POST', headers: authHeaders(token) });
 export const apiRejectTrial = (token: string, id: string): Promise<{ status: 'REJECTED' }> =>
   request(`/trials/${id}/reject`, { method: 'POST', headers: authHeaders(token) });
+
+// ------------------------------------------------- quadro branco do aluno
+export const apiWhiteboards = (token: string): Promise<import("@/lib/whiteboards").WhiteboardSummary[]> => request('/whiteboards', { headers: authHeaders(token) });
+export const apiWhiteboardFor = (token: string, target: import("@/lib/whiteboards").WhiteboardTarget): Promise<{ note: import("@/lib/whiteboards").WhiteboardNote | null }> =>
+  request(`/whiteboards/target?${new URLSearchParams(target.kind === 'QUESTION' ? { kind: 'QUESTION', questionId: target.questionId } : { kind: 'VIDEO', videoId: target.videoId })}`, { headers: authHeaders(token) });
+export const apiWhiteboard = (token: string, id: string): Promise<import("@/lib/whiteboards").WhiteboardNote> => request(`/whiteboards/${id}`, { headers: authHeaders(token) });
+export const apiSaveWhiteboard = (
+  token: string,
+  payload: import("@/lib/whiteboards").WhiteboardTarget & { scene: import("@/lib/whiteboards").WhiteboardScene; baseVersion: number; title?: string; topicId?: string; attemptId?: string; timestamps?: import("@/lib/whiteboards").VideoMoment[] },
+): Promise<import("@/lib/whiteboards").WhiteboardNote> => request('/whiteboards', { method: 'PUT', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiDeleteWhiteboard = (token: string, id: string): Promise<void> => request(`/whiteboards/${id}`, { method: 'DELETE', headers: authHeaders(token) });
+
+// ---------------------------------------------------------------- custo da IA (admin)
+export const apiAiUsage = (token: string, days: number): Promise<import("@/lib/ai-costs").AiUsageReport> =>
+  request(`/ai/usage?days=${days}`, { headers: authHeaders(token) });

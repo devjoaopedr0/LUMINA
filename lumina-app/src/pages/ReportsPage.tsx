@@ -12,7 +12,6 @@ import {
   apiReportSnapshot,
   apiReportSnapshots,
   apiSaveReport,
-  apiStudentReport,
   apiSubjectReport,
   type Subject,
 } from '@/lib/api';
@@ -20,6 +19,7 @@ import { getAccessToken } from '@/lib/auth';
 import {
   TYPE_LABEL,
   download,
+  levelingCounts,
   minutes,
   percent,
   reportCsv,
@@ -30,7 +30,6 @@ import {
   type ReportScope,
   type ReportType,
   type SnapshotSummary,
-  type StudentReport,
   type SubjectReport,
 } from '@/lib/reports';
 
@@ -69,43 +68,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="mt-6 break-inside-avoid"><h3 className="text-lg font-bold">{title}</h3>{children}</section>;
 }
 
-function StudentView({ r }: { r: StudentReport }) {
-  return (
-    <>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="Questões avulsas" value={String(r.questions.answered)} hint={`${percent(r.questions.accuracy)} de acerto`} />
-        <Metric label="Simulados" value={String(r.simulations.count)} hint={`${percent(r.simulations.accuracy)} de acerto em ${r.simulations.answers} respostas`} />
-        <Metric label="Tempo de estudo" value={minutes(r.studyMinutes)} />
-        <Metric label="Redações corrigidas" value={String(r.essays.count)} hint={r.essays.average === null ? 'sem nota no período' : `média ${r.essays.average}`} />
-      </div>
-      {r.questions.strong.length || r.questions.weak.length ? (
-        <p className="mt-4 text-sm">
-          {r.questions.strong.length ? <>Matérias fortes: <strong>{r.questions.strong.join(', ')}</strong>. </> : null}
-          {r.questions.weak.length ? <>Matérias que pedem atenção: <strong>{r.questions.weak.join(', ')}</strong>.</> : null}
-        </p>
-      ) : null}
-      <Section title="Acerto por matéria">
-        {r.questions.bySubject.length ? <Table head={['Matéria', 'Respondidas', 'Acerto']} rows={r.questions.bySubject.map((s) => [s.subject, s.answered, percent(s.accuracy)])} /> : <p className="text-sm text-graphite-500">Nenhuma questão avulsa no período.</p>}
-      </Section>
-      <Section title="Assuntos (domínio de 0 a 100)">
-        {r.mastery.weakest.length || r.mastery.strongest.length ? (
-          <div className="grid gap-3 md:grid-cols-2">
-            <div><p className="text-sm font-semibold">Pedem atenção (abaixo de 70)</p>{r.mastery.weakest.length ? <Table head={['Assunto', 'Matéria', 'Domínio']} rows={r.mastery.weakest.map((m) => [m.topic, m.subject, m.masteryScore])} /> : <p className="text-sm text-graphite-500">Nenhum.</p>}</div>
-            <div><p className="text-sm font-semibold">Dominados (70 ou mais)</p>{r.mastery.strongest.length ? <Table head={['Assunto', 'Matéria', 'Domínio']} rows={r.mastery.strongest.map((m) => [m.topic, m.subject, m.masteryScore])} /> : <p className="text-sm text-graphite-500">Nenhum ainda.</p>}</div>
-          </div>
-        ) : <p className="text-sm text-graphite-500">Ainda sem domínio registrado.</p>}
-      </Section>
-      {r.skills.weakest.length ? (
-        <Section title="Habilidades do ENEM com menor acerto">
-          <Table head={['Habilidade', 'Respostas', 'Acerto']} rows={r.skills.weakest.map((s) => [<span key={s.code} title={s.text}>{s.code.replace('-', ' ')} — {s.text.slice(0, 80)}{s.text.length > 80 ? '…' : ''}</span>, s.attempts, percent(s.accuracy)])} />
-        </Section>
-      ) : null}
-      {r.essays.latest.length ? <Section title="Últimas redações"><Table head={['Redação', 'Nota', 'Data']} rows={r.essays.latest.map((e) => [e.title || '—', e.score, new Date(e.date).toLocaleDateString('pt-BR')])} /></Section> : null}
-      {r.recoveryPlans.length ? <Section title="Planos de recuperação"><Table head={['Assunto', 'Situação', 'Domínio antes → depois']} rows={r.recoveryPlans.map((p) => [p.topic, p.status === 'COMPLETED' ? 'Concluído' : p.status === 'ACTIVE' ? 'Em andamento' : 'Cancelado', `${p.baselineMastery ?? '—'} → ${p.finalMastery ?? '—'}`])} /></Section> : null}
-    </>
-  );
-}
-
 function ClassView({ r }: { r: ClassReport }) {
   return (
     <>
@@ -113,7 +75,7 @@ function ClassView({ r }: { r: ClassReport }) {
         <Metric label="Alunos" value={String(r.summary.studentCount)} hint={`${r.summary.activeStudentCount} ativos (${r.summary.participationRate}%)`} />
         <Metric label="Acerto" value={percent(r.summary.accuracy)} hint={`${r.summary.answerCount} respostas em simulados e atividades`} />
         <Metric label="Tempo de estudo" value={minutes(r.summary.studyMinutes)} />
-        <Metric label="Em atenção" value={String(r.summary.studentsAtRisk)} hint={`${r.openAlerts} alertas abertos · ${r.recoveryPlans.active} planos ativos`} />
+        <Metric label="Em atenção" value={String(r.summary.studentsAtRisk)} hint={`${r.openAlerts} alertas abertos · ${levelingCounts(r).active} nivelamentos em andamento`} />
       </div>
       <Section title="Alunos">
         <Table head={['Aluno', 'Respostas', 'Acerto', 'Estudo', 'Risco']} rows={(r.class?.students ?? []).map((s) => [s.name, s.answerCount, percent(s.accuracy), minutes(s.studyMinutes), s.riskLevel === 'NONE' ? '—' : s.riskLevel === 'HIGH' ? 'Alto' : s.riskLevel === 'MEDIUM' ? 'Médio' : 'Baixo'])} />
@@ -147,7 +109,7 @@ function InstitutionView({ r }: { r: InstitutionReport }) {
         <Metric label="Turmas" value={String(r.summary.classCount)} hint={`${r.summary.studentCount} alunos`} />
         <Metric label="Participação" value={`${r.summary.participationRate}%`} hint={`${r.summary.activeStudentCount} alunos ativos`} />
         <Metric label="Acerto" value={percent(r.summary.accuracy)} />
-        <Metric label="Em atenção" value={String(r.summary.studentsAtRisk)} hint={`${r.signalsBySeverity.HIGH ?? 0} sinais de gravidade alta · ${r.recoveryPlans.active} planos ativos`} />
+        <Metric label="Em atenção" value={String(r.summary.studentsAtRisk)} hint={`${r.signalsBySeverity.HIGH ?? 0} sinais de gravidade alta · ${levelingCounts(r).active} nivelamentos em andamento`} />
       </div>
       <Section title="Turmas"><Table head={['Turma', 'Alunos', 'Participação', 'Acerto', 'Estudo', 'Em atenção']} rows={r.classes.map((c) => [c.name, c.studentCount, `${c.participationRate}%`, percent(c.accuracy), minutes(c.studyMinutes), c.studentsAtRisk])} /></Section>
       {r.subjects.length ? <Section title="Por matéria"><Table head={['Matéria', 'Respostas', 'Acerto']} rows={r.subjects.map((s) => [s.subject, s.attempts, percent(s.accuracy)])} /></Section> : null}
@@ -165,21 +127,23 @@ function ReportView({ report }: { report: AnyReport }) {
           De {new Date(report.period.from).toLocaleDateString('pt-BR')} a {new Date(new Date(report.period.to).getTime() - 1).toLocaleDateString('pt-BR')}. Percentual de acerto, não nota do ENEM (a nota TRI depende dos parâmetros de cada item).
         </p>
       </header>
-      {report.type === 'STUDENT' ? <StudentView r={report} /> : report.type === 'CLASS' ? <ClassView r={report} /> : report.type === 'SUBJECT' ? <SubjectView r={report} /> : <InstitutionView r={report} />}
+      {report.type === 'CLASS' ? <ClassView r={report} /> : report.type === 'SUBJECT' ? <SubjectView r={report} /> : <InstitutionView r={report} />}
     </article>
   );
 }
 
-/** /app/relatorios — relatórios individual, de turma, de matéria e institucional (item 59). */
+/**
+ * /app/relatorios — relatórios de turma, de matéria e institucional (item 59).
+ * O individual saiu em 12/2026: o acompanhamento do aluno é a evolução dele
+ * com o próprio histórico (/app/comparar).
+ */
 export function ReportsPage() {
   const [scope, setScope] = useState<ReportScope | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [type, setType] = useState<ReportType>('STUDENT');
+  const [type, setType] = useState<ReportType>('CLASS');
   const [period, setPeriod] = useState('30');
   const [classId, setClassId] = useState('');
-  const [studentId, setStudentId] = useState('me');
   const [subject, setSubject] = useState('');
-  const [students, setStudents] = useState<{ id: string; name: string }[]>([]);
   const [report, setReport] = useState<AnyReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -187,7 +151,7 @@ export function ReportsPage() {
   const [saved, setSaved] = useState<SnapshotSummary[] | null>(null);
 
   const classes = scope ? [...new Map([...scope.teacherClasses, ...scope.institutionClasses].map((c) => [c.id, c])).values()] : [];
-  const types: ReportType[] = ['STUDENT', ...(classes.length ? (['CLASS', 'SUBJECT'] as const) : []), ...(scope?.institution ? (['INSTITUTION'] as const) : [])];
+  const types: ReportType[] = [...(classes.length ? (['CLASS', 'SUBJECT'] as const) : []), ...(scope?.institution ? (['INSTITUTION'] as const) : [])];
 
   useEffect(() => {
     apiReportScope(token()).then((s) => {
@@ -202,12 +166,6 @@ export function ReportsPage() {
     apiReportSnapshots(token()).then(setSaved).catch(() => setSaved([]));
   }, []);
 
-  // Alunos da turma escolhida, para o relatório individual de professor e escola.
-  useEffect(() => {
-    if (!classId) return;
-    apiClassReport(token(), classId, { days: 7 }).then((r) => setStudents((r.class?.students ?? []).map((s) => ({ id: s.id, name: s.name })))).catch(() => setStudents([]));
-  }, [classId]);
-
   async function generate() {
     setLoading(true);
     setError('');
@@ -215,8 +173,7 @@ export function ReportsPage() {
     setReport(null);
     const p = periodOf(period);
     try {
-      if (type === 'STUDENT') setReport(await apiStudentReport(token(), studentId, p));
-      else if (type === 'CLASS') setReport(await apiClassReport(token(), classId, p));
+      if (type === 'CLASS') setReport(await apiClassReport(token(), classId, p));
       else if (type === 'SUBJECT') setReport(await apiSubjectReport(token(), subject, p, classId || undefined));
       else setReport(await apiInstitutionReport(token(), p));
     } catch (e) {
@@ -228,7 +185,7 @@ export function ReportsPage() {
 
   async function save() {
     if (!report) return;
-    const scopeId = type === 'STUDENT' ? studentId : type === 'CLASS' ? classId : type === 'SUBJECT' ? classId || 'all' : scope!.institution!.workspaceId;
+    const scopeId = type === 'CLASS' ? classId : type === 'SUBJECT' ? classId || 'all' : scope!.institution!.workspaceId;
     try {
       await apiSaveReport(token(), { type, scopeId, subject: type === 'SUBJECT' ? subject : undefined, ...periodOf(period) });
       setMessage('Relatório salvo. Ele fica na lista "Relatórios salvos".');
@@ -273,17 +230,9 @@ export function ReportsPage() {
               </label>
               {type !== 'INSTITUTION' && classes.length ? (
                 <label className="text-sm">Turma
-                  <select className={field} value={classId} onChange={(e) => { setClassId(e.target.value); setStudentId('me'); }}>
+                  <select className={field} value={classId} onChange={(e) => setClassId(e.target.value)}>
                     {type === 'SUBJECT' ? <option value="">Todas as minhas turmas</option> : null}
                     {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </label>
-              ) : null}
-              {type === 'STUDENT' && classes.length ? (
-                <label className="text-sm">Aluno
-                  <select className={field} value={studentId} onChange={(e) => setStudentId(e.target.value)}>
-                    <option value="me">Eu</option>
-                    {students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </label>
               ) : null}
@@ -294,7 +243,7 @@ export function ReportsPage() {
               ) : null}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button onClick={() => void generate()} disabled={loading || !scope || (type === 'SUBJECT' && !subject)}>{loading ? 'Gerando…' : 'Gerar relatório'}</Button>
+              <Button onClick={() => void generate()} disabled={loading || !scope || !types.length || (type === 'SUBJECT' && !subject)}>{loading ? 'Gerando…' : 'Gerar relatório'}</Button>
               {report ? (
                 <>
                   <Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" />Exportar PDF</Button>

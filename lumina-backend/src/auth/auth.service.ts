@@ -1,3 +1,4 @@
+import { isReservedTestEmail, testAccountsAllowed } from '../common/test-data';
 import {
   BadRequestException,
   ConflictException,
@@ -94,6 +95,9 @@ export class AuthService {
     }
     if (accountType !== 'TEACHER' && dto.teacherSubject) {
       throw new BadRequestException('A matéria só pode ser informada em contas de professor.');
+    }
+    if (isReservedTestEmail(dto.email) && !testAccountsAllowed({ NODE_ENV: this.configService.get<string>('NODE_ENV'), LUMINA_ALLOW_TEST_DATA: this.configService.get<string>('LUMINA_ALLOW_TEST_DATA') })) {
+      throw new BadRequestException('Use um e-mail real para criar a conta.');
     }
     const existingEmail = await this.usersRepository.findByEmail(dto.email);
     if (existingEmail) {

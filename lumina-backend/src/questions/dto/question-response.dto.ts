@@ -174,6 +174,9 @@ export class PaginatedQuestionsDto {
 }
 
 export class AttemptResultDto {
+  @ApiProperty({ format: 'uuid', description: 'Id da tentativa registrada (o quadro branco da questão se liga a ela).' })
+  attemptId: string;
+
   @ApiProperty({ description: 'true se a alternativa escolhida é a correta.' })
   isCorrect: boolean;
 

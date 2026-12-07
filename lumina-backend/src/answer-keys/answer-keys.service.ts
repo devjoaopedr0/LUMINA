@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, Optional, UnprocessableEntityException } from '@nestjs/common';
+import { withAiUsage } from '../ai/ai-usage';
 import { AnswerKeyOrigin, AnswerKeyStatus, Prisma } from '@prisma/client';
 import { AiService } from '../ai/ai.service';
 import { SharedLimitsService } from '../common/shared-limits.service';
@@ -361,12 +362,14 @@ export class AnswerKeysService {
         if (!(error instanceof PlanLimitExceededException)) throw error;
         limitReached = true;
       }
-      if (!limitReached) try {
-        const result = await this.ai.generateStructured({
+      const ai = this.ai;
+      const question = item.question;
+      if (!limitReached && question) try {
+        const result = await withAiUsage({ feature: 'ANSWER_KEY', userId: viewer.id }, () => ai.generateStructured({
           system: EXPLANATION_SYSTEM_PROMPT,
           prompt: explanationPrompt({
-            stem: item.question.stem,
-            subject: item.question.subject,
+            stem: question.stem,
+            subject: question.subject,
             area: item.area,
             alternatives,
             correct: item.answer,
@@ -377,7 +380,7 @@ export class AnswerKeysService {
           timeoutMs: 25_000,
           temperature: 0.2,
           models: answerKeyModels(),
-        });
+        }));
         if (result?.text?.trim()) {
           explanation = plainExplanation(result.text);
           model = result.model;
@@ -694,14 +697,15 @@ export class AnswerKeysService {
         skipped.push({ number, language, reason: 'A IA não está configurada neste ambiente.' });
         return null;
       }
+      const ai = this.ai;
       try {
-        const result = await this.ai.generateStructured({
+        const result = await withAiUsage({ feature: 'ANSWER_KEY', userId: viewer.id }, () => ai.generateStructured({
           system: SUGGESTION_SYSTEM_PROMPT,
           prompt: suggestionPrompt({ stem: question.stem, subject: question.subject, area, alternatives: alternatives.map((a) => ({ position: a.position, text: a.text })) }),
           // O prompt v2 resolve antes de escolher: precisa de mais espaço.
           ...SUGGESTION_GENERATION,
           models: answerKeyModels(),
-        });
+        }));
         if (!result?.text?.trim()) {
           skipped.push({ number, language, reason: 'A IA não devolveu uma sugestão.' });
           return null;

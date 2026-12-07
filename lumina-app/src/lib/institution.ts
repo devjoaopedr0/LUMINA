@@ -1,4 +1,4 @@
-/** Fase 3: comparação de desempenho (item 43), sala da turma (item 47) e avisos (item 51). */
+/** Fase 3: evolução individual e comparação de turmas (item 43), sala da turma (item 47) e avisos (item 51). */
 
 export interface Delta {
   current: number | null;
@@ -26,23 +26,32 @@ export interface ClassComparison {
   subjects: Array<{ subject: string; byClass: Record<string, number | null> }>;
 }
 
-export interface VersusAverage {
-  mine: number | null;
-  average: number | null;
-  difference: number | null;
+export type Trend = Delta['trend'];
+
+export interface KeyedDelta extends Delta {
+  key: string;
+  label: string;
+  subject?: string;
+  attempts: number;
 }
 
-export interface StudentComparison {
+/** Evolução individual: o aluno só com o próprio histórico. */
+export interface StudentEvolution {
   student: { id: string; name: string };
+  period: { days: number; from: string; to: string; previousFrom: string };
+  overall: Trend;
   self: {
     questionAccuracy: Delta;
     questionsAnswered: Delta;
     simulationAccuracy: Delta;
     studyMinutes: Delta;
     essayAverage: Delta;
-    subjects: Array<Delta & { subject: string; attempts: number }>;
   };
-  classes: Array<{ id: string; name: string; activeStudentCount: number; accuracy: VersusAverage; studyMinutes: VersusAverage }>;
+  subjects: KeyedDelta[];
+  topics: KeyedDelta[];
+  competencies: Array<Delta & { competency: 'C1' | 'C2' | 'C3' | 'C4' | 'C5' }>;
+  simulations: Array<{ id: string; title: string; submittedAt: string; correct: number; total: number; accuracy: number | null; change: number | null; trend: Trend }>;
+  weekly: Array<{ weekStart: string; answered: number; accuracy: number | null }>;
 }
 
 export interface ReportScope {
@@ -119,10 +128,27 @@ export function pct(value: number | null): string {
   return value === null ? '—' : `${Number.isInteger(value) ? value : value.toFixed(1).replace('.', ',')}%`;
 }
 
-/** Frase do aluno × média da turma, sem ranking. */
-export function versusText(v: VersusAverage, unit: 'pp' | 'min'): string {
-  if (v.difference === null) return 'Ainda sem dados suficientes para comparar.';
-  if (Math.abs(v.difference) < (unit === 'pp' ? 1 : 5)) return 'Na média da turma.';
-  const amount = unit === 'pp' ? `${formatChange(Math.abs(v.difference), 'pp').slice(1)}` : `${Math.abs(Math.round(v.difference))} min`;
-  return v.difference > 0 ? `${amount} acima da média da turma.` : `${amount} abaixo da média da turma.`;
+/** Evolução, estabilidade ou regressão: o rótulo da tendência do próprio aluno. */
+export function trendLabel(trend: Trend): string {
+  if (trend === 'up') return 'Evolução';
+  if (trend === 'down') return 'Regressão';
+  if (trend === 'same') return 'Estabilidade';
+  return 'Sem dados para comparar';
 }
+
+/** Frase do período, sempre em relação ao próprio histórico (`own`: o aluno lendo a própria). */
+export function overallText(trend: Trend, days: number, own = true): string {
+  const before = `os ${days} dias anteriores`;
+  if (trend === 'up') return own ? `Você está evoluindo em relação a${before}.` : `O aluno está evoluindo em relação a${before}.`;
+  if (trend === 'down') return own ? `Seu acerto caiu em relação a${before}. Vale rever os assuntos que caíram.` : `O acerto caiu em relação a${before}. Vale rever com o aluno os assuntos que caíram.`;
+  if (trend === 'same') return own ? `Seu desempenho está estável em relação a${before}.` : `O desempenho está estável em relação a${before}.`;
+  return 'Ainda não há respostas suficientes nos dois períodos para comparar.';
+}
+
+export const COMPETENCY_NAMES: Record<'C1' | 'C2' | 'C3' | 'C4' | 'C5', string> = {
+  C1: 'Norma culta',
+  C2: 'Tema e repertório',
+  C3: 'Argumentação',
+  C4: 'Coesão',
+  C5: 'Proposta de intervenção',
+};

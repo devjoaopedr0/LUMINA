@@ -342,8 +342,9 @@ export class QuestionsService {
     // nunca diverge do contador de desempenho do aluno, e não existe erro no
     // caderno sem a tentativa que o produziu.
     let notebook: ErrorNotebookEntryDto | null = null;
+    let attemptId = '';
     await this.prisma.$transaction(async (tx) => {
-      await this.questionAttemptsRepository.create(
+      const attempt = await this.questionAttemptsRepository.create(
         {
           questionId: question.id,
           workspaceId: question.workspaceId,
@@ -354,6 +355,7 @@ export class QuestionsService {
         },
         tx,
       );
+      attemptId = attempt.id;
       await this.questionProgressRepository.recordAttempt(userId, question.id, isCorrect, tx);
       // Errar cria (ou reabre) a entrada do caderno; acertar só evolui uma
       // entrada que já existe. Devolve o estado novo para a interface mostrar
@@ -391,6 +393,8 @@ export class QuestionsService {
     const counts = await this.questionAttemptsRepository.countsByQuestionIds([question.id]);
 
     return {
+      // O quadro branco aberto na questão se liga a esta tentativa.
+      attemptId,
       isCorrect,
       selectedPosition: dto.selectedPosition,
       correctPosition: correct.position,

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Login } from "@/pages/Login";
@@ -10,7 +10,8 @@ import { GlobalNotificationBell } from "@/components/NotificationBell";
 // Cada página vira um pedaço próprio do pacote: só baixa quando é aberta.
 // O chat da LuminIA também (traz o KaTeX, que desenha as fórmulas).
 const AiChatWidget = lazy(() => import("@/components/AiChatWidget").then((m) => ({ default: m.AiChatWidget })));
-const RecoveryPlansPage = lazy(() => import("@/pages/RecoveryPlansPage").then((m) => ({ default: m.RecoveryPlansPage })));
+const LevelingPage = lazy(() => import("@/pages/LevelingPage").then((m) => ({ default: m.LevelingPage })));
+const WhiteboardNotesPage = lazy(() => import("@/pages/WhiteboardNotesPage").then((m) => ({ default: m.WhiteboardNotesPage })));
 const MaterialsPage = lazy(() => import("@/pages/MaterialsPage").then((m) => ({ default: m.MaterialsPage })));
 const ReportsPage = lazy(() => import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const Signup = lazy(() => import("@/pages/Signup").then((m) => ({ default: m.Signup })));
@@ -23,13 +24,13 @@ const Unsubscribe = lazy(() => import("@/pages/Unsubscribe").then((m) => ({ defa
 const Interest = lazy(() => import("@/pages/Interest").then((m) => ({ default: m.Interest })));
 const TrialSignup = lazy(() => import("@/pages/TrialSignup").then((m) => ({ default: m.TrialSignup })));
 const TrialRequestsAdmin = lazy(() => import("@/pages/TrialRequestsAdmin").then((m) => ({ default: m.TrialRequestsAdmin })));
+const AiCostsAdmin = lazy(() => import("@/pages/AiCostsAdmin").then((m) => ({ default: m.AiCostsAdmin })));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword").then((m) => ({ default: m.ResetPassword })));
 const ConfirmEmail = lazy(() => import("@/pages/ConfirmEmail").then((m) => ({ default: m.ConfirmEmail })));
 const QuestionBank = lazy(() => import("@/pages/QuestionBank").then((m) => ({ default: m.QuestionBank })));
 const ErrorNotebookPage = lazy(() => import("@/pages/ErrorNotebook").then((m) => ({ default: m.ErrorNotebookPage })));
 const ReviewCenterPage = lazy(() => import("@/pages/ReviewCenterPage").then((m) => ({ default: m.ReviewCenterPage })));
 const FlashcardsPage = lazy(() => import("@/pages/FlashcardsPage").then((m) => ({ default: m.FlashcardsPage })));
-const WebQuestionSearch = lazy(() => import("@/pages/WebQuestionSearch").then((m) => ({ default: m.WebQuestionSearch })));
 const StudySchedulePage = lazy(() => import("@/pages/StudySchedulePage").then((m) => ({ default: m.StudySchedulePage })));
 const Profile = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.Profile })));
 const EveReviewPage = lazy(() => import("@/pages/EveReviewPage").then((m) => ({ default: m.EveReviewPage })));
@@ -78,9 +79,13 @@ function App() {
         <Route path="/app/grupos" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
         <Route path="/app/grupos/denuncias" element={<ProtectedRoute><GroupReportsAdmin /></ProtectedRoute>} />
         <Route path="/app/testes" element={<ProtectedRoute><TrialRequestsAdmin /></ProtectedRoute>} />
+        <Route path="/app/custos-ia" element={<ProtectedRoute><AiCostsAdmin /></ProtectedRoute>} />
         <Route path="/app/grupos/:id" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
         <Route path="/app/acompanhamento" element={<ProtectedRoute><TeacherAnalyticsPage /></ProtectedRoute>} />
-        <Route path="/app/recuperacao" element={<ProtectedRoute><RecoveryPlansPage /></ProtectedRoute>} />
+        <Route path="/app/nivelamento" element={<ProtectedRoute><LevelingPage /></ProtectedRoute>} />
+        <Route path="/app/anotacoes" element={<ProtectedRoute><WhiteboardNotesPage /></ProtectedRoute>} />
+        {/* Endereço antigo (plano de recuperação): links salvos continuam funcionando. */}
+        <Route path="/app/recuperacao" element={<LegacyLevelingRedirect />} />
         <Route path="/app/materiais" element={<ProtectedRoute><MaterialsPage /></ProtectedRoute>} />
         <Route path="/app/relatorios" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
         <Route path="/app/gabarito-inteligente" element={<ProtectedRoute><SmartAnswerKey /></ProtectedRoute>} />
@@ -89,7 +94,6 @@ function App() {
         <Route path="/app/simulados" element={<ProtectedRoute><Simulations /></ProtectedRoute>} />
         <Route path="/app/simulados/adaptativo" element={<ProtectedRoute><AdaptiveSimulation /></ProtectedRoute>} />
         <Route path="/app/question-scanner" element={<ProtectedRoute><QuestionScanner /></ProtectedRoute>} />
-        <Route path="/app/busca-web" element={<ProtectedRoute><WebQuestionSearch /></ProtectedRoute>} />
         <Route path="/app/redacoes" element={<ProtectedRoute><Essays /></ProtectedRoute>} />
         <Route path="/app/redacoes/:id" element={<ProtectedRoute><Essays /></ProtectedRoute>} />
         <Route path="/app/redacoes/:id/revisao" element={<ProtectedRoute><EssayReviewWorkspacePage /></ProtectedRoute>} />
@@ -216,6 +220,12 @@ function App() {
       <ClassPresenceBar />
     </AuthProvider>
   );
+}
+
+/** /app/recuperacao → /app/nivelamento, mantendo o plano aberto (?plano=). */
+function LegacyLevelingRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/app/nivelamento${search}`} replace />;
 }
 
 export default App;

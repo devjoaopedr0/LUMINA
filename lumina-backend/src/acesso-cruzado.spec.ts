@@ -5,7 +5,6 @@ import type { PrismaService } from './database/prisma.service';
 import { EssayCorrectionService } from './essay-correction/essay-correction.service';
 import type { TeacherAnalyticsService } from './institutional-analytics/teacher-analytics.service';
 import { MaterialsService } from './materials/materials.service';
-import type { SkillMasteryService } from './questions/enem-skills/skill-mastery.service';
 import { ReportsService } from './reports/reports.service';
 
 /**
@@ -28,7 +27,6 @@ describe('acesso cruzado: relatórios salvos', () => {
     new ReportsService(
       { reportSnapshot: { findFirst: ownedFindFirst([snapshot]) } } as unknown as PrismaService,
       {} as TeacherAnalyticsService,
-      {} as SkillMasteryService,
     );
 
   it('quem pediu o relatório abre', async () => {

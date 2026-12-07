@@ -1,5 +1,6 @@
 /** Relatórios (item 59): tipos da API e exportação. */
-export type ReportType = 'STUDENT' | 'CLASS' | 'SUBJECT' | 'INSTITUTION';
+/** O relatório individual foi retirado (12/2026): a evolução do aluno fica em /app/comparar. */
+export type ReportType = 'CLASS' | 'SUBJECT' | 'INSTITUTION';
 
 export interface ReportPeriod { from: string; to: string; days: number; label: string; name: string }
 
@@ -8,21 +9,6 @@ export interface ReportScope {
   institution: { workspaceId: string; name: string; role: 'COORDINATOR' | 'DIRECTOR' } | null;
   institutionClasses: { id: string; name: string }[];
 }
-
-export interface StudentReport {
-  type: 'STUDENT';
-  title: string;
-  period: ReportPeriod;
-  student: { id: string; name: string; email: string };
-  questions: { answered: number; correct: number; accuracy: number | null; bySubject: { subject: string; answered: number; correct: number; accuracy: number | null }[]; strong: string[]; weak: string[] };
-  simulations: { count: number; answers: number; accuracy: number | null };
-  studyMinutes: number;
-  mastery: { weakest: MasteryRow[]; strongest: MasteryRow[] };
-  skills: { weakest: { code: string; text: string; attempts: number; accuracy: number | null }[] };
-  essays: { count: number; average: number | null; latest: { title: string; score: number; date: string }[] };
-  recoveryPlans: { topic: string; status: string; baselineMastery: number | null; finalMastery: number | null; createdAt: string }[];
-}
-interface MasteryRow { topic: string; subject: string; masteryScore: number; attempts: number }
 
 export interface ClassReportStudent { id: string; name: string; email: string; answerCount: number; accuracy: number | null; studyMinutes: number; lastActivityAt: string | null; riskLevel: string }
 export interface ClassReport {
@@ -34,7 +20,9 @@ export interface ClassReport {
   subjects: { subject: string; attempts: number; correctCount: number; accuracy: number | null }[];
   difficultQuestions: { key: string; stem: string; subject: string; attempts: number; accuracy: number | null }[];
   signals: { id: string; severity: string; title: string; recommendation: string }[];
-  recoveryPlans: { active: number; completed: number; cancelled: number };
+  levelingPlans: { active: number; completed: number; cancelled: number };
+  /** Relatórios salvos antes do Nivelamento guardam o mesmo dado com o nome antigo. */
+  recoveryPlans?: { active: number; completed: number; cancelled: number };
   openAlerts: number;
 }
 
@@ -58,19 +46,25 @@ export interface InstitutionReport {
   classes: { id: string; name: string; studentCount: number; activeStudentCount: number; participationRate: number; accuracy: number | null; studyMinutes: number; studentsAtRisk: number }[];
   subjects: { subject: string; attempts: number; accuracy: number | null }[];
   signalsBySeverity: Record<string, number>;
-  recoveryPlans: { active: number; completed: number; cancelled: number };
+  levelingPlans: { active: number; completed: number; cancelled: number };
+  /** Relatórios salvos antes do Nivelamento guardam o mesmo dado com o nome antigo. */
+  recoveryPlans?: { active: number; completed: number; cancelled: number };
 }
 
-export type AnyReport = StudentReport | ClassReport | SubjectReport | InstitutionReport;
+export type AnyReport = ClassReport | SubjectReport | InstitutionReport;
 
 export interface SnapshotSummary { id: string; type: ReportType; title: string; periodLabel: string; periodName: string; automatic: boolean; createdAt: string }
 
 export const TYPE_LABEL: Record<ReportType, string> = {
-  STUDENT: 'Individual',
   CLASS: 'Turma',
   SUBJECT: 'Matéria',
   INSTITUTION: 'Institucional',
 };
+
+/** Contagem de nivelamentos de um relatório, novo ou salvo antes da mudança de nome. */
+export function levelingCounts(r: { levelingPlans?: { active: number }; recoveryPlans?: { active: number } }): { active: number } {
+  return r.levelingPlans ?? r.recoveryPlans ?? { active: 0 };
+}
 
 export const percent = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v}%`);
 export function minutes(total: number): string {
@@ -104,8 +98,6 @@ export function reportCsv(report: AnyReport): string {
         ['Turma', 'Alunos', 'Ativos', 'Participação (%)', 'Acerto (%)', 'Estudo (min)', 'Em atenção'],
         ...report.classes.map((c) => [c.name, c.studentCount, c.activeStudentCount, c.participationRate, c.accuracy ?? '', c.studyMinutes, c.studentsAtRisk]),
       ]);
-    case 'STUDENT':
-      return toCsv([['Matéria', 'Respondidas', 'Acertos', 'Acerto (%)'], ...report.questions.bySubject.map((s) => [s.subject, s.answered, s.correct, s.accuracy ?? ''])]);
   }
 }
 

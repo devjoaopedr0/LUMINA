@@ -117,7 +117,7 @@
    -  Explicação
    -  Estatísticas de acerto
    -  Questões semelhantes
-10. 10. Busca de questões na web [INTEGRADA E VALIDADA VISUALMENTE EM 26/09/2026]
+10. 10. Busca de questões na web [RETIRADA EM 12/2026: o banco recebe questões por cadastro, importação, scanner e geração com IA]
     -  LuminIA pesquisa questões públicas na internet
     -  Busca por conteúdo
     -  Busca por vestibular
@@ -446,7 +446,7 @@
     -  Aluno há muitos dias sem estudar [IMPLEMENTADO]
     -  Meta atrasada [IMPLEMENTADO — TAREFAS DO CRONOGRAMA ATRASADAS]
     -  Recomendação de intervenção [IMPLEMENTADO — COM REGISTRO DO ACOMPANHAMENTO]
-42. 42. Plano automático de recuperação [IMPLEMENTADO EM 15/11/2026 — VER docs/PLANO_RECUPERACAO.md]
+42. 42. Nivelamento (antes "Plano automático de recuperação") [IMPLEMENTADO EM 15/11/2026; REFORMULADO COMO NIVELAMENTO EM 12/2026 — VER docs/NIVELAMENTO.md]
     -  Detectar dificuldade
     -  Escolher conteúdo de reforço
     -  Recomendar videoaula
@@ -454,7 +454,7 @@
     -  Evoluir dificuldade
     -  Agendar revisão
     -  Reavaliar domínio
-43. 43. Comparação de desempenho [IMPLEMENTADO EM 19/11/2026 — /app/comparar; SÓ AGREGADOS, SEM NOTA DE COLEGA]
+43. 43. Evolução individual (antes "Comparação de desempenho") [REFORMULADO EM 12/2026 — /app/comparar; O ALUNO SÓ COM O PRÓPRIO HISTÓRICO, SEM RANKING NEM MÉDIA DA TURMA; TURMAS LADO A LADO CONTINUAM; VER docs/RELATORIOS.md]
     -  Comparar aluno consigo mesmo
     -  Comparar períodos
     -  Comparar turmas
@@ -592,7 +592,7 @@
     -  Exportação
     -  Operações administrativas
     -  Histórico de ações
-59. 59. Relatórios [IMPLEMENTADO EM 16/11/2026 — VER docs/RELATORIOS.md; PDF PELA IMPRESSÃO DO NAVEGADOR]
+59. 59. Relatórios [IMPLEMENTADO EM 16/11/2026 — VER docs/RELATORIOS.md; RELATÓRIO INDIVIDUAL RETIRADO EM 12/2026]
     -  Relatório individual
     -  Relatório de turma
     -  Relatório de matéria
@@ -640,3 +640,10 @@
     -  Avaliações com compra verificada, denúncias e moderação
     -  Recomendações da LuminIA transparentes e sem viés comercial
     -  Nenhum dado de cartão armazenado na Lumina
+63. 63. Quadro branco do aluno [IMPLEMENTADO EM 07/12/2026 — VER docs/QUADRO_BRANCO.md; MIGRATION AGUARDA AUTORIZAÇÃO]
+    -  Lápis, borracha, cores, espessura, desfazer e refazer, limpar, texto, formas, zoom e deslocamento (Excalidraw)
+    -  Na resolução de questões: um quadro por questão, ligado à última tentativa
+    -  Nas videoaulas: vídeo tocando dentro da Lumina, quadro ao lado e marcação do momento da aula
+    -  Salvamento automático no servidor, rascunho local se a conexão cair e aviso de conflito entre aparelhos
+    -  Página "Minhas anotações" para rever, refazer a questão, continuar e apagar
+    -  Cada quadro é só do aluno que o criou

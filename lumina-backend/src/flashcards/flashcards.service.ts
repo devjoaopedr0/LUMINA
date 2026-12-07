@@ -1,3 +1,4 @@
+import { withAiUsage } from '../ai/ai-usage';
 import {
   BadGatewayException,
   BadRequestException,
@@ -125,7 +126,7 @@ export class FlashcardsService {
 
     let result: Awaited<ReturnType<AiService['generateStructured']>>;
     try {
-      result = await this.aiService.generateStructured({
+      result = await withAiUsage({ feature: 'FLASHCARDS', userId }, () => this.aiService.generateStructured({
         system: FLASHCARD_GENERATION_SYSTEM,
         prompt: buildFlashcardGenerationPrompt({
           content: dto.content,
@@ -135,7 +136,7 @@ export class FlashcardsService {
         maxTokens: 4000,
         timeoutMs: 90_000,
         temperature: 0.25,
-      });
+      }));
     } catch (error) {
       this.logger.warn(
         `Falha ao gerar flashcards: ${error instanceof Error ? error.message : String(error)}`,

@@ -256,6 +256,11 @@ export function topicLevel(subjectName: string, topicName: string): TopicLevel |
   return POSITIONS.get(subjectName)?.get(topicName)?.level ?? null;
 }
 
+/** Posição do tópico na trilha da matéria (0 = o mais fundamental); null fora da trilha. */
+export function trackIndex(subjectName: string, topicName: string): number | null {
+  return POSITIONS.get(subjectName)?.get(topicName)?.index ?? null;
+}
+
 /** Compara dois tópicos da MESMA matéria pela trilha: quem vem antes estuda
  *  antes. Fora da trilha vai para o fim, em ordem alfabética. */
 export function compareByTrack(subjectName: string, a: string, b: string): number {

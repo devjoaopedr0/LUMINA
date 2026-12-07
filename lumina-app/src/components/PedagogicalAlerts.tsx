@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { ApiError, apiCreateRecoveryPlan, apiPedagogicalAlerts, apiUpdatePedagogicalAlert, type PedagogicalAlert, type PedagogicalAlertStatus } from '@/lib/api';
+import { ApiError, apiCreateLevelingPlan, apiPedagogicalAlerts, apiUpdatePedagogicalAlert, type PedagogicalAlert, type PedagogicalAlertStatus } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import {
   ROTULO_STATUS_ALERTA,
@@ -14,7 +14,7 @@ import {
   type AlertTab,
 } from '@/lib/teacher-analytics';
 
-/** Alertas de dificuldade do aluno, em que um plano de recuperação faz sentido. */
+/** Alertas de dificuldade do aluno, em que um nivelamento faz sentido. */
 const PLAN_KINDS = new Set(['STUDENT_LOW_ACCURACY', 'STUDENT_PERFORMANCE_DROP', 'STUDENT_ERROR_STREAK']);
 
 const ABAS: { id: AlertTab; label: string }[] = [
@@ -40,10 +40,10 @@ export function PedagogicalAlerts() {
   async function createPlan(alert: PedagogicalAlert) {
     setSaving(true);
     try {
-      const plan = await apiCreateRecoveryPlan(getAccessToken() ?? '', { studentId: alert.studentId!, classId: alert.classId ?? undefined, alertId: alert.id });
-      setPlanMsg((m) => ({ ...m, [alert.id]: `Plano criado: ${plan.topicName} (${plan.subjectName}), o assunto mais fraco do aluno. Ele aparece para o aluno em "Planos de recuperação".` }));
+      const plan = await apiCreateLevelingPlan(getAccessToken() ?? '', { studentId: alert.studentId!, classId: alert.classId ?? undefined, alertId: alert.id });
+      setPlanMsg((m) => ({ ...m, [alert.id]: `Nivelamento criado: ${plan.topicName} (${plan.subjectName}), a maior lacuna do aluno. Ele aparece para o aluno em "Nivelamento".` }));
     } catch (e) {
-      setPlanMsg((m) => ({ ...m, [alert.id]: e instanceof ApiError ? e.message : 'Não foi possível criar o plano.' }));
+      setPlanMsg((m) => ({ ...m, [alert.id]: e instanceof ApiError ? e.message : 'Não foi possível criar o nivelamento.' }));
     } finally {
       setSaving(false);
     }
@@ -145,7 +145,7 @@ export function PedagogicalAlerts() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => { setExpanded(alert.id); setNote(alert.note ?? ''); }}>Registrar acompanhamento</Button>
                 {alert.studentId && PLAN_KINDS.has(alert.kind) && alert.status !== 'RESOLVED' && alert.status !== 'DISMISSED' ? (
-                  <Button size="sm" variant="ghost" disabled={saving} onClick={() => void createPlan(alert)}>Criar plano de recuperação</Button>
+                  <Button size="sm" variant="ghost" disabled={saving} onClick={() => void createPlan(alert)}>Criar nivelamento</Button>
                 ) : null}
               </div>
             )}

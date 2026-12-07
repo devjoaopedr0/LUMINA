@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Loader2, PlayCircle } from 'lucide-react';
 import { Modal } from '@/components/notebooks/Modal';
+import { VideoStudy } from '@/components/whiteboard/VideoStudy';
 import { ApiError, apiVideoLessons, type VideoLessonsResult } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 
@@ -8,6 +9,7 @@ import { getAccessToken } from '@/lib/auth';
 export function VideoLessonsModal({ topicId, topic, onClose }: { topicId: string; topic: string; onClose: () => void }) {
   const [data, setData] = useState<VideoLessonsResult | null>(null);
   const [error, setError] = useState('');
+  const [watching, setWatching] = useState<{ id: string; title: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -16,6 +18,8 @@ export function VideoLessonsModal({ topicId, topic, onClose }: { topicId: string
       .catch((e) => { if (active) setError(e instanceof ApiError ? e.message : 'Não foi possível buscar videoaulas agora.'); });
     return () => { active = false; };
   }, [topicId]);
+
+  if (watching) return <VideoStudy videoId={watching.id} title={watching.title} topicId={topicId} onClose={() => setWatching(null)} />;
 
   return (
     <Modal title={`Videoaulas: ${topic}`} onClose={onClose} wide>
@@ -32,14 +36,15 @@ export function VideoLessonsModal({ topicId, topic, onClose }: { topicId: string
             <ul className="mt-4 space-y-3">
               {data.videos.map((video) => (
                 <li key={video.id}>
-                  <a href={video.url} target="_blank" rel="noopener noreferrer" className="flex gap-3 rounded-2xl border border-surface-line p-3 hover:border-primary">
+                  <button type="button" onClick={() => setWatching({ id: video.id, title: video.title })} className="flex w-full gap-3 rounded-2xl border border-surface-line p-3 text-left hover:border-primary">
                     <img src={video.thumbnailUrl} alt="" loading="lazy" className="h-20 w-36 shrink-0 rounded-lg object-cover" />
                     <span className="min-w-0">
                       <span className="block font-semibold leading-snug">{video.title}</span>
                       <span className="mt-0.5 block text-xs text-graphite-500">{video.channel} · {video.duration}</span>
                       <span className="mt-1 block text-xs text-graphite-600">{video.reason}</span>
+                      <span className="mt-1 block text-xs font-semibold text-primary-700">Assistir aqui, com o quadro para anotar</span>
                     </span>
-                  </a>
+                  </button>
                 </li>
               ))}
             </ul>

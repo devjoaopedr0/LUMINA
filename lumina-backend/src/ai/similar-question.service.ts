@@ -1,4 +1,5 @@
 import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { withAiUsage } from './ai-usage';
 import { QuestionResponseDto } from '../questions/dto/question-response.dto';
 import { QuestionsService } from '../questions/questions.service';
 import { AiService } from './ai.service';
@@ -29,7 +30,7 @@ export class SimilarQuestionService {
 
     let result: Awaited<ReturnType<AiService['generateStructured']>>;
     try {
-      result = await this.aiService.generateStructured({
+      result = await withAiUsage({ feature: 'SIMILAR_QUESTION', userId }, () => this.aiService.generateStructured({
         system: SIMILAR_QUESTION_SYSTEM,
         prompt: buildSimilarQuestionPrompt(source),
         maxTokens: 2500,
@@ -37,7 +38,7 @@ export class SimilarQuestionService {
         // Criatividade suficiente para mudar o contexto, sem perder o formato
         // JSON nem inventar uma questão fora do assunto.
         temperature: 0.55,
-      });
+      }));
     } catch (error) {
       this.logger.warn(
         `Falha ao gerar questão parecida: ${error instanceof Error ? error.message : String(error)}`,

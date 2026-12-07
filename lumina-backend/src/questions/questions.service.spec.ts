@@ -61,7 +61,7 @@ describe('QuestionsService', () => {
       createAlternatives: vi.fn(),
     };
     questionAttemptsRepository = {
-      create: vi.fn(),
+      create: vi.fn().mockResolvedValue({ id: 'tentativa-1' }),
       countsByQuestionIds: vi.fn().mockResolvedValue(new Map()),
       findLatestForUser: vi.fn().mockResolvedValue(null),
     };
@@ -471,6 +471,7 @@ describe('QuestionsService', () => {
       const result = await service.answer('user-1', 'question-1', { selectedPosition: 3 });
 
       expect(result).toEqual({
+        attemptId: 'tentativa-1',
         isCorrect: true,
         selectedPosition: 3,
         correctPosition: 3,

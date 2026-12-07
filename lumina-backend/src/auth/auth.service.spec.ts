@@ -179,6 +179,13 @@ describe('AuthService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
+    it('em produção recusa e-mail de domínio reservado para teste', async () => {
+      configService.get.mockImplementation((key: string) => (key === 'NODE_ENV' ? 'production' : undefined));
+
+      await expect(service.register({ ...registerDto, email: 'qa.aluno@lumina.dev' })).rejects.toBeInstanceOf(BadRequestException);
+      expect(usersRepository.findByEmail).not.toHaveBeenCalled();
+    });
+
     it('lança ConflictException se o username já está em uso', async () => {
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(baseUser);

@@ -18,7 +18,7 @@ import { MasteryEvolutionCard } from '@/components/MasteryEvolutionCard';
 import { SkillMasteryView } from '@/components/SkillMasteryView';
 import { VideoLessonsModal } from '@/components/VideoLessonsModal';
 import { Card } from '@/components/ui/Card';
-import { ApiError, apiCreateRecoveryPlan, apiGetTopicMastery, type TopicMasteryEntry } from '@/lib/api';
+import { ApiError, apiCreateLevelingPlan, apiGetTopicMastery, type TopicMasteryEntry } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import {
   MASTERY_BANDS,
@@ -92,12 +92,12 @@ export function MasteryMap() {
   async function startPlan(topicId: string) {
     setPlanBusy(topicId);
     try {
-      const plan = await apiCreateRecoveryPlan(getAccessToken() ?? '', { topicId });
-      navigate(`/app/recuperacao?plano=${plan.id}`);
+      const plan = await apiCreateLevelingPlan(getAccessToken() ?? '', { topicId });
+      navigate(`/app/nivelamento?plano=${plan.id}`);
     } catch (e) {
-      // Já existe plano ativo para o assunto: abre a lista de planos.
-      if (e instanceof ApiError && e.status === 409 && /Já existe um plano ativo/.test(e.message)) navigate('/app/recuperacao');
-      else setError(e instanceof ApiError ? e.message : 'Não foi possível criar o plano de recuperação.');
+      // Já existe nivelamento em andamento para o assunto: abre a lista.
+      if (e instanceof ApiError && e.status === 409 && /Já existe um nivelamento/.test(e.message)) navigate('/app/nivelamento');
+      else setError(e instanceof ApiError ? e.message : 'Não foi possível criar o nivelamento.');
     } finally {
       setPlanBusy('');
     }
@@ -423,8 +423,8 @@ export function MasteryMap() {
                                   disabled={planBusy === entry.topicId}
                                   onClick={() => void startPlan(entry.topicId)}
                                   className="absolute right-11 top-2 rounded-full bg-white/80 p-1.5 text-graphite shadow-sm hover:bg-white disabled:opacity-50"
-                                  aria-label={`Plano de recuperação de ${entry.topic}`}
-                                  title="Plano de recuperação"
+                                  aria-label={`Nivelamento de ${entry.topic}`}
+                                  title="Nivelamento"
                                 >
                                   <LifeBuoy className="h-4 w-4" />
                                 </button>

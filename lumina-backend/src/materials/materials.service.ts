@@ -1,3 +1,4 @@
+import { withAiUsage } from '../ai/ai-usage';
 import {
   BadRequestException,
   ForbiddenException,
@@ -210,7 +211,7 @@ export class MaterialsService {
     const sent: MaterialCitation[] = hits.map((h) => ({ materialId: h.materialId, title: pages.find((p) => p.materialId === h.materialId)!.title, page: h.page }));
     const context = contextFromHits(hits.map((h) => ({ ...h, title: pages.find((p) => p.materialId === h.materialId)!.title })));
     const run = async () => {
-      const result = await this.ai!.generateStructured({ system: MATERIAL_SYSTEM, prompt: askPrompt(dto.question, context, !!dto.page), maxTokens: 900, timeoutMs: 45_000, temperature: 0.2, models: materialModels() });
+      const result = await withAiUsage({ feature: 'MATERIALS', userId }, () => this.ai!.generateStructured({ system: MATERIAL_SYSTEM, prompt: askPrompt(dto.question, context, !!dto.page), maxTokens: 900, timeoutMs: 45_000, temperature: 0.2, models: materialModels() }));
       const parsed = result?.text ? parseAsk(result.text, sent) : null;
       if (!parsed) throw new ServiceUnavailableException('A LuminIA não conseguiu responder agora. Tente de novo.');
       return { ...parsed, model: result?.model ?? null };
@@ -230,14 +231,14 @@ export class MaterialsService {
     const subject = material.subjectId ? (await this.prisma.subject.findUnique({ where: { id: material.subjectId }, select: { name: true } }))?.name ?? null : null;
     const count = dto.count ?? 3;
     const run = async () => {
-      const result = await this.ai!.generateStructured({
+      const result = await withAiUsage({ feature: 'MATERIALS', userId }, () => this.ai!.generateStructured({
         system: MATERIAL_SYSTEM,
         prompt: questionsPrompt(contextFromHits(chosen, 9000), count, subject),
         maxTokens: 700 * count + 400,
         timeoutMs: 90_000,
         temperature: 0.4,
         models: materialModels(),
-      });
+      }));
       const questions = result?.text ? parseQuestions(result.text, chosen.map((p) => p.page)) : [];
       if (!questions.length) throw new ServiceUnavailableException('A LuminIA não gerou questões válidas. Tente de novo ou escolha outras páginas.');
       return { materialId: id, subjectId: material.subjectId, topicId: material.topicId, questions, model: result?.model ?? null };

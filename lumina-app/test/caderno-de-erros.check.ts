@@ -23,7 +23,6 @@ import {
   positionLetter,
   ROTULO_DIFICULDADE,
 } from '../src/lib/question-labels.ts';
-import { positionLetter as positionLetterDaTranscricao } from '../src/lib/question-transcription.ts';
 import type { ErrorNotebookEntry, ErrorNotebookStatus } from '../src/lib/api.ts';
 
 /**
@@ -234,8 +233,6 @@ assert.deepEqual(filtrosParaApi(apertar({ situacao: 'DOMINADA' }), 1), {
 assert.equal(positionLetter(1), 'A');
 assert.equal(positionLetter(5), 'E');
 assert.equal(positionLetter(7), '7');
-// A mesma convenção de letra na transcrição da busca web: é a mesma posição.
-assert.equal(positionLetterDaTranscricao, positionLetter);
 
 assert.equal(ROTULO_DIFICULDADE.FACIL, 'Fácil');
 assert.equal(ROTULO_DIFICULDADE.MEDIA, 'Média');

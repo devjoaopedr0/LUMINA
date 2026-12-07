@@ -26,7 +26,7 @@ assert.equal(isNavItemVisible(turma, { accountType: 'TEACHER', hasClasses: null 
 
 // Cada perfil vê o que é dele.
 const can = (path: string, type: Parameters<typeof canAccessPath>[1]) => canAccessPath(path, type);
-for (const path of ['/app/cronograma', '/app/revisao-espacada', '/app/flashcards', '/app/dominio', '/app/caderno-de-erros', '/app/calculo-mental', '/app/metas', '/app/vespera', '/app/conquistas', '/app/recuperacao', '/app/redacoes', '/app/grupos']) {
+for (const path of ['/app/cronograma', '/app/revisao-espacada', '/app/flashcards', '/app/dominio', '/app/caderno-de-erros', '/app/calculo-mental', '/app/metas', '/app/vespera', '/app/conquistas', '/app/nivelamento', '/app/recuperacao', '/app/anotacoes', '/app/redacoes', '/app/grupos']) {
   assert.equal(can(path, 'STUDENT_INDEPENDENT'), true, `aluno em ${path}`);
   assert.equal(can(path, 'TEACHER'), false, `professor em ${path}`);
   assert.equal(can(path, 'COORDINATOR'), false, `coordenação em ${path}`);
@@ -42,6 +42,10 @@ for (const path of ['/app/simulados', '/app/questoes', '/app/gabarito-scanner', 
   assert.equal(can(path, 'DIRECTOR'), false, `direção em ${path}`);
 }
 assert.equal(can('/app/acompanhamento', 'STUDENT_INSTITUTION'), false);
+// O relatório individual saiu: o aluno acompanha a própria evolução, sem relatórios.
+assert.equal(can('/app/relatorios', 'STUDENT_INDEPENDENT'), false);
+assert.equal(can('/app/relatorios', 'STUDENT_INSTITUTION'), false);
+assert.equal(can('/app/comparar', 'STUDENT_INSTITUTION'), true);
 
 // Gestão (coordenação e direção) só acompanha: não cria atividade, não revisa, não publica material.
 for (const path of ['/app/provas/gerar', '/app/revisoes', '/app/redacoes/abc/revisao', '/app/materiais', '/app/simulados', '/app/listas/gerar']) {
@@ -67,6 +71,8 @@ for (const type of ['STUDENT_INDEPENDENT', 'TEACHER', 'COORDINATOR', 'DIRECTOR',
 // Admin: operação da plataforma.
 assert.equal(can('/app/testes', 'ADMIN'), true);
 assert.equal(can('/app/testes', 'DIRECTOR'), false);
+assert.equal(can('/app/custos-ia', 'ADMIN'), true);
+for (const type of ['STUDENT_INDEPENDENT', 'TEACHER', 'DIRECTOR'] as const) assert.equal(can('/app/custos-ia', type), false, `custo da IA para ${type}`);
 assert.equal(can('/app/grupos/denuncias', 'ADMIN'), true);
 assert.equal(can('/app/grupos/denuncias', 'STUDENT_INDEPENDENT'), false);
 assert.equal(can('/app/cronograma', 'ADMIN'), false);

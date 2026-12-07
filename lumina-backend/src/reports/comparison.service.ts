@@ -2,23 +2,33 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../database/prisma.service';
 import { TeacherAnalyticsService } from '../institutional-analytics/teacher-analytics.service';
 import { ReportsService } from './reports.service';
-import { rollingWindow } from './report-build';
 import {
   MAX_CLASSES_COMPARED,
+  accuracyBy,
   comparableAccuracy,
+  competencyEvolution,
   delta,
+  keyedEvolution,
+  overallTrend,
   perActive,
-  subjectEvolution,
+  simulationSequence,
   subjectMatrix,
-  versusAverage,
+  weeklySeries,
 } from './compare-rules';
 
 const DAY_MS = 24 * 3600_000;
+/** Semanas no gráfico de progresso. */
+const SERIES_WEEKS = 12;
+/** Últimos simulados comparados em sequência. */
+const MAX_SIMULATIONS = 12;
+const MAX_TOPICS = 30;
+
+const displayName = (u: { email: string; profile: { firstName: string | null; lastName: string | null } | null }) =>
+  [u.profile?.firstName, u.profile?.lastName].filter(Boolean).join(' ') || u.email;
 
 /**
  * Comparação de desempenho (Fase 3, item 43): turmas entre si e com o
- * período anterior; aluno consigo mesmo e com a média da turma. Só agregados:
- * nenhuma nota individual de outro aluno sai daqui.
+ * período anterior (só agregados); o aluno, só com o próprio histórico.
  */
 @Injectable()
 export class ComparisonService {
@@ -76,53 +86,83 @@ export class ComparisonService {
     };
   }
 
-  /** Aluno consigo mesmo (período atual × anterior) e com a média de cada turma dele. */
-  async compareStudent(viewerId: string, studentId: string, days: number, now = new Date()) {
-    const current = rollingWindow(days, now);
-    const previous = rollingWindow(days, new Date(now.getTime() - days * DAY_MS));
-    // studentReport já confere o acesso: o próprio aluno, ou professor/coordenação dele.
-    // Sem acesso, ela falha e nada do que foi lido junto sai daqui.
-    const [cur, prev, memberships] = await Promise.all([
-      this.reports.studentReport(viewerId, studentId, current),
-      this.reports.studentReport(viewerId, studentId, previous),
-      this.prisma.classMember.findMany({ where: { userId: studentId, class: { archived: false } }, select: { classId: true } }),
-    ]);
+  /**
+   * Evolução individual: o aluno só com o próprio histórico. Período atual ×
+   * anterior (mesmo tamanho), por matéria, assunto e competência da redação,
+   * simulados em sequência e acerto semana a semana. Nenhum dado de colega
+   * nem média de turma entra aqui.
+   */
+  async studentEvolution(viewerId: string, studentId: string, days: number, now = new Date()) {
+    await this.reports.assertCanSeeStudent(viewerId, studentId);
+    const currentFrom = new Date(now.getTime() - days * DAY_MS);
+    const previousFrom = new Date(now.getTime() - 2 * days * DAY_MS);
+    const seriesFrom = new Date(now.getTime() - SERIES_WEEKS * 7 * DAY_MS);
+    const attemptsFrom = previousFrom < seriesFrom ? previousFrom : seriesFrom;
 
-    let classIds = memberships.map((m) => m.classId);
-    if (viewerId !== studentId) {
-      const scope = await this.reports.scope(viewerId);
-      const allowed = new Set([...scope.teacherClasses, ...scope.institutionClasses].map((c) => c.id));
-      classIds = classIds.filter((id) => allowed.has(id));
-    }
-    const classes = await Promise.all(classIds.slice(0, MAX_CLASSES_COMPARED).map(async (id) => {
-      const data = await this.analytics.analyticsForClasses({ id }, days, now);
-      const k = data.classes[0];
-      if (!k) return null;
-      const me = k.students.find((s) => s.id === studentId);
-      return {
-        id,
-        name: k.name,
-        activeStudentCount: k.activeStudentCount,
-        accuracy: versusAverage(me ? comparableAccuracy(me.accuracy, me.answerCount) : null, comparableAccuracy(k.accuracy, k.answerCount)),
-        studyMinutes: versusAverage(me ? me.studyMinutes : null, perActive(k.studyMinutes, k.activeStudentCount)),
-      };
-    }));
+    const [student, attempts, submissions, studyCurrent, studyPrevious, essays] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: studentId }, select: { email: true, profile: { select: { firstName: true, lastName: true } } } }),
+      this.prisma.questionAttempt.findMany({
+        where: { userId: studentId, createdAt: { gte: attemptsFrom, lt: now } },
+        select: { isCorrect: true, createdAt: true, question: { select: { subject: true, topic: true, topicId: true } } },
+      }),
+      this.prisma.simulationSubmission.findMany({
+        where: { userId: studentId, submittedAt: { lt: now } },
+        select: { id: true, correct: true, total: true, submittedAt: true, simulation: { select: { title: true } } },
+        orderBy: { submittedAt: 'desc' },
+        take: MAX_SIMULATIONS,
+      }),
+      this.prisma.studyTimeLog.aggregate({ where: { userId: studentId, startTime: { gte: currentFrom, lt: now } }, _sum: { durationMinutes: true } }),
+      this.prisma.studyTimeLog.aggregate({ where: { userId: studentId, startTime: { gte: previousFrom, lt: currentFrom } }, _sum: { durationMinutes: true } }),
+      this.prisma.essay.findMany({
+        where: { userId: studentId, updatedAt: { gte: previousFrom, lt: now }, correction: { status: 'COMPLETED' } },
+        select: { updatedAt: true, correction: { select: { totalScore: true, competenciesJson: true } } },
+      }),
+    ]);
+    if (!student) throw new NotFoundException('Aluno não encontrado.');
+
+    const inCurrent = (d: Date) => d >= currentFrom;
+    const inPrevious = (d: Date) => d >= previousFrom && d < currentFrom;
+    const cur = attempts.filter((a) => inCurrent(a.createdAt));
+    const prev = attempts.filter((a) => inPrevious(a.createdAt));
+    const accuracyOf = (rows: { isCorrect: boolean }[]) => (rows.length ? Math.round((rows.filter((r) => r.isCorrect).length / rows.length) * 1000) / 10 : null);
+
+    const subjectKey = (a: (typeof attempts)[number]) => ({ key: a.question.subject, label: a.question.subject });
+    const topicKey = (a: (typeof attempts)[number]) =>
+      a.question.topic ? { key: a.question.topicId ?? `${a.question.subject}|${a.question.topic}`, label: a.question.topic, subject: a.question.subject } : null;
+
+    const subsCur = submissions.filter((s) => inCurrent(s.submittedAt));
+    const subsPrev = submissions.filter((s) => inPrevious(s.submittedAt));
+    const simAccuracy = (rows: typeof submissions) => {
+      const total = rows.reduce((n, r) => n + r.total, 0);
+      return { answers: total, accuracy: total ? Math.round((rows.reduce((n, r) => n + r.correct, 0) / total) * 1000) / 10 : null };
+    };
+    const simCur = simAccuracy(subsCur);
+    const simPrev = simAccuracy(subsPrev);
+
+    const essaysCur = essays.filter((e) => inCurrent(e.updatedAt));
+    const essaysPrev = essays.filter((e) => inPrevious(e.updatedAt));
+    const essayAverage = (rows: typeof essays) => (rows.length ? Math.round(rows.reduce((n, e) => n + e.correction!.totalScore, 0) / rows.length) : null);
+    const competencies = (rows: typeof essays) => rows.map((e) => (e.correction!.competenciesJson ?? {}) as Record<string, unknown>);
+
+    const questionAccuracy = delta(comparableAccuracy(accuracyOf(cur), cur.length), comparableAccuracy(accuracyOf(prev), prev.length));
+    const simulationAccuracy = delta(comparableAccuracy(simCur.accuracy, simCur.answers), comparableAccuracy(simPrev.accuracy, simPrev.answers));
 
     return {
-      student: cur.student,
-      period: { days, current: cur.period, previous: prev.period },
+      student: { id: studentId, name: displayName(student) },
+      period: { days, from: currentFrom.toISOString(), to: now.toISOString(), previousFrom: previousFrom.toISOString() },
+      overall: overallTrend(questionAccuracy, simulationAccuracy),
       self: {
-        questionAccuracy: delta(comparableAccuracy(cur.questions.accuracy, cur.questions.answered), comparableAccuracy(prev.questions.accuracy, prev.questions.answered)),
-        questionsAnswered: delta(cur.questions.answered, prev.questions.answered),
-        simulationAccuracy: delta(comparableAccuracy(cur.simulations.accuracy, cur.simulations.answers), comparableAccuracy(prev.simulations.accuracy, prev.simulations.answers)),
-        studyMinutes: delta(cur.studyMinutes, prev.studyMinutes, 5),
-        essayAverage: delta(cur.essays.average, prev.essays.average, 10),
-        subjects: subjectEvolution(
-          cur.questions.bySubject.map((s) => ({ subject: s.subject, attempts: s.answered, accuracy: s.accuracy })),
-          prev.questions.bySubject.map((s) => ({ subject: s.subject, attempts: s.answered, accuracy: s.accuracy })),
-        ),
+        questionAccuracy,
+        questionsAnswered: delta(cur.length, prev.length),
+        simulationAccuracy,
+        studyMinutes: delta(studyCurrent._sum.durationMinutes ?? 0, studyPrevious._sum.durationMinutes ?? 0, 5),
+        essayAverage: delta(essayAverage(essaysCur), essayAverage(essaysPrev), 10),
       },
-      classes: classes.filter((c): c is NonNullable<typeof c> => c !== null),
+      subjects: keyedEvolution(accuracyBy(cur, subjectKey), accuracyBy(prev, subjectKey)),
+      topics: keyedEvolution(accuracyBy(cur, topicKey), accuracyBy(prev, topicKey), 3).slice(0, MAX_TOPICS),
+      competencies: essaysCur.length || essaysPrev.length ? competencyEvolution(competencies(essaysCur), competencies(essaysPrev)) : [],
+      simulations: simulationSequence(submissions.map((s) => ({ id: s.id, title: s.simulation.title, submittedAt: s.submittedAt, correct: s.correct, total: s.total }))),
+      weekly: weeklySeries(attempts.map((a) => ({ at: a.createdAt, isCorrect: a.isCorrect })), SERIES_WEEKS, now),
     };
   }
 }

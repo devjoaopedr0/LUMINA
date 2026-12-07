@@ -8,3 +8,4 @@ deploy/oracle/.env
 .dev.vars
 dist-web
 deploy/oracle/api.env
+lumina-backend/.auditoria-dados/

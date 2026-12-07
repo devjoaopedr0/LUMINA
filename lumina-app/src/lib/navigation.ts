@@ -43,9 +43,13 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   [/^\/app\/turmas\/convite\//, ALL],
   [/^\/app\/turmas/, STM],
   [/^\/app\/materiais/, ST],
-  // Planos do próprio aluno. O professor cria e acompanha os da turma no Acompanhamento.
+  // Nivelamento do próprio aluno. O professor cria e acompanha os da turma no Acompanhamento.
+  [/^\/app\/nivelamento/, S],
   [/^\/app\/recuperacao/, S],
-  [/^\/app\/relatorios/, STM],
+  // Quadros do aluno (questões e videoaulas). Cada um só vê os seus.
+  [/^\/app\/anotacoes/, S],
+  // Relatórios de turma, matéria e instituição; o aluno acompanha a própria evolução em /app/comparar.
+  [/^\/app\/relatorios/, TM],
   [/^\/app\/comparar/, STM],
   [/^\/app\/acompanhamento/, TM],
   // Criar atividade é do professor. A gestão só acompanha o desenvolvimento e o desempenho.
@@ -61,7 +65,6 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   [/^\/app\/simulados/, ST],
   [/^\/app\/listas\/gerar/, ST],
   [/^\/app\/questoes/, STA],
-  [/^\/app\/busca-web/, ST],
   [/^\/app\/question-scanner/, ST],
   [/^\/app\/gabarito-inteligente/, STA],
   [/^\/app\/gabarito-scanner/, ST],
@@ -71,6 +74,7 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   // Grupos de estudo são dos alunos; o admin entra para moderar denúncias.
   [/^\/app\/grupos/, ['student', 'admin']],
   [/^\/app\/testes/, A],
+  [/^\/app\/custos-ia/, A],
   [/^\/app\/(cronograma|revisao-espacada|flashcards|dominio|caderno-de-erros|calculo-mental|metas|vespera|conquistas|caderno-formulas|caderno-repertorio)/, S],
 ];
 

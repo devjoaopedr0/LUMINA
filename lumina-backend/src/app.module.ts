@@ -16,7 +16,6 @@ import { SimulationsModule } from './simulations/simulations.module';
 import { UsersModule } from './users/users.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
 import { InstitutionsModule } from './institutions/institutions.module';
-import { SearchModule } from './search/search.module';
 import { validateEnv } from './config/env.validation';
 import { RateLimitMiddleware } from './common/middleware/rate-limit.middleware';
 import { AiModule } from './ai/ai.module';
@@ -24,7 +23,8 @@ import { CutoffsModule } from './cutoffs/cutoffs.module';
 import { NotebooksModule } from './notebooks/notebooks.module';
 import { AnswerKeysModule } from './answer-keys/answer-keys.module';
 import { InstitutionalAnalyticsModule } from './institutional-analytics/institutional-analytics.module';
-import { RecoveryPlansModule } from './recovery-plans/recovery-plans.module';
+import { LevelingModule } from './leveling/leveling.module';
+import { WhiteboardsModule } from './whiteboards/whiteboards.module';
 import { GoalsModule } from './goals/goals.module';
 import { ExamCalendarModule } from './exam-calendar/exam-calendar.module';
 import { GamificationModule } from './gamification/gamification.module';
@@ -68,13 +68,13 @@ import { PrivacyModule } from './privacy/privacy.module';
     EssayCorrectionModule,
     EssayReviewModule,
     SimulationsModule,
-    SearchModule,
     AiModule,
     CutoffsModule,
     NotebooksModule,
     AnswerKeysModule,
     InstitutionalAnalyticsModule,
-    RecoveryPlansModule,
+    LevelingModule,
+    WhiteboardsModule,
     GoalsModule,
     ExamCalendarModule,
     GamificationModule,

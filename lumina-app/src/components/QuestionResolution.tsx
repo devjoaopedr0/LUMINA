@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { QuestionWhiteboardButton } from "@/components/whiteboard/QuestionWhiteboardButton";
 import {
   apiAnswerQuestion,
   apiGenerateSimilarQuestion,
@@ -71,6 +72,8 @@ export function QuestionResolution({
   const [similar, setSimilar] = useState<Question | null>(null);
   const [similarLoading, setSimilarLoading] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
+  // Fica mesmo depois de "Responder novamente": o quadro guarda a última tentativa.
+  const [lastAttemptId, setLastAttemptId] = useState<string | undefined>(undefined);
 
   /** O servidor informa o teto de dicas. Chegou nele, não há o que pedir. */
   const semMaisDicas =
@@ -104,6 +107,7 @@ export function QuestionResolution({
     try {
       const attempt = await apiAnswerQuestion(token, questionId, selectedPosition);
       setResult(attempt);
+      if (attempt.attemptId) setLastAttemptId(attempt.attemptId);
       onAnswered?.(attempt);
     } catch (err) {
       setError(
@@ -297,6 +301,7 @@ export function QuestionResolution({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          <QuestionWhiteboardButton questionId={questionId} attemptId={lastAttemptId} />
           <Button type="button" variant="outline" size="sm" onClick={askLuminia}>
             <Sparkles className="h-4 w-4" />
             Pedir ajuda à LuminIA

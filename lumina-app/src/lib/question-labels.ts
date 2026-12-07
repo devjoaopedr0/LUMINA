@@ -1,6 +1,6 @@
 /**
  * Rótulos e convenções de exibição das questões, compartilhados por todos os
- * cartões — banco de questões, busca web e caderno de erros. Ficam aqui para
+ * cartões — banco de questões e caderno de erros. Ficam aqui para
  * que a letra da alternativa, a cor da dificuldade e a procedência da questão
  * sejam sempre as mesmas, mesmo quando a tela muda.
  *

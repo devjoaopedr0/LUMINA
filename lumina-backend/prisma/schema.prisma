@@ -98,8 +98,10 @@ model User {
   flashcards                 Flashcard[]
   flashcardReviews           FlashcardReview[]
   pedagogicalAlerts          PedagogicalAlert[]          @relation("PedagogicalAlertTeacher")
-  recoveryPlans              RecoveryPlan[]              @relation("RecoveryPlanStudent")
-  recoveryPlansCreated       RecoveryPlan[]              @relation("RecoveryPlanCreatedBy")
+  levelingPlans              LevelingPlan[]              @relation("LevelingPlanStudent")
+  levelingPlansCreated       LevelingPlan[]              @relation("LevelingPlanCreatedBy")
+  whiteboardNotes            WhiteboardNote[]
+  aiUsageEvents              AiUsageEvent[]
   materials                  Material[]                  @relation("MaterialOwner")
   reportSnapshots            ReportSnapshot[]            @relation("ReportSnapshotRequester")
 
@@ -839,6 +841,7 @@ model Question {
   alternatives       QuestionAlternative[]
   simulationItems    SimulationItem[]
   attempts           QuestionAttempt[]
+  whiteboardNotes    WhiteboardNote[]
   creator            User?                    @relation("QuestionCreatedBy", fields: [createdBy], references: [id])
   examRef            Exam?                    @relation("QuestionExam", fields: [examId], references: [id])
   subjectRef         Subject?                 @relation("QuestionSubject", fields: [subjectId], references: [id])
@@ -973,17 +976,18 @@ model SimulationItem {
 /// da questão) e o acerto/erro calculado no momento da resposta — imutável
 /// por ser histórico, usado depois em estatísticas de desempenho.
 model QuestionAttempt {
-  id               String    @id @default(uuid()) @db.Uuid
-  questionId       String    @map("question_id") @db.Uuid
-  workspaceId      String    @map("workspace_id") @db.Uuid
-  userId           String    @map("user_id") @db.Uuid
-  selectedPosition Int       @map("selected_position")
-  isCorrect        Boolean   @map("is_correct")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  timeSpent        Int?      @map("time_spent")
-  question         Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id               String           @id @default(uuid()) @db.Uuid
+  questionId       String           @map("question_id") @db.Uuid
+  workspaceId      String           @map("workspace_id") @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  selectedPosition Int              @map("selected_position")
+  isCorrect        Boolean          @map("is_correct")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  timeSpent        Int?             @map("time_spent")
+  question         Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  whiteboardNotes  WhiteboardNote[]
 
   @@index([workspaceId])
   @@index([questionId])
@@ -3050,11 +3054,14 @@ enum PedagogicalAlertStatus {
   @@map("pedagogical_alert_status")
 }
 
-/// Plano de recuperação (item 42): etapas guiadas para um assunto em que o
-/// aluno tem dificuldade. Criado pelo próprio aluno ou por um professor da
-/// turma dele. O progresso é calculado na leitura, a partir das respostas.
-/// Ver src/recovery-plans/recovery-plan.ts.
-model RecoveryPlan {
+/// Nivelamento (item 42; antes "plano de recuperação", renomeado em 12/2026
+/// sem perder registros): etapas para desenvolver um assunto em que o aluno
+/// tem lacuna, dos fundamentos ao avanço, com consolidação e reavaliação do
+/// domínio. Criado pelo próprio aluno ou por um professor da turma dele, um
+/// assunto por vez ou em trilha (vários assuntos da mesma matéria, na ordem
+/// da trilha curricular). O progresso é calculado na leitura, a partir das
+/// respostas. Ver src/leveling/leveling-plan.ts.
+model LevelingPlan {
   id              String             @id @default(uuid()) @db.Uuid
   studentId       String             @map("student_id") @db.Uuid
   createdById     String             @map("created_by_id") @db.Uuid
@@ -3064,7 +3071,7 @@ model RecoveryPlan {
   topicId         String             @map("topic_id") @db.Uuid
   subjectName     String             @map("subject_name") @db.VarChar(120)
   topicName       String             @map("topic_name") @db.VarChar(160)
-  status          RecoveryPlanStatus @default(ACTIVE)
+  status          LevelingPlanStatus @default(ACTIVE)
   /// [{ kind, title, questionIds, target, note? }]
   steps           Json
   /// De onde vieram as questões e quantas havia (para a tela explicar).
@@ -3074,22 +3081,27 @@ model RecoveryPlan {
   reviewAt        DateTime           @map("review_at")
   videoWatchedAt  DateTime?          @map("video_watched_at")
   completedAt     DateTime?          @map("completed_at")
+  /// Trilha: planos criados juntos para a mesma matéria compartilham o id;
+  /// a posição segue a trilha curricular (fundamentos primeiro).
+  trackId         String?            @map("track_id") @db.Uuid
+  trackPosition   Int?               @map("track_position")
   createdAt       DateTime           @default(now()) @map("created_at")
   updatedAt       DateTime           @updatedAt @map("updated_at")
-  student         User               @relation("RecoveryPlanStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  createdBy       User               @relation("RecoveryPlanCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  student         User               @relation("LevelingPlanStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  createdBy       User               @relation("LevelingPlanCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([studentId, status])
   @@index([createdById])
-  @@map("recovery_plans")
+  @@index([trackId])
+  @@map("leveling_plans")
 }
 
-enum RecoveryPlanStatus {
+enum LevelingPlanStatus {
   ACTIVE
   COMPLETED
   CANCELLED
 
-  @@map("recovery_plan_status")
+  @@map("leveling_plan_status")
 }
 
 /// Material da central de materiais (item 48): PDF, slides, apostila, lista,
@@ -3442,4 +3454,70 @@ model StudentExam {
 
   @@index([userId, date])
   @@map("student_exams")
+}
+
+/// Quadro branco do aluno (12/2026): rascunho, cálculos e anotações feitos
+/// numa questão ou durante uma videoaula. Um por aluno e questão, e um por
+/// aluno e vídeo. Só o dono lê e grava. O desenho (cena do Excalidraw, sem
+/// imagens) fica em `scene`; `version` evita que uma aba antiga sobrescreva
+/// a mais nova. Ver src/whiteboards/.
+model WhiteboardNote {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  kind       WhiteboardKind
+  questionId String?          @map("question_id") @db.Uuid
+  /// Última tentativa feita com o quadro aberto (o raciocínio daquela resposta).
+  attemptId  String?          @map("attempt_id") @db.Uuid
+  /// Id do vídeo no YouTube.
+  videoId    String?          @map("video_id") @db.VarChar(20)
+  title      String           @db.VarChar(200)
+  topicId    String?          @map("topic_id") @db.Uuid
+  /// { elements, appState } do Excalidraw.
+  scene      Json
+  /// Momentos marcados na aula: [{ seconds, label }].
+  timestamps Json             @default("[]")
+  version    Int              @default(1)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   Question?        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attempt    QuestionAttempt? @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, questionId])
+  @@unique([userId, videoId])
+  @@index([userId, updatedAt])
+  @@map("whiteboard_notes")
+}
+
+enum WhiteboardKind {
+  QUESTION
+  VIDEO
+
+  @@map("whiteboard_kind")
+}
+
+/// Tokens de cada chamada de IA, para medir o custo por função e por aluno
+/// (docs/CUSTO_IA.md). Guarda só contagens: nada do texto enviado ou recebido.
+/// O custo sai dos tokens e da tabela de preços na hora do relatório.
+model AiUsageEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Quem provocou a chamada; vazio nas tarefas da plataforma.
+  userId          String?  @map("user_id") @db.Uuid
+  user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  feature         String   @db.VarChar(40)
+  provider        String   @db.VarChar(30)
+  model           String   @db.VarChar(160)
+  inputTokens     Int      @map("input_tokens")
+  outputTokens    Int      @map("output_tokens")
+  reasoningTokens Int      @default(0) @map("reasoning_tokens")
+  cachedTokens    Int      @default(0) @map("cached_tokens")
+  /// O provedor respondeu sem texto (os tokens foram cobrados mesmo assim).
+  empty           Boolean  @default(false)
+  durationMs      Int      @map("duration_ms")
+
+  @@index([createdAt])
+  @@index([feature, createdAt])
+  @@index([userId, createdAt])
+  @@map("ai_usage_events")
 }
