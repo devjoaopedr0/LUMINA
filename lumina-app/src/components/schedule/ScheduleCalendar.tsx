@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { apiScheduleCalendar } from "@/lib/api";
+import { apiMyExams, apiScheduleCalendar } from "@/lib/api";
+import { examsByDay } from "@/lib/exam-calendar";
 import { getAccessToken } from "@/lib/auth";
 import {
   WEEKDAYS_MON_FIRST,
@@ -27,6 +28,18 @@ export function ScheduleCalendar({ mode, reference, onOpenDay }: { mode: Calenda
   const [data, setData] = useState<CalendarData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [marked, setMarked] = useState<Map<string, string[]>>(new Map());
+
+  // Provas marcadas pelo aluno (calendário de provas). Opcional: se falhar, o cronograma segue.
+  useEffect(() => {
+    let alive = true;
+    apiMyExams(getAccessToken() ?? "")
+      .then((list) => alive && setMarked(examsByDay(list)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -68,6 +81,7 @@ export function ScheduleCalendar({ mode, reference, onOpenDay }: { mode: Calenda
             const outside = compact && day.getMonth() !== month;
             const inSchedule = data ? key >= data.scheduleStart && key <= data.scheduleEnd : true;
             const isExam = data?.examDate === key;
+            const dayExams = marked.get(key) ?? [];
             const groups = info ? bySubject(info.tasks) : [];
             return (
               <button
@@ -75,7 +89,7 @@ export function ScheduleCalendar({ mode, reference, onOpenDay }: { mode: Calenda
                 type="button"
                 onClick={() => onOpenDay(day)}
                 className={`flex flex-col gap-1 border-b border-r border-surface-line p-2 text-left align-top transition hover:bg-primary/5 ${compact ? "min-h-[118px]" : "min-h-[260px]"} ${outside ? "bg-surface-card/60" : ""}`}
-                aria-label={`${day.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}${info ? `: ${groups.map((g) => g.subject).join(", ")}` : ""}`}
+                aria-label={`${day.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}${dayExams.length ? ` (prova: ${dayExams.join(", ")})` : ""}${info ? `: ${groups.map((g) => g.subject).join(", ")}` : ""}`}
               >
                 <div className="flex items-center justify-between">
                   <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold ${isToday ? "bg-graphite text-white" : outside ? "text-graphite-300" : "text-graphite"}`}>
@@ -83,7 +97,10 @@ export function ScheduleCalendar({ mode, reference, onOpenDay }: { mode: Calenda
                   </span>
                   {info ? <span className="text-[10px] text-graphite-400">{minutesLabel(info.scheduledMinutes)}</span> : null}
                 </div>
-                {isExam ? <span className="rounded-md bg-graphite px-1.5 py-0.5 text-[10px] font-bold text-white">Dia da prova</span> : null}
+                {isExam && !dayExams.length ? <span className="rounded-md bg-graphite px-1.5 py-0.5 text-[10px] font-bold text-white">Dia da prova</span> : null}
+                {dayExams.map((title) => (
+                  <span key={title} className="rounded-md bg-graphite px-1.5 py-0.5 text-[10px] font-bold leading-tight text-white">{title}</span>
+                ))}
                 {!info && inSchedule && !outside && data ? <span className="text-[11px] text-graphite-300">Sem estudo</span> : null}
                 {info && info.projected ? <span className="text-[10px] font-semibold uppercase tracking-wide text-graphite-400">Previsão</span> : null}
                 <ul className="flex flex-col gap-1">

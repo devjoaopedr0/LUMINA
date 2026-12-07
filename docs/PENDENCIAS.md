@@ -36,7 +36,7 @@ Ordem sugerida: primeiro o que o aluno usa todo dia e não depende de decisão e
 | Ordem | Item | Situação |
 |---|---|---|
 | 1 | ~~52. Metas pessoais do aluno~~ | **Feito em 05/12/2026** (PR #61). |
-| 2 | ~~35. Modo revisão de véspera~~ | **Feito em 05/12/2026** (`/app/vespera`). |
+| 2 | ~~35. Modo revisão de véspera~~ | **Feito em 05/12/2026** (`/app/vespera`). Em 06/12/2026 ganhou o calendário de provas: o aluno marca vestibulares do catálogo (`lumina-backend/src/exam-calendar/exam-catalog.ts`, data confirmada com link da fonte ou prevista pelo padrão dos anos anteriores) ou uma prova própria; a prova mais próxima escolhe o foco da véspera e as provas aparecem no calendário do cronograma. **Manutenção:** quando uma banca publicar o edital, acrescentar a data em `CONFIRMED`; a prova marcada pelo aluno acompanha sozinha. |
 | 3 | ~~36. Estratégia de prova~~ | **Feito em 06/12/2026**: tempo por questão medido no simulado (enunciado na tela, aba ativa) e, no resultado, ritmo, ordem sugerida por acertos por minuto, erros demorados e apressados e queda de acerto por cansaço. |
 | 4 | ~~44/45. Gamificação e conquistas~~ | **Feito em 05/12/2026** (`/app/conquistas`): XP, nível, sequência, missões semanais e 15 conquistas pessoais, sem ranking. |
 | 5 | 54. PWA e modo offline | Pendente |

@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BookOpenCheck, CheckSquare, Layers, Lightbulb, Moon, NotebookPen, Square } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
+import { MyExamsCard } from '@/components/schedule/MyExamsCard';
 import { FormulaMath } from '@/components/notebooks/FormulaMath';
 import { getAccessToken } from '@/lib/auth';
 import { apiGetErrorNotebook, apiGetFlashcardSummary, apiGetTopicMastery, apiListFormulas, apiListRepertoires, type ErrorNotebookEntry, type FlashcardSummary, type TopicMasteryEntry } from '@/lib/api';
 import { rotuloMotivo } from '@/lib/error-notebook';
 import { attentionTopics, checklistKey, errorsToReview, EVE_CHECKLIST, EVE_EXAMS, evePlan, formulasToReview, repertoiresToReview, showsFormulas, showsRepertoires, type EveExam } from '@/lib/eve-review';
+import { countdownLabel, isOngoing, nextExam, type StudentExam } from '@/lib/exam-calendar';
 import type { Formula, Repertoire } from '@/lib/notebooks';
 import { localDateKey } from '@/lib/utils';
 
@@ -28,6 +30,8 @@ function readExam(): EveExam {
 
 export function EveReviewPage() {
   const [exam, setExam] = useState<EveExam>(readExam);
+  const [upcoming, setUpcoming] = useState<StudentExam | null>(null);
+  const [manualChoice, setManualChoice] = useState(false);
   const [material, setMaterial] = useState<Material | null>(null);
   const [failed, setFailed] = useState(false);
   const today = localDateKey();
@@ -60,8 +64,16 @@ export function EveReviewPage() {
   }, []);
 
   function chooseExam(next: EveExam) {
+    setManualChoice(true);
     setExam(next);
     localStorage.setItem(EXAM_KEY, next);
+  }
+
+  /** A prova marcada mais próxima escolhe o foco, até o aluno trocar à mão. */
+  function examsChanged(list: StudentExam[]) {
+    const next = nextExam(list, today);
+    setUpcoming(next);
+    if (next && !manualChoice) setExam(next.focus);
   }
 
   function toggle(item: string) {
@@ -99,8 +111,16 @@ export function EveReviewPage() {
           </p>
         </header>
 
+        <MyExamsCard onChange={examsChanged} />
+
         <fieldset className="mb-6">
           <legend className="mb-2 text-sm font-semibold">Qual é a prova de amanhã?</legend>
+          {upcoming ? (
+            <p className="mb-3 text-sm text-graphite-500">
+              Sua próxima prova é <strong className="text-graphite">{upcoming.title}</strong> ({countdownLabel(upcoming.daysLeft, isOngoing(upcoming, today)).toLowerCase()}).
+              {manualChoice ? ' Você escolheu outro foco abaixo.' : ' O foco abaixo já segue essa prova.'}
+            </p>
+          ) : null}
           <div className="grid gap-3 sm:grid-cols-3">
             {(Object.keys(EVE_EXAMS) as EveExam[]).map((key) => (
               <button key={key} type="button" aria-pressed={exam === key} onClick={() => chooseExam(key)}

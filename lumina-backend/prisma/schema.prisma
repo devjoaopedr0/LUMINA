@@ -44,6 +44,7 @@ model User {
   studySchedule              StudySchedule?
   studyTimeLogs              StudyTimeLog[]
   personalGoals              PersonalGoal[]
+  studentExams               StudentExam[]
   topicMasteries             TopicMastery[]
   topicMasteryHistory        TopicMasteryHistory[]
   selectedVestibular         UserVestibular?
@@ -3424,4 +3425,21 @@ model PersonalGoal {
 
   @@index([userId, archivedAt])
   @@map("personal_goals")
+}
+
+/// Provas marcadas pelo aluno no calendário (revisão de véspera e cronograma).
+/// Com catalogKey, a data mostrada vem do catálogo (prevista até a banca confirmar).
+model StudentExam {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  title      String   @db.VarChar(120)
+  /// AAAA-MM-DD: data informada ou a do catálogo quando foi marcada.
+  date       String   @db.VarChar(10)
+  /// "fase:ano" do catálogo (ex.: "enem-1:2027"); nulo em prova própria.
+  catalogKey String?  @map("catalog_key") @db.VarChar(60)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("student_exams")
 }

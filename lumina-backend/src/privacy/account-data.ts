@@ -92,6 +92,7 @@ export const USER_LINKS: UserLink[] = [
   { model: 'QuestionScanUpload', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'RecoveryPlan', field: 'createdById', onDelete: 'staff', exported: false },
   { model: 'RecoveryPlan', field: 'studentId', onDelete: 'delete', exported: true },
+  { model: 'StudentExam', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'Repertoire', field: 'userId', onDelete: 'delete', exported: true, where: { isPlatform: false } },
   { model: 'ReportSnapshot', field: 'requestedById', onDelete: 'delete', exported: true },
   // Simulados pessoais somem; os das turmas ficam com o professor.
