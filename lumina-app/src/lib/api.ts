@@ -3288,6 +3288,14 @@ export const apiCreateGoal = (token: string, payload: import("@/lib/goals").Crea
   request('/goals', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiArchiveGoal = (token: string, id: string): Promise<void> => request(`/goals/${id}`, { method: 'DELETE', headers: authHeaders(token) });
 
+// ------------------------------------------------- calendário de provas
+type StudentExamDto = import("@/lib/exam-calendar").StudentExam;
+export const apiExamCatalog = (token: string): Promise<import("@/lib/exam-calendar").CatalogExam[]> => request('/exam-calendar/catalog', { headers: authHeaders(token) });
+export const apiMyExams = (token: string): Promise<StudentExamDto[]> => request('/exam-calendar/mine', { headers: authHeaders(token) });
+export const apiAddExam = (token: string, payload: import("@/lib/exam-calendar").AddExamPayload): Promise<StudentExamDto> =>
+  request('/exam-calendar/mine', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiRemoveExam = (token: string, id: string): Promise<void> => request(`/exam-calendar/mine/${id}`, { method: 'DELETE', headers: authHeaders(token) });
+
 // ------------------------------------------------- gamificação pessoal (itens 44 e 45)
 export const apiGamification = (token: string): Promise<import("@/lib/gamification").GamificationView> => request('/gamification/me', { headers: authHeaders(token) });
 
