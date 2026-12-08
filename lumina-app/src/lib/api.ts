@@ -1,4 +1,5 @@
 import { API_SERVERLESS, API_URL } from "@/lib/config";
+import { cleanSource } from "@/lib/capture";
 import { clearTokens, getRefreshToken, setTokens } from "@/lib/auth";
 import { ApiError, createApiClient } from "@/lib/api-client-core";
 import {
@@ -573,7 +574,7 @@ export function apiAcceptTerms(accessToken: string, version: string): Promise<Ap
 }
 
 export type QuestionDifficulty = "FACIL" | "MEDIA" | "DIFICIL";
-export type QuestionSourceType = "OFFICIAL" | "PARTNER" | "GENERATED" | "IMPORTED";
+export type QuestionSourceType = "OFFICIAL" | "PARTNER" | "GENERATED" | "IMPORTED" | "AUTHORED" | "LICENSED" | "CONTRIBUTION";
 
 export interface QuestionAlternative {
   id: string;
@@ -595,8 +596,47 @@ export interface QuestionUserProgress {
   markedForReview: boolean;
 }
 
+/** De onde a questão veio no Banco Multibancas. */
+export interface QuestionProvenance {
+  origin: "OFFICIAL" | "AUTHORED" | "LICENSED" | "CONTRIBUTION" | "GENERATED" | "IMPORTED";
+  originLabel: string;
+  board: { id: string; name: string; shortName: string } | null;
+  series: { id: string; name: string } | null;
+  edition: { id: string; name: string; year: number | null } | null;
+  application: string | null;
+  phase: string | null;
+  paperId: string | null;
+  booklet: string | null;
+  language: string | null;
+  originalNumber: number | null;
+  page: number | null;
+  sourceUrl: string | null;
+  license: string | null;
+  /** Origem declarada por estudante (não verificada). */
+  declared?: string | null;
+}
+
+export interface QuestionAsset {
+  id: string;
+  alt: string;
+  url: string;
+  /** ORIGINAL_PAGE: foto da página enviada na Captura Inteligente. */
+  kind?: "FIGURE" | "ORIGINAL_PAGE";
+}
+
 export interface Question {
   id: string;
+  type?: import("@/lib/question-formats").QuestionType;
+  typeLabel?: string;
+  status?: import("@/lib/question-formats").QuestionStatus;
+  answerStatus?: import("@/lib/question-formats").QuestionAnswerStatus;
+  format?: import("@/lib/question-formats").QuestionFormat | null;
+  /** Só na visão de autor. */
+  answerData?: unknown;
+  provenance?: QuestionProvenance;
+  assets?: QuestionAsset[];
+  partLabel?: string | null;
+  parts?: Question[];
   sourceType?: QuestionSourceType;
   sourceName?: string;
   subject: string;
@@ -694,6 +734,11 @@ export interface QuestionFilters {
   examId?: string;
   year?: number;
   enemSkill?: string;
+  /** Banco Multibancas: formato, situação (só a equipe), banca e exame. */
+  type?: import("@/lib/question-formats").QuestionType;
+  status?: import("@/lib/question-formats").QuestionStatus;
+  boardId?: string;
+  seriesId?: string;
   sort?: QuestionSort;
   page?: number;
   limit?: number;
@@ -733,9 +778,18 @@ export interface AlternativeFeedback {
 }
 
 export interface AttemptResult {
+  /** Id da tentativa: o quadro branco aberto na questão se liga a ela. */
+  attemptId?: string;
   isCorrect: boolean;
-  selectedPosition: number;
-  correctPosition: number;
+  /** Só múltipla escolha. */
+  selectedPosition: number | null;
+  correctPosition: number | null;
+  type?: import("@/lib/question-formats").QuestionType;
+  /** 0 a 1. Nula na discursiva até a autoavaliação. */
+  score?: number | null;
+  /** Gabarito dos formatos sem alternativas, entregue depois da resposta. */
+  expected?: unknown;
+  needsSelfAssessment?: boolean;
   explanations?: AlternativeFeedback[];
   stats?: QuestionStats | null;
   /** Estado da questão no caderno de erros depois desta tentativa. Vem junto
@@ -1224,6 +1278,10 @@ export function apiListQuestions(
   else if (filters.exam) params.set("exam", filters.exam);
   if (filters.year) params.set("year", String(filters.year));
   if (filters.enemSkill) params.set("enemSkill", filters.enemSkill);
+  if (filters.type) params.set("type", filters.type);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.seriesId) params.set("seriesId", filters.seriesId);
+  else if (filters.boardId) params.set("boardId", filters.boardId);
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.page) params.set("page", String(filters.page));
   if (filters.limit) params.set("limit", String(filters.limit));
@@ -1336,108 +1394,6 @@ export function apiImportQuestionFile(
   });
 }
 
-/* ------------------------------------------------------------------ *
- * Item 10 — Busca de questões públicas na web.
- *
- * O backend devolve APENAS metadados públicos do resultado (título, link,
- * trecho) + atribuição da fonte + classificação automática. O conteúdo
- * integral NUNCA vem da web: o usuário transcreve a questão e só então a
- * salva, sempre marcada como IMPORTED com o link original preservado.
- * ------------------------------------------------------------------ */
-
-export interface WebQuestionClassification {
-  subject?: string | null;
-  subjectId?: string | null;
-  topic?: string | null;
-  topicId?: string | null;
-  exam?: string | null;
-  examId?: string | null;
-  year?: number | null;
-  difficulty?: QuestionDifficulty | null;
-}
-
-export interface WebSearchHit {
-  title: string;
-  link: string;
-  snippet?: string;
-  sourceName?: string;
-  sourceId?: string;
-  classification?: WebQuestionClassification | null;
-}
-
-export interface WebSearchQuery {
-  q: string;
-  exam?: string;
-  subject?: string;
-  topic?: string;
-  difficulty?: QuestionDifficulty;
-  limit?: number;
-}
-
-export interface WebSearchResults {
-  /** Provedor ativo: "tavily" ou "google-cse" (busca real) ou "demo" (demonstração). */
-  provider: string;
-  /** true quando a busca NÃO saiu de um provedor real (sem chaves da Tavily nem do Google CSE). */
-  demoMode: boolean;
-  query: WebSearchQuery;
-  items: WebSearchHit[];
-  total: number;
-}
-
-/** Questão transcrita pelo usuário a partir de um resultado da web. */
-export interface WebQuestionPayload {
-  sourceType: "OFFICIAL" | "PARTNER" | "GENERATED" | "IMPORTED";
-  sourceName: string;
-  sourceId?: string;
-  exam?: string;
-  year?: number;
-  examNumber?: number;
-  subject: string;
-  topic?: string;
-  difficulty: QuestionDifficulty;
-  stem: string;
-  options: Array<{ text: string; correct?: boolean }>;
-  correctOptionIndex?: number;
-  correctLetter?: string;
-  explanation?: string;
-}
-
-export interface SaveWebQuestionPayload {
-  /** URL original da fonte — preservada como `sourceId` da questão. */
-  sourceUrl: string;
-  sourceName: string;
-  question: WebQuestionPayload;
-}
-
-export function apiSearchWebQuestions(
-  accessToken: string,
-  filters: WebSearchQuery
-): Promise<WebSearchResults> {
-  const params = new URLSearchParams();
-  if (filters.q) params.set("q", filters.q);
-  if (filters.exam) params.set("exam", filters.exam);
-  if (filters.subject) params.set("subject", filters.subject);
-  if (filters.topic) params.set("topic", filters.topic);
-  if (filters.difficulty) params.set("difficulty", filters.difficulty);
-  if (filters.limit) params.set("limit", String(filters.limit));
-  return request(`/search/web?${params.toString()}`, {
-    headers: authHeaders(accessToken),
-  });
-}
-
-/** Salva a questão transcrita no banco via pipeline de importação
- * (validação, deduplicação e atribuição preservada). Retorna o relatório. */
-export function apiSaveWebQuestion(
-  accessToken: string,
-  payload: SaveWebQuestionPayload
-): Promise<QuestionImportReport> {
-  return request("/search/save", {
-    method: "POST",
-    headers: authHeaders(accessToken),
-    body: JSON.stringify(payload),
-  });
-}
-
 export function apiListSubjects(accessToken: string): Promise<Subject[]> {
   return request("/subjects", { headers: authHeaders(accessToken) });
 }
@@ -1467,6 +1423,36 @@ export function apiAnswerQuestion(
     headers: authHeaders(accessToken),
     body: JSON.stringify({ selectedPosition }),
   });
+}
+
+/** Formatos sem alternativas (V/F, somatório, numérica, curta, discursiva). */
+export function apiAnswerQuestionResponse(
+  accessToken: string,
+  id: string,
+  response: Record<string, unknown>,
+  timeSpent?: number
+): Promise<AttemptResult> {
+  return request(`/questions/${id}/attempt`, {
+    method: "POST",
+    headers: authHeaders(accessToken),
+    body: JSON.stringify({ response, ...(timeSpent !== undefined ? { timeSpent } : {}) }),
+  });
+}
+
+/** Autoavaliação da discursiva: 0, 0,5 ou 1. */
+export function apiSelfAssessAttempt(accessToken: string, id: string, attemptId: string, score: number): Promise<AttemptResult> {
+  return request(`/questions/${id}/attempts/${attemptId}/self-assessment`, {
+    method: "PATCH",
+    headers: authHeaders(accessToken),
+    body: JSON.stringify({ score }),
+  });
+}
+
+/** Imagem da questão (rota autenticada) como endereço local do navegador. */
+export async function apiQuestionAssetUrl(token: string, path: string): Promise<string> {
+  const response = await fetch(`${API_URL}${path}`, { headers: authHeaders(token) });
+  if (!response.ok) throw new ApiError(response.status, 'Não foi possível carregar a imagem da questão.');
+  return URL.createObjectURL(await response.blob());
 }
 
 /** Dica que destrava a questão sem revelar a resposta. Níveis 1 a 3: quanto
@@ -3222,8 +3208,9 @@ export const apiReportScopeLite = (accessToken: string): Promise<import("@/lib/i
   request("/reports/scope", { headers: authHeaders(accessToken) });
 export const apiCompareClasses = (accessToken: string, ids: string[], days: number): Promise<import("@/lib/institution").ClassComparison> =>
   request(`/reports/compare/classes?ids=${ids.join(",")}&days=${days}`, { headers: authHeaders(accessToken) });
-export const apiCompareMe = (accessToken: string, days: number): Promise<import("@/lib/institution").StudentComparison> =>
-  request(`/reports/compare/me?days=${days}`, { headers: authHeaders(accessToken) });
+/** Evolução individual: o aluno só com o próprio histórico ("me" ou o id do aluno, para professor e gestão). */
+export const apiStudentEvolution = (accessToken: string, studentId: 'me' | string, days: number): Promise<import("@/lib/institution").StudentEvolution> =>
+  request(studentId === 'me' ? `/reports/evolution/me?days=${days}` : `/reports/evolution/student/${studentId}?days=${days}`, { headers: authHeaders(accessToken) });
 
 // Fase 3: sala de estudo da turma (item 47).
 type ClassRoom = import("@/lib/institution").ClassRoomState;
@@ -3268,18 +3255,22 @@ export const apiArchiveGroup = (accessToken: string, id: string, archived: boole
 export const apiDeleteGroup = (accessToken: string, id: string): Promise<unknown> =>
   request(`/groups/${id}`, { method: "DELETE", headers: authHeaders(accessToken) });
 
-// ------------------------------------------------- plano de recuperação (item 42)
-type RecoveryPlanDto = import("@/lib/recovery-plans").RecoveryPlan;
-export const apiCreateRecoveryPlan = (token: string, payload: { studentId?: string; topicId?: string; subjectId?: string; classId?: string; alertId?: string }): Promise<RecoveryPlanDto> =>
-  request('/recovery-plans', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
-export const apiMyRecoveryPlans = (token: string): Promise<RecoveryPlanDto[]> => request('/recovery-plans/mine', { headers: authHeaders(token) });
-export const apiTeacherRecoveryPlans = (token: string, studentId?: string): Promise<RecoveryPlanDto[]> =>
-  request(`/recovery-plans/teacher${studentId ? `?studentId=${studentId}` : ''}`, { headers: authHeaders(token) });
-export const apiGetRecoveryPlan = (token: string, id: string): Promise<RecoveryPlanDto> => request(`/recovery-plans/${id}`, { headers: authHeaders(token) });
-export const apiRecoveryPlanVideo = (token: string, id: string): Promise<RecoveryPlanDto> =>
-  request(`/recovery-plans/${id}/video`, { method: 'POST', headers: authHeaders(token) });
-export const apiCancelRecoveryPlan = (token: string, id: string): Promise<RecoveryPlanDto> =>
-  request(`/recovery-plans/${id}/cancel`, { method: 'POST', headers: authHeaders(token) });
+// ------------------------------------------------- nivelamento (item 42)
+type LevelingPlanDto = import("@/lib/leveling").LevelingPlan;
+export const apiLevelingDiagnosis = (token: string, studentId?: string): Promise<import("@/lib/leveling").LevelingDiagnosis> =>
+  request(`/leveling/diagnosis${studentId ? `?studentId=${studentId}` : ''}`, { headers: authHeaders(token) });
+export const apiCreateLevelingTrack = (token: string, payload: { subjectId: string; studentId?: string; classId?: string }): Promise<import("@/lib/leveling").LevelingTrack> =>
+  request('/leveling/track', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiCreateLevelingPlan = (token: string, payload: { studentId?: string; topicId?: string; subjectId?: string; classId?: string; alertId?: string }): Promise<LevelingPlanDto> =>
+  request('/leveling', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiMyLevelingPlans = (token: string): Promise<LevelingPlanDto[]> => request('/leveling/mine', { headers: authHeaders(token) });
+export const apiTeacherLevelingPlans = (token: string, studentId?: string): Promise<LevelingPlanDto[]> =>
+  request(`/leveling/teacher${studentId ? `?studentId=${studentId}` : ''}`, { headers: authHeaders(token) });
+export const apiGetLevelingPlan = (token: string, id: string): Promise<LevelingPlanDto> => request(`/leveling/${id}`, { headers: authHeaders(token) });
+export const apiLevelingFundamentalsDone = (token: string, id: string): Promise<LevelingPlanDto> =>
+  request(`/leveling/${id}/video`, { method: 'POST', headers: authHeaders(token) });
+export const apiCancelLevelingPlan = (token: string, id: string): Promise<LevelingPlanDto> =>
+  request(`/leveling/${id}/cancel`, { method: 'POST', headers: authHeaders(token) });
 
 // ------------------------------------------------- metas pessoais (item 52)
 type PersonalGoalDto = import("@/lib/goals").PersonalGoal;
@@ -3358,8 +3349,6 @@ export const apiSubjectReport = (token: string, subject: string, p: Period, clas
   request(`/reports/subject?${new URLSearchParams({ subject, ...(classId ? { classId } : {}) })}&${periodQuery(p)}`, { headers: authHeaders(token) });
 export const apiInstitutionReport = (token: string, p: Period): Promise<import("@/lib/reports").InstitutionReport> =>
   request(`/reports/institution?${periodQuery(p)}`, { headers: authHeaders(token) });
-export const apiStudentReport = (token: string, studentId: string, p: Period): Promise<import("@/lib/reports").StudentReport> =>
-  request(`/reports/student/${studentId}?${periodQuery(p)}`, { headers: authHeaders(token) });
 export const apiReportSnapshots = (token: string): Promise<import("@/lib/reports").SnapshotSummary[]> => request('/reports/snapshots', { headers: authHeaders(token) });
 export const apiSaveReport = (token: string, payload: { type: import("@/lib/reports").ReportType; scopeId: string; subject?: string } & Period) =>
   request('/reports/snapshots', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
@@ -3422,3 +3411,107 @@ export const apiApproveTrial = (token: string, id: string): Promise<TrialApprova
   request(`/trials/${id}/approve`, { method: 'POST', headers: authHeaders(token) });
 export const apiRejectTrial = (token: string, id: string): Promise<{ status: 'REJECTED' }> =>
   request(`/trials/${id}/reject`, { method: 'POST', headers: authHeaders(token) });
+
+// ------------------------------------------------- quadro branco do aluno
+export const apiWhiteboards = (token: string): Promise<import("@/lib/whiteboards").WhiteboardSummary[]> => request('/whiteboards', { headers: authHeaders(token) });
+export const apiWhiteboardFor = (token: string, target: import("@/lib/whiteboards").WhiteboardTarget): Promise<{ note: import("@/lib/whiteboards").WhiteboardNote | null }> =>
+  request(`/whiteboards/target?${new URLSearchParams(target.kind === 'QUESTION' ? { kind: 'QUESTION', questionId: target.questionId } : { kind: 'VIDEO', videoId: target.videoId })}`, { headers: authHeaders(token) });
+export const apiWhiteboard = (token: string, id: string): Promise<import("@/lib/whiteboards").WhiteboardNote> => request(`/whiteboards/${id}`, { headers: authHeaders(token) });
+export const apiSaveWhiteboard = (
+  token: string,
+  payload: import("@/lib/whiteboards").WhiteboardTarget & { scene: import("@/lib/whiteboards").WhiteboardScene; baseVersion: number; title?: string; topicId?: string; attemptId?: string; timestamps?: import("@/lib/whiteboards").VideoMoment[] },
+): Promise<import("@/lib/whiteboards").WhiteboardNote> => request('/whiteboards', { method: 'PUT', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiDeleteWhiteboard = (token: string, id: string): Promise<void> => request(`/whiteboards/${id}`, { method: 'DELETE', headers: authHeaders(token) });
+
+// ---------------------------------------------------------------- custo da IA (admin)
+export const apiAiUsage = (token: string, days: number): Promise<import("@/lib/ai-costs").AiUsageReport> =>
+  request(`/ai/usage?days=${days}`, { headers: authHeaders(token) });
+
+// ---------------------------------------------------------------- Banco Multibancas
+export const apiExamBankCatalog = (token: string): Promise<import("@/lib/exam-bank").BankBoard[]> => request('/exam-bank/catalog', { headers: authHeaders(token) });
+export const apiExamBankSummary = (token: string): Promise<import("@/lib/exam-bank").BankSummary> => request('/exam-bank/summary', { headers: authHeaders(token) });
+export const apiExamBankEdition = (token: string, id: string): Promise<import("@/lib/exam-bank").BankEdition> => request(`/exam-bank/editions/${id}`, { headers: authHeaders(token) });
+export const apiExamBankCreate = <K extends keyof import("@/lib/exam-bank").BankCreatePayloads>(token: string, kind: K, payload: import("@/lib/exam-bank").BankCreatePayloads[K]): Promise<{ id: string }> =>
+  request(`/exam-bank/${kind}`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiExamBankAnswerKey = (token: string, paperId: string, answers: Record<string, string>): Promise<import("@/lib/exam-bank").AnswerKeyReport> =>
+  request(`/exam-bank/papers/${paperId}/answer-key`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ answers }) });
+export const apiExamBankSaveQuestion = (token: string, payload: import("@/lib/exam-bank").BankQuestionPayload, id?: string): Promise<Question> =>
+  request(id ? `/exam-bank/questions/${id}` : '/exam-bank/questions', { method: id ? 'PATCH' : 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiExamBankImport = (token: string, questions: import("@/lib/exam-bank").BankQuestionPayload[]): Promise<{ created: number; ids: string[]; errors: { index: number; message: string }[] }> =>
+  request('/exam-bank/questions/import', { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ questions }) });
+export const apiExamBankStatus = (token: string, id: string, status: import("@/lib/question-formats").QuestionStatus, note?: string, rightsChecked?: boolean): Promise<Question> =>
+  request(`/exam-bank/questions/${id}/status`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ status, ...(note ? { note } : {}), ...(rightsChecked ? { rightsChecked } : {}) }) });
+export const apiExamBankRevisions = (token: string, id: string): Promise<import("@/lib/exam-bank").BankRevision[]> => request(`/exam-bank/questions/${id}/revisions`, { headers: authHeaders(token) });
+export const apiExamBankDuplicates = (token: string): Promise<import("@/lib/exam-bank").DuplicateGroup[]> => request('/exam-bank/duplicates', { headers: authHeaders(token) });
+export const apiExamBankMerge = (token: string, id: string, keepId: string): Promise<{ archived: string; kept: string }> =>
+  request(`/exam-bank/questions/${id}/merge`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ keepId }) });
+export const apiExamBankAddAsset = (token: string, id: string, payload: { mimeType: string; dataBase64: string; alt?: string }): Promise<{ id: string; url: string; markdown: string }> =>
+  request(`/exam-bank/questions/${id}/assets`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiExamBankRemoveAsset = (token: string, id: string, assetId: string): Promise<void> =>
+  request(`/exam-bank/questions/${id}/assets/${assetId}`, { method: 'DELETE', headers: authHeaders(token) });
+
+// ---------------------------------------------------------------------------
+// Captura Inteligente de Questões, acervo privado e resoluções colaborativas
+// ---------------------------------------------------------------------------
+
+type CaptureT = import("@/lib/capture").Capture;
+type PrivateDetailT = import("@/lib/capture").PrivateQuestionDetail;
+type SourceT = import("@/lib/capture").SourceDeclaration;
+type SolutionT = import("@/lib/capture").Solution;
+type BankPayloadT = import("@/lib/exam-bank").BankQuestionPayload;
+const send = (token: string, method: string, body?: unknown): RequestInit => ({ method, headers: authHeaders(token), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+export const apiCreateCapture = (token: string): Promise<CaptureT> => request('/question-captures', send(token, 'POST', {}));
+export const apiListCaptures = (token: string): Promise<CaptureT[]> => request('/question-captures', { headers: authHeaders(token) });
+export const apiGetCapture = (token: string, id: string): Promise<CaptureT> => request(`/question-captures/${id}`, { headers: authHeaders(token) });
+export const apiDeleteCapture = (token: string, id: string): Promise<void> => request(`/question-captures/${id}`, send(token, 'DELETE'));
+export const apiAddCaptureImage = (token: string, id: string, dataBase64: string, mimeType: string): Promise<CaptureT> =>
+  request(`/question-captures/${id}/images`, send(token, 'POST', { dataBase64, mimeType }));
+export const apiReorderCaptureImages = (token: string, id: string, imageIds: string[]): Promise<CaptureT> => request(`/question-captures/${id}/images/order`, send(token, 'PUT', { imageIds }));
+export const apiRemoveCaptureImage = (token: string, id: string, imageId: string): Promise<CaptureT> => request(`/question-captures/${id}/images/${imageId}`, send(token, 'DELETE'));
+export const captureImagePath = (id: string, imageId: string) => `/question-captures/${id}/images/${imageId}`;
+export const apiProcessCapture = (token: string, id: string): Promise<CaptureT> => request(`/question-captures/${id}/process`, send(token, 'POST', {}));
+export const apiSaveCapture = (token: string, id: string, question: BankPayloadT, source: SourceT): Promise<PrivateDetailT> =>
+  request(`/question-captures/${id}/save`, send(token, 'POST', { question, source: cleanSource(source) }));
+
+export const apiListPrivateQuestions = (token: string): Promise<import("@/lib/capture").PrivateQuestionSummary[]> => request('/my-questions', { headers: authHeaders(token) });
+export const apiGetPrivateQuestion = (token: string, id: string): Promise<PrivateDetailT> => request(`/my-questions/${id}`, { headers: authHeaders(token) });
+export const apiUpdatePrivateQuestion = (token: string, id: string, payload: { question?: Partial<BankPayloadT>; source?: SourceT }): Promise<PrivateDetailT> =>
+  request(`/my-questions/${id}`, send(token, 'PATCH', { ...payload, ...(payload.source ? { source: cleanSource(payload.source) } : {}) }));
+export const apiDeletePrivateQuestion = (token: string, id: string): Promise<void> => request(`/my-questions/${id}`, send(token, 'DELETE'));
+export const apiAddPrivateFigure = (token: string, id: string, dataBase64: string, alt?: string): Promise<{ id: string; kind: string; position: number; alt: string; mimeType: string }> =>
+  request(`/my-questions/${id}/figures`, send(token, 'POST', { dataBase64, ...(alt ? { alt } : {}) }));
+export const apiRemovePrivateFigure = (token: string, id: string, assetId: string): Promise<void> => request(`/my-questions/${id}/figures/${assetId}`, send(token, 'DELETE'));
+export const apiPrivateDuplicates = (token: string, id: string): Promise<import("@/lib/capture").DuplicateView[]> => request(`/my-questions/${id}/duplicates`, { headers: authHeaders(token) });
+export const apiRequestPublication = (token: string, id: string, payload: { source?: SourceT; acknowledgeDuplicates?: boolean }): Promise<PrivateDetailT> =>
+  request(`/my-questions/${id}/publication`, send(token, 'POST', { ...payload, ...(payload.source ? { source: cleanSource(payload.source) } : {}) }));
+export const apiWithdrawPublication = (token: string, id: string): Promise<PrivateDetailT> => request(`/my-questions/${id}/publication`, send(token, 'DELETE'));
+
+export const apiReportQuestion = (token: string, questionId: string, reason: import("@/lib/capture").ReportReason, details?: string): Promise<{ id: string }> =>
+  request(`/questions/${questionId}/reports`, send(token, 'POST', { reason, ...(details ? { details } : {}) }));
+export const apiListSolutions = (token: string, questionId: string): Promise<{ disclaimer: string; solutions: SolutionT[] }> => request(`/questions/${questionId}/solutions`, { headers: authHeaders(token) });
+export const apiCreateSolution = (token: string, questionId: string, payload: { content: string; method?: string; includeWhiteboard?: boolean }): Promise<SolutionT> =>
+  request(`/questions/${questionId}/solutions`, send(token, 'POST', payload));
+export const apiUpdateSolution = (token: string, questionId: string, solutionId: string, payload: { content: string; method?: string; includeWhiteboard?: boolean }): Promise<SolutionT> =>
+  request(`/questions/${questionId}/solutions/${solutionId}`, send(token, 'PATCH', payload));
+export const apiDeleteSolution = (token: string, questionId: string, solutionId: string): Promise<void> => request(`/questions/${questionId}/solutions/${solutionId}`, send(token, 'DELETE'));
+export const apiSolutionRevisions = (token: string, questionId: string, solutionId: string): Promise<{ id: string; content: string; method: string | null; createdAt: string }[]> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/revisions`, { headers: authHeaders(token) });
+export const apiVoteSolution = (token: string, questionId: string, solutionId: string, helpful: boolean): Promise<SolutionT> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/vote`, send(token, helpful ? 'POST' : 'DELETE'));
+export const apiReportSolution = (token: string, questionId: string, solutionId: string, reason: import("@/lib/capture").ReportReason, details?: string): Promise<{ reported: boolean; hidden: boolean }> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/reports`, send(token, 'POST', { reason, ...(details ? { details } : {}) }));
+export const apiAddSolutionImage = (token: string, questionId: string, solutionId: string, dataBase64: string): Promise<{ id: string; mimeType: string; position: number }> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/images`, send(token, 'POST', { dataBase64 }));
+export const apiRemoveSolutionImage = (token: string, questionId: string, solutionId: string, imageId: string): Promise<void> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/images/${imageId}`, send(token, 'DELETE'));
+export const solutionImagePath = (questionId: string, solutionId: string, imageId: string) => `/questions/${questionId}/solutions/${solutionId}/images/${imageId}`;
+export const apiSolutionAiReview = (token: string, questionId: string, solutionId: string): Promise<{ comments: string; notice: string }> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/ai-review`, send(token, 'POST', {}));
+
+export const apiListContributions = (token: string, status = 'PENDING_REVIEW'): Promise<import("@/lib/capture").ContributionView[]> =>
+  request(`/exam-bank/contributions?status=${encodeURIComponent(status)}`, { headers: authHeaders(token) });
+export const apiListContentReports = (token: string, status = 'OPEN'): Promise<import("@/lib/capture").ContentReportView[]> =>
+  request(`/exam-bank/reports?status=${encodeURIComponent(status)}`, { headers: authHeaders(token) });
+export const apiModerateReport = (token: string, id: string, payload: { status: 'RESOLVED' | 'DISMISSED'; solutionAction?: 'HIDE' | 'REMOVE' | 'RESTORE'; note?: string }): Promise<{ id: string; status: string }> =>
+  request(`/exam-bank/reports/${id}`, send(token, 'PATCH', payload));

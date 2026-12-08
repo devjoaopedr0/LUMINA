@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -8,7 +8,6 @@ import { CompareClassesQueryDto, CreateSnapshotDto, ReportPeriodQueryDto, Subjec
 import { ComparisonService } from './comparison.service';
 import { ReportsService } from './reports.service';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const windowOf = (q: ReportPeriodQueryDto) => (q.month ? previousMonthWindow(new Date()) : rollingWindow(q.days ?? 30, new Date()));
 
 @ApiTags('reports')
@@ -34,16 +33,16 @@ export class ReportsController {
     return this.comparison.compareClasses(user.id, q.ids.split(',').map((id) => id.trim()).filter(Boolean), q.days ?? 30);
   }
 
-  @Get('compare/me')
-  @ApiOperation({ summary: 'Eu comigo mesmo (período anterior) e com a média das minhas turmas.' })
-  compareMe(@CurrentUser() user: UserWithProfile, @Query() q: ReportPeriodQueryDto) {
-    return this.comparison.compareStudent(user.id, user.id, q.days ?? 30);
+  @Get('evolution/me')
+  @ApiOperation({ summary: 'Minha evolução: eu só com o meu próprio histórico.' })
+  evolutionMe(@CurrentUser() user: UserWithProfile, @Query() q: ReportPeriodQueryDto) {
+    return this.comparison.studentEvolution(user.id, user.id, q.days ?? 30);
   }
 
-  @Get('compare/student/:id')
-  @ApiOperation({ summary: 'Aluno com ele mesmo e com a média da turma (professor ou coordenação dele).' })
-  compareStudent(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Query() q: ReportPeriodQueryDto) {
-    return this.comparison.compareStudent(user.id, id, q.days ?? 30);
+  @Get('evolution/student/:id')
+  @ApiOperation({ summary: 'Evolução de um aluno com o próprio histórico (professor, coordenação ou direção dele).' })
+  evolutionStudent(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Query() q: ReportPeriodQueryDto) {
+    return this.comparison.studentEvolution(user.id, id, q.days ?? 30);
   }
 
   @Get('class/:id')
@@ -64,12 +63,6 @@ export class ReportsController {
     return this.service.institutionReport(user.id, windowOf(q));
   }
 
-  @Get('student/:id')
-  @ApiOperation({ summary: 'Relatório individual ("me" = o próprio aluno; professor e escola: alunos das suas turmas).' })
-  studentReport(@CurrentUser() user: UserWithProfile, @Param('id') id: string, @Query() q: ReportPeriodQueryDto) {
-    if (id !== 'me' && !UUID.test(id)) throw new BadRequestException('Aluno inválido.');
-    return this.service.studentReport(user.id, id === 'me' ? user.id : id, windowOf(q));
-  }
 
   @Get('snapshots')
   @ApiOperation({ summary: 'Relatórios salvos (gera os mensais automáticos que faltarem).' })

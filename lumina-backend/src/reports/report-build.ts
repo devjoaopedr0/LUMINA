@@ -4,7 +4,8 @@ import type { TeacherAnalyticsResult } from '../institutional-analytics/teacher-
  * Relatórios (item 59), regras puras: janelas de período, linhas de matéria
  * por turma e resumo do aluno. Percentual de acerto, nunca nota TRI.
  */
-export type ReportType = 'STUDENT' | 'CLASS' | 'SUBJECT' | 'INSTITUTION';
+/** O relatório individual ('STUDENT') foi retirado em 12/2026; os salvos ficam no banco, fora da lista. */
+export type ReportType = 'CLASS' | 'SUBJECT' | 'INSTITUTION';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Brasília (UTC−3, sem horário de verão desde 2019). */
@@ -68,39 +69,7 @@ export function subjectRows(perClass: TeacherAnalyticsResult[], subject: string)
   );
 }
 
-export interface StudentAttemptLite {
-  subject: string;
-  isCorrect: boolean;
-}
-
-/** Acerto por matéria, da pior para a melhor. */
-export function bySubject(attempts: StudentAttemptLite[]) {
-  const map = new Map<string, { subject: string; answered: number; correct: number }>();
-  for (const a of attempts) {
-    const cur = map.get(a.subject) ?? { subject: a.subject, answered: 0, correct: 0 };
-    cur.answered += 1;
-    if (a.isCorrect) cur.correct += 1;
-    map.set(a.subject, cur);
-  }
-  return [...map.values()]
-    .map((r) => ({ ...r, accuracy: pct(r.correct, r.answered) }))
-    .sort((a, b) => (a.accuracy ?? 101) - (b.accuracy ?? 101) || b.answered - a.answered);
-}
-
-/** Matérias fortes (≥ 70%) e fracas (< 50%), só com 5+ respostas para não rotular com amostra pequena. */
-export function strengths(rows: ReturnType<typeof bySubject>, min = 5) {
-  const enough = rows.filter((r) => r.answered >= min && r.accuracy !== null);
-  return {
-    strong: enough.filter((r) => r.accuracy! >= 70).sort((a, b) => b.accuracy! - a.accuracy!).slice(0, 3).map((r) => r.subject),
-    weak: enough.filter((r) => r.accuracy! < 50).slice(0, 3).map((r) => r.subject),
-  };
-}
-
-export function average(values: number[]): number | null {
-  return values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null;
-}
-
-/** Contagem por situação dos planos de recuperação. */
+/** Contagem por situação dos planos de nivelamento. */
 export function planCounts(plans: { status: string }[]) {
   return {
     active: plans.filter((p) => p.status === 'ACTIVE').length,

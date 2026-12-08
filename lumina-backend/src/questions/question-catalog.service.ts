@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, QuestionStatus } from '@prisma/client';
+import { formatView, typeLabel } from './question-view';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from './question-access.service';
 import { QuestionsRepository } from './questions.repository';
@@ -76,9 +78,13 @@ export class QuestionCatalogService {
     const exam = await this.examsRepository.findById(examId);
     if (!exam) throw new NotFoundException('Prova não encontrada.');
 
-    const where = {
+    const canManageBank = bank ? await this.questionAccessService.hasManagePermission(userId, bank.id) : false;
+    const where: Prisma.QuestionWhereInput = {
       workspaceId: { in: workspaceIds },
       examId,
+      parentId: null,
+      // Fora de PUBLISHED, só quem gerencia o banco (ou o dono, no pessoal).
+      ...(canManageBank ? {} : { OR: [{ status: QuestionStatus.PUBLISHED }, ...(personal ? [{ workspaceId: personal.id }] : [])] }),
       ...(query.difficulty ? { difficulty: query.difficulty } : {}),
       ...(query.subjectId ? { subjectId: query.subjectId } : {}),
       ...(query.topicId ? { topicId: query.topicId } : {}),
@@ -90,19 +96,23 @@ export class QuestionCatalogService {
 
     const orderBy = resolveExamSort(query.sort);
 
-    const [total, items, canManageBank] = await Promise.all([
+    const [total, items] = await Promise.all([
       this.questionsRepository.count(where),
       this.questionsRepository.findMany(where, {
         skip: (page - 1) * limit,
         take: limit,
         orderBy,
       }),
-      bank ? this.questionAccessService.hasManagePermission(userId, bank.id) : false,
     ]);
 
     return {
       items: items.map((question) => ({
         id: question.id,
+        type: question.type,
+        typeLabel: typeLabel(question.type),
+        status: question.status,
+        answerStatus: question.answerStatus,
+        format: formatView(question.type, question.answerData),
         sourceType: question.sourceType,
         sourceName: question.sourceName,
         sourceId: question.sourceId,

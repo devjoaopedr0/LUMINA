@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { parseRichText, type Block, type Inline } from '@/lib/rich-text';
@@ -38,8 +38,30 @@ function Inlines({ parts }: { parts: Inline[] }) {
   );
 }
 
-function BlockView({ block }: { block: Block }) {
+type ImageResolver = (src: string, alt: string) => ReactNode;
+
+function BlockView({ block, resolveImage }: { block: Block; resolveImage?: ImageResolver }) {
   switch (block.kind) {
+    case 'image':
+      // Sem resolvedor (conversa com a LuminIA), a imagem vira só a descrição.
+      return resolveImage ? <figure className="my-1">{resolveImage(block.src, block.alt)}</figure> : <p className="text-graphite-500">[imagem{block.alt ? `: ${block.alt}` : ''}]</p>;
+    case 'table':
+      return (
+        <div className="overflow-x-auto rounded-xl border border-surface-line">
+          <table className="min-w-full border-collapse text-sm">
+            {block.header ? (
+              <thead className="bg-graphite/5">
+                <tr>{block.header.map((cell, i) => <th key={i} scope="col" className="border-b border-surface-line px-3 py-2 text-left font-semibold"><Inlines parts={cell} /></th>)}</tr>
+              </thead>
+            ) : null}
+            <tbody>
+              {block.rows.map((row, r) => (
+                <tr key={r} className="even:bg-graphite/[0.02]">{row.map((cell, c) => <td key={c} className="border-b border-surface-line px-3 py-2 align-top"><Inlines parts={cell} /></td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
     case 'math':
       return (
         <div className="overflow-x-auto rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-[1.05em]" role="math" aria-label={block.tex}>
@@ -74,5 +96,10 @@ function BlockView({ block }: { block: Block }) {
  */
 export function RichMessage({ text }: { text: string }) {
   const blocks = useMemo(() => parseRichText(text), [text]);
-  return <div className="space-y-2.5">{blocks.map((b, i) => <BlockView key={i} block={b} />)}</div>;
+  return <RichBlocks blocks={blocks} />;
+}
+
+/** Blocos já lidos. O enunciado da questão passa um resolvedor de imagens. */
+export function RichBlocks({ blocks, resolveImage }: { blocks: Block[]; resolveImage?: ImageResolver }) {
+  return <div className="space-y-2.5">{blocks.map((b, i) => <BlockView key={i} block={b} resolveImage={resolveImage} />)}</div>;
 }

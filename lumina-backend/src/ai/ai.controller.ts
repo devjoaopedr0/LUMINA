@@ -1,4 +1,5 @@
-import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { withAiUsage } from './ai-usage';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -10,6 +11,7 @@ import { AiChatRequestDto, AiChatResponseDto } from './ai.dto';
 import { AiService } from './ai.service';
 import { PlanUsageService } from '../plans/plan-usage.service';
 import { VideoLessonsService } from './video-lessons.service';
+import { AiUsageReportService } from './ai-usage-report.service';
 import { TaskLesson, TopicLessonsService } from './topic-lessons.service';
 import { fallbackWeeklyComment, weeklySummaryContext } from '../schedules/schedule-weekly-summary';
 import { luminiaSystemPrompt } from './luminia-persona';
@@ -28,6 +30,7 @@ export class AiController {
     private readonly questionsService: QuestionsService,
     private readonly planUsage: PlanUsageService,
     private readonly videoLessons: VideoLessonsService,
+    private readonly usageReport: AiUsageReportService,
   ) {}
 
   @Post('chat')
@@ -63,7 +66,7 @@ export class AiController {
     // Cada mensagem conta no limite diário do plano; se a IA falhar, a
     // mensagem volta para o aluno.
     return this.planUsage.withQuota(user.id, 'LUMINIA_MESSAGE', () =>
-      this.aiService.sendMessage(dto, context || undefined, user.profile?.firstName),
+      withAiUsage({ feature: 'LUMINIA_CHAT', userId: user.id }, () => this.aiService.sendMessage(dto, context || undefined, user.profile?.firstName)),
     );
   }
 
@@ -107,14 +110,25 @@ export class AiController {
     if (!summary) throw new NotFoundException('Você ainda não tem um cronograma.');
     const estimate = await this.scoreEstimates.forUser(user.id);
     try {
-      const comment = await this.aiService.generateText({
+      const comment = await withAiUsage({ feature: 'WEEKLY_COMMENT', userId: user.id }, () => this.aiService.generateText({
         system: `${luminiaSystemPrompt(user.profile?.firstName)}\n\n${weeklySummaryContext(summary, estimate.average ? estimate.message : null)}`,
         prompt: 'Como foi a minha semana de estudos?',
-      });
+      }));
       if (comment) return { comment, source: 'AI' };
     } catch {
       // Cai no comentário fixo abaixo.
     }
     return { comment: fallbackWeeklyComment(summary), source: 'FALLBACK' };
+  }
+
+  /**
+   * Custo da IA (só administração): tokens gravados em ai_usage_events,
+   * com custo por função, por modelo e por aluno ativo. `days` de 1 a 365.
+   */
+  @Get('usage')
+  usage(@CurrentUser() user: UserWithProfile, @Query('days') days?: string) {
+    if (user.accountType !== 'ADMIN') throw new ForbiddenException('Só a administração da Lumina vê o custo da IA.');
+    const parsed = Math.trunc(Number(days ?? 30));
+    return this.usageReport.report(Number.isFinite(parsed) ? Math.min(365, Math.max(1, parsed)) : 30);
   }
 }

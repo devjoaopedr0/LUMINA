@@ -3,16 +3,12 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { TeacherAnalyticsService } from '../institutional-analytics/teacher-analytics.service';
 import type { TeacherAnalyticsResult } from '../institutional-analytics/teacher-analytics';
-import { SkillMasteryService } from '../questions/enem-skills/skill-mastery.service';
 import {
-  average,
-  bySubject,
   pct,
   periodName,
   planCounts,
   previousMonthWindow,
   rollingWindow,
-  strengths,
   subjectRows,
   type ReportType,
   type ReportWindow,
@@ -29,12 +25,8 @@ interface Scope {
   institutionClasses: { id: string; name: string }[];
 }
 
-const displayName = (u: { email: string; profile: { firstName: string | null; lastName: string | null } | null }) =>
-  [u.profile?.firstName, u.profile?.lastName].filter(Boolean).join(' ') || u.email;
-
 /**
- * Relatórios pedagógicos (item 59): individual, de turma, de matéria e
- * institucional, por janela de dias ou mês civil. Salvos como
+ * Relatórios pedagógicos (item 59): de turma, de matéria e institucional, por janela de dias ou mês civil. Salvos como
  * ReportSnapshot quando alguém pede, e o mensal de cada turma (e o
  * institucional) é gerado no primeiro acesso do mês seguinte.
  */
@@ -43,7 +35,6 @@ export class ReportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly analytics: TeacherAnalyticsService,
-    private readonly skills: SkillMasteryService,
   ) {}
 
   /** O que o usuário pode consultar. */
@@ -81,6 +72,11 @@ export class ReportsService {
     if (!this.allClasses(scope).some((c) => c.id === classId)) throw new NotFoundException('Turma não encontrada.');
   }
 
+  /** O próprio aluno, ou professor/coordenação/direção de uma turma dele; senão 404. */
+  async assertCanSeeStudent(viewerId: string, studentId: string) {
+    await this.assertStudent(await this.scope(viewerId), studentId);
+  }
+
   private async assertStudent(scope: Scope, studentId: string) {
     if (studentId === scope.userId) return;
     const classIds = this.allClasses(scope).map((c) => c.id);
@@ -97,7 +93,7 @@ export class ReportsService {
     const klass = data.classes[0];
     const studentIds = klass?.students.map((st) => st.id) ?? [];
     const [plans, openAlerts] = await Promise.all([
-      studentIds.length ? this.prisma.recoveryPlan.findMany({ where: { studentId: { in: studentIds }, createdAt: { lt: window.now } }, select: { status: true } }) : [],
+      studentIds.length ? this.prisma.levelingPlan.findMany({ where: { studentId: { in: studentIds }, createdAt: { lt: window.now } }, select: { status: true } }) : [],
       this.prisma.pedagogicalAlert.count({ where: { classId, status: { in: ['OPEN', 'ACKNOWLEDGED'] } } }),
     ]);
     return {
@@ -110,7 +106,7 @@ export class ReportsService {
       difficultQuestions: data.questions.filter((q) => q.attempts >= 3 && q.accuracy !== null && q.accuracy < 60).slice(0, 10),
       evolution: data.evolution,
       signals: data.signals.slice(0, 15),
-      recoveryPlans: planCounts(plans),
+      levelingPlans: planCounts(plans),
       openAlerts,
     };
   }
@@ -151,7 +147,7 @@ export class ReportsService {
     if (!s.institution) throw new ForbiddenException('Relatório institucional é para coordenação e direção.');
     const data = await this.analytics.analyticsForClasses({ workspaceId: s.institution.workspaceId, archived: false }, window.days, window.now);
     const studentIds = [...new Set(data.classes.flatMap((c) => c.students.map((st) => st.id)))];
-    const plans = studentIds.length ? await this.prisma.recoveryPlan.findMany({ where: { studentId: { in: studentIds }, createdAt: { lt: window.now } }, select: { status: true } }) : [];
+    const plans = studentIds.length ? await this.prisma.levelingPlan.findMany({ where: { studentId: { in: studentIds }, createdAt: { lt: window.now } }, select: { status: true } }) : [];
     const bySeverity = { HIGH: 0, MEDIUM: 0, LOW: 0 } as Record<string, number>;
     for (const sig of data.signals) bySeverity[sig.severity] = (bySeverity[sig.severity] ?? 0) + 1;
     return {
@@ -171,59 +167,7 @@ export class ReportsService {
       })),
       subjects: data.subjects,
       signalsBySeverity: bySeverity,
-      recoveryPlans: planCounts(plans),
-    };
-  }
-
-  // ------------------------------------------------------------- individual
-
-  async studentReport(userId: string, studentId: string, window: ReportWindow) {
-    const s = await this.scope(userId);
-    await this.assertStudent(s, studentId);
-    const range = { gte: window.from, lt: window.now };
-    const [student, attempts, submissions, logs, mastery, essays, plans, skillReport] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: studentId }, select: { email: true, profile: { select: { firstName: true, lastName: true } } } }),
-      this.prisma.questionAttempt.findMany({ where: { userId: studentId, createdAt: range }, select: { isCorrect: true, question: { select: { subject: true } } } }),
-      this.prisma.simulationSubmission.findMany({ where: { userId: studentId, submittedAt: range }, select: { correct: true, total: true } }),
-      this.prisma.studyTimeLog.aggregate({ where: { userId: studentId, startTime: range }, _sum: { durationMinutes: true } }),
-      this.prisma.topicMastery.findMany({
-        where: { userId: studentId, attempts: { gt: 0 } },
-        select: { masteryScore: true, attempts: true, topic: { select: { name: true } }, subject: { select: { name: true } } },
-      }),
-      this.prisma.essay.findMany({
-        where: { userId: studentId, updatedAt: range, correction: { status: 'COMPLETED' } },
-        select: { title: true, theme: true, updatedAt: true, correction: { select: { totalScore: true } } },
-        orderBy: { updatedAt: 'desc' },
-      }),
-      this.prisma.recoveryPlan.findMany({ where: { studentId }, select: { topicName: true, status: true, baselineMastery: true, finalMastery: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 10 }),
-      this.skills.forUser(studentId),
-    ]);
-    if (!student) throw new NotFoundException('Aluno não encontrado.');
-
-    const subjects = bySubject(attempts.map((a) => ({ subject: a.question.subject, isCorrect: a.isCorrect })));
-    const simTotal = submissions.reduce((a, sub) => ({ correct: a.correct + sub.correct, total: a.total + sub.total }), { correct: 0, total: 0 });
-    const topics = mastery.map((m) => ({ topic: m.topic.name, subject: m.subject.name, masteryScore: m.masteryScore, attempts: m.attempts }));
-    const skillRows = skillReport.areas.flatMap((a) => a.competencies.flatMap((c) => c.skills.map((sk) => ({ ...sk, area: a.area }))));
-    const scores = essays.map((e) => e.correction!.totalScore);
-
-    return {
-      type: 'STUDENT' as const,
-      title: displayName(student),
-      period: this.period(window),
-      student: { id: studentId, name: displayName(student), email: student.email },
-      questions: { answered: attempts.length, correct: attempts.filter((a) => a.isCorrect).length, accuracy: pct(attempts.filter((a) => a.isCorrect).length, attempts.length), bySubject: subjects, ...strengths(subjects) },
-      simulations: { count: submissions.length, answers: simTotal.total, accuracy: pct(simTotal.correct, simTotal.total) },
-      studyMinutes: logs._sum.durationMinutes ?? 0,
-      mastery: {
-        // Faixas separadas: o mesmo assunto não aparece como fraco e forte.
-        weakest: topics.filter((t) => t.masteryScore < 70).sort((a, b) => a.masteryScore - b.masteryScore).slice(0, 5),
-        strongest: topics.filter((t) => t.masteryScore >= 70).sort((a, b) => b.masteryScore - a.masteryScore).slice(0, 5),
-      },
-      skills: {
-        weakest: skillRows.filter((sk) => sk.attempts >= skillReport.minAttempts && sk.accuracy !== null).sort((a, b) => a.accuracy! - b.accuracy!).slice(0, 5).map((sk) => ({ code: sk.code, text: sk.text, attempts: sk.attempts, accuracy: sk.accuracy })),
-      },
-      essays: { count: essays.length, average: average(scores), latest: essays.slice(0, 3).map((e) => ({ title: e.title || e.theme, score: e.correction!.totalScore, date: e.updatedAt.toISOString() })) },
-      recoveryPlans: plans.map((p) => ({ topic: p.topicName, status: p.status, baselineMastery: p.baselineMastery, finalMastery: p.finalMastery, createdAt: p.createdAt.toISOString() })),
+      levelingPlans: planCounts(plans),
     };
   }
 
@@ -237,8 +181,6 @@ export class ReportsService {
     switch (type) {
       case 'CLASS':
         return this.classReport(userId, scopeId, window, scope);
-      case 'STUDENT':
-        return this.studentReport(userId, scopeId, window);
       case 'SUBJECT':
         if (!subject) throw new BadRequestException('Informe a matéria.');
         return this.subjectReport(userId, subject, window, scopeId === 'all' ? undefined : scopeId);
@@ -258,7 +200,7 @@ export class ReportsService {
 
   async createSnapshot(userId: string, dto: CreateSnapshotDto, now: Date = new Date()) {
     const window = dto.month ? previousMonthWindow(now) : rollingWindow(dto.days ?? 30, now);
-    const scopeId = dto.scopeId === 'me' ? userId : dto.scopeId;
+    const scopeId = dto.scopeId;
     const data = await this.build(userId, dto.type, scopeId, window, dto.subject);
     const scopeKey = dto.type === 'SUBJECT' ? `${dto.subject}|${scopeId}` : scopeId;
     return this.save(userId, dto.type, scopeKey, window, data, false);
@@ -293,7 +235,8 @@ export class ReportsService {
   async listSnapshots(userId: string, now: Date = new Date()) {
     await this.ensureMonthly(userId, now);
     const rows = await this.prisma.reportSnapshot.findMany({
-      where: { requestedById: userId },
+      // Os individuais antigos ficam guardados, mas a funcionalidade saiu.
+      where: { requestedById: userId, type: { not: 'STUDENT' } },
       select: { id: true, type: true, title: true, periodLabel: true, automatic: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -302,7 +245,7 @@ export class ReportsService {
   }
 
   async getSnapshot(userId: string, id: string) {
-    const row = await this.prisma.reportSnapshot.findFirst({ where: { id, requestedById: userId } });
+    const row = await this.prisma.reportSnapshot.findFirst({ where: { id, requestedById: userId, type: { not: 'STUDENT' } } });
     if (!row) throw new NotFoundException('Relatório não encontrado.');
     return { id: row.id, type: row.type, title: row.title, periodLabel: row.periodLabel, periodName: periodName(row.periodLabel), automatic: row.automatic, createdAt: row.createdAt.toISOString(), data: row.data };
   }

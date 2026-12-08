@@ -17,6 +17,12 @@ export const LARGE_BODY_ROUTES: ReadonlyArray<{ pattern: RegExp; maxMb: number }
   { pattern: /^\/materials\/?$/, maxMb: 22 },
   // Chat da LuminIA com foto (já reduzida no app).
   { pattern: /^\/ai\/chat\/?$/, maxMb: 6 },
+  // Banco Multibancas: imagem do enunciado (até 2 MB).
+  { pattern: /^\/exam-bank\/questions\/[0-9a-f-]+\/assets\/?$/, maxMb: 4 },
+  // Captura Inteligente: uma página por envio (até 3 MB), figura recortada e imagem de resolução.
+  { pattern: /^\/question-captures\/[0-9a-f-]+\/images\/?$/, maxMb: 5 },
+  { pattern: /^\/my-questions\/[0-9a-f-]+\/figures\/?$/, maxMb: 5 },
+  { pattern: /^\/questions\/[0-9a-f-]+\/solutions\/[0-9a-f-]+\/images\/?$/, maxMb: 5 },
 ];
 
 export const MAX_LARGE_BODY_BYTES = Math.max(...LARGE_BODY_ROUTES.map((route) => route.maxMb)) * 1024 * 1024;

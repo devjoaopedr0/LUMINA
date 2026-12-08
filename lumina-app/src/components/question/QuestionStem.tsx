@@ -1,0 +1,79 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ImageOff } from 'lucide-react';
+import { RichBlocks } from '@/components/RichMessage';
+import { apiQuestionAssetUrl, type QuestionAsset } from '@/lib/api';
+import { getAccessToken } from '@/lib/auth';
+import { parseRichText } from '@/lib/rich-text';
+
+/** Imagem da questão: a rota é autenticada, então vira um endereço local do navegador. */
+export function AssetImage({ path, alt, className = 'max-h-[420px]' }: { path: string; alt: string; className?: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let url: string | null = null;
+    apiQuestionAssetUrl(getAccessToken() ?? '', path)
+      .then((u) => {
+        url = u;
+        if (alive) setSrc(u);
+        else URL.revokeObjectURL(u);
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [path]);
+  if (failed) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-lg bg-graphite/5 px-2 py-1 text-xs text-graphite-500">
+        <ImageOff className="h-3.5 w-3.5" />
+        {alt || 'Imagem indisponível'}
+      </span>
+    );
+  }
+  if (!src) return <span className="block h-32 w-full animate-pulse rounded-xl bg-graphite/5" aria-label={alt || 'Carregando imagem'} />;
+  return <img src={src} alt={alt} className={`${className} max-w-full rounded-xl border border-surface-line bg-white object-contain`} />;
+}
+
+/**
+ * Enunciado do Banco Multibancas: Markdown com fórmulas, tabelas e imagens
+ * (![descrição](asset:ID)). Imagens que a questão tem mas o texto não cita
+ * aparecem no fim, para nada ficar escondido.
+ */
+export function QuestionStem({ questionId, stem, assets = [], className = '' }: { questionId: string; stem: string; assets?: QuestionAsset[]; className?: string }) {
+  const blocks = useMemo(() => parseRichText(stem), [stem]);
+  const cited = useMemo(() => new Set(blocks.flatMap((b) => (b.kind === 'image' && b.src.startsWith('asset:') ? [b.src.slice(6)] : []))), [blocks]);
+  const byId = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
+  const pages = assets.filter((a) => a.kind === 'ORIGINAL_PAGE');
+  const rest = assets.filter((a) => a.kind !== 'ORIGINAL_PAGE' && !cited.has(a.id));
+  const resolveImage = (src: string, alt: string) => {
+    if (src.startsWith('asset:')) {
+      const asset = byId.get(src.slice(6));
+      return <AssetImage path={asset?.url ?? `/questions/${questionId}/assets/${src.slice(6)}`} alt={alt || asset?.alt || ''} />;
+    }
+    return <img src={src} alt={alt} referrerPolicy="no-referrer" className="max-h-[420px] max-w-full rounded-xl border border-surface-line object-contain" />;
+  };
+  return (
+    <div className={`text-[15px] leading-relaxed text-graphite ${className}`}>
+      <RichBlocks blocks={blocks} resolveImage={resolveImage} />
+      {rest.length ? (
+        <div className="mt-3 flex flex-wrap gap-3">
+          {rest.map((asset) => (
+            <AssetImage key={asset.id} path={asset.url} alt={asset.alt} />
+          ))}
+        </div>
+      ) : null}
+      {pages.length ? (
+        <details className="mt-3 rounded-xl border border-surface-line bg-white/60 px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium text-graphite-600">Foto original ({pages.length === 1 ? '1 página' : `${pages.length} páginas`})</summary>
+          <div className="mt-2 flex flex-col gap-3">
+            {pages.map((asset, i) => (
+              <AssetImage key={asset.id} path={asset.url} alt={asset.alt || `Página ${i + 1} da foto original`} className="max-h-[720px]" />
+            ))}
+          </div>
+        </details>
+      ) : null}
+    </div>
+  );
+}

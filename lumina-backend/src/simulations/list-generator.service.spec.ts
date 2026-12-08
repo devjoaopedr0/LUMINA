@@ -9,7 +9,7 @@ const alts = (ok = true) => (ok
   : [{ position: 1, isCorrect: true }, { position: 2, isCorrect: true }]);
 
 function q(id: string, topicId: string, extra: Record<string, unknown> = {}) {
-  return { id, stem: `Enunciado ${id}`, subject: 'Matemática', subjectId: 'mat', topic: topicId, topicId, difficulty: 'MEDIA', exam: 'ENEM', year: 2023, workspaceId: 'bank', alternatives: alts(), ...extra };
+  return { id, stem: `Enunciado ${id}`, subject: 'Matemática', subjectId: 'mat', topic: topicId, topicId, difficulty: 'MEDIA', exam: 'ENEM', year: 2023, workspaceId: 'bank', type: 'MULTIPLE_CHOICE', status: 'PUBLISHED', parentId: null, alternatives: alts(), ...extra };
 }
 
 function fakeDb() {

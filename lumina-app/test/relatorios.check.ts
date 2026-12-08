@@ -14,7 +14,7 @@ assert.equal(csvCell(null), '');
 
 const inst = {
   type: 'INSTITUTION', title: 'Escola Teste', period: { from: '', to: '', days: 31, label: '2026-10', name: 'outubro de 2026' },
-  summary: {}, subjects: [], signalsBySeverity: {}, recoveryPlans: { active: 0, completed: 0, cancelled: 0 },
+  summary: {}, subjects: [], signalsBySeverity: {}, levelingPlans: { active: 0, completed: 0, cancelled: 0 },
   classes: [{ id: '1', name: '3º A', studentCount: 30, activeStudentCount: 20, participationRate: 67, accuracy: null, studyMinutes: 90, studentsAtRisk: 2 }],
 } as unknown as InstitutionReport;
 const csv = reportCsv(inst);

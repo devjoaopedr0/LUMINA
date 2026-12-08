@@ -17,6 +17,7 @@
  * origem AI e não validado, até o professor ou a gestão confirmar.
  */
 import { join } from 'node:path';
+import { withAiUsage } from '../../ai/ai-usage';
 import { ConfigService } from '@nestjs/config';
 import { AiService } from '../../ai/ai.service';
 import { answerKeyModels } from '../../answer-keys/answer-key.questions';
@@ -92,14 +93,14 @@ async function main() {
         const batch = items.slice(i, i + batchSize);
         const refs = batch.map((_, k) => `Q${k + 1}`);
         calls += 1;
-        const result = await ai.generateStructured({
+        const result = await withAiUsage({ feature: 'ENEM_SKILLS' }, () => ai.generateStructured({
           system: SKILL_SYSTEM,
           prompt: skillBatchPrompt(area, batch.map(({ q }, k) => toInput(q, refs[k]))),
           maxTokens: 400 + 120 * batch.length,
           timeoutMs: 90_000,
           temperature: 0.1,
           models,
-        });
+        }));
         if (!result?.text) {
           console.log(`  ${area} lote ${i / batchSize + 1}: sem resposta da IA (cota ou erro); parando.`);
           return report();

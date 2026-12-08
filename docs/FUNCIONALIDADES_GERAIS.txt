@@ -117,7 +117,7 @@
    -  Explicação
    -  Estatísticas de acerto
    -  Questões semelhantes
-10. 10. Busca de questões na web [INTEGRADA E VALIDADA VISUALMENTE EM 26/09/2026]
+10. 10. Busca de questões na web [RETIRADA EM 12/2026: o banco recebe questões por cadastro, importação, scanner e geração com IA]
     -  LuminIA pesquisa questões públicas na internet
     -  Busca por conteúdo
     -  Busca por vestibular
@@ -195,7 +195,7 @@
     -  Resultado imediato
     -  Relatórios por questão
     -  Relatórios por turma
-18. 18. Scanner de questões [OCR REAL COM MODELO DE VISÃO EM 13/11/2026 - LEITURA, CLASSIFICAÇÃO, AVISO DE FIGURA E CONFERÊNCIA ANTES DE SALVAR; VER docs/SCANNER_QUESTOES.md]
+18. 18. Scanner de questões [SUBSTITUÍDO PELA CAPTURA INTELIGENTE (ITEM 65) EM 08/12/2026; VER docs/CAPTURA_INTELIGENTE.md]
     -  Fotografar questão impressa
     -  Reconhecimento do texto
     -  Identificação automática da disciplina
@@ -446,7 +446,7 @@
     -  Aluno há muitos dias sem estudar [IMPLEMENTADO]
     -  Meta atrasada [IMPLEMENTADO — TAREFAS DO CRONOGRAMA ATRASADAS]
     -  Recomendação de intervenção [IMPLEMENTADO — COM REGISTRO DO ACOMPANHAMENTO]
-42. 42. Plano automático de recuperação [IMPLEMENTADO EM 15/11/2026 — VER docs/PLANO_RECUPERACAO.md]
+42. 42. Nivelamento (antes "Plano automático de recuperação") [IMPLEMENTADO EM 15/11/2026; REFORMULADO COMO NIVELAMENTO EM 12/2026 — VER docs/NIVELAMENTO.md]
     -  Detectar dificuldade
     -  Escolher conteúdo de reforço
     -  Recomendar videoaula
@@ -454,7 +454,7 @@
     -  Evoluir dificuldade
     -  Agendar revisão
     -  Reavaliar domínio
-43. 43. Comparação de desempenho [IMPLEMENTADO EM 19/11/2026 — /app/comparar; SÓ AGREGADOS, SEM NOTA DE COLEGA]
+43. 43. Evolução individual (antes "Comparação de desempenho") [REFORMULADO EM 12/2026 — /app/comparar; O ALUNO SÓ COM O PRÓPRIO HISTÓRICO, SEM RANKING NEM MÉDIA DA TURMA; TURMAS LADO A LADO CONTINUAM; VER docs/RELATORIOS.md]
     -  Comparar aluno consigo mesmo
     -  Comparar períodos
     -  Comparar turmas
@@ -592,7 +592,7 @@
     -  Exportação
     -  Operações administrativas
     -  Histórico de ações
-59. 59. Relatórios [IMPLEMENTADO EM 16/11/2026 — VER docs/RELATORIOS.md; PDF PELA IMPRESSÃO DO NAVEGADOR]
+59. 59. Relatórios [IMPLEMENTADO EM 16/11/2026 — VER docs/RELATORIOS.md; RELATÓRIO INDIVIDUAL RETIRADO EM 12/2026]
     -  Relatório individual
     -  Relatório de turma
     -  Relatório de matéria
@@ -640,3 +640,30 @@
     -  Avaliações com compra verificada, denúncias e moderação
     -  Recomendações da LuminIA transparentes e sem viés comercial
     -  Nenhum dado de cartão armazenado na Lumina
+63. 63. Quadro branco do aluno [IMPLEMENTADO EM 07/12/2026 — VER docs/QUADRO_BRANCO.md; MIGRATION APLICADA EM 07/12/2026]
+    -  Lápis, borracha, cores, espessura, desfazer e refazer, limpar, texto, formas, zoom e deslocamento (Excalidraw)
+    -  Na resolução de questões: um quadro por questão, ligado à última tentativa
+    -  Nas videoaulas: vídeo tocando dentro da Lumina, quadro ao lado e marcação do momento da aula
+    -  Salvamento automático no servidor, rascunho local se a conexão cair e aviso de conflito entre aparelhos
+    -  Página "Minhas anotações" para rever, refazer a questão, continuar e apagar
+    -  Cada quadro é só do aluno que o criou
+64. 64. Banco Multibancas [IMPLEMENTADO EM 07/12/2026 — VER docs/BANCO_MULTIBANCAS.md; MIGRATION APLICADA E 338 QUESTÕES SEMENTE EXCLUÍDAS (COM BACKUP) EM 07/12/2026]
+    -  Banca → exame → edição → aplicação → fase → prova/caderno → questões (ENEM, FUVEST, UERJ, UECE, UNICAMP, UNESP e outras)
+    -  Formatos: múltipla escolha, verdadeiro ou falso, somatório, numérica, resposta curta, discursiva (com autoavaliação), redação e questões com subitens
+    -  Enunciado com fórmulas, tabelas e imagens
+    -  Origem completa: banca, edição, fase, caderno, número original, página, documento e licença; oficial, autoral, licenciada e contribuição separadas
+    -  Situação do gabarito: não verificado, oficial, revisado, contestado; conferência com o gabarito oficial do caderno
+    -  Rascunho → revisão → publicada (ou rejeitada com motivo, ou arquivada); o aluno só vê publicadas
+    -  Duplicatas por conteúdo ou por edição e número, com mescla que preserva as respostas
+    -  Histórico de mudanças por questão
+    -  Área da equipe em /app/banco-multibancas: painel, bancas e provas, questões e revisão, duplicatas, importação em JSON
+    -  Listas, simulados e prova ENEM usam só múltipla escolha; nivelamento usa os formatos corrigidos automaticamente
+65. 65. Captura Inteligente de Questões [IMPLEMENTADO EM 08/12/2026 — VER docs/CAPTURA_INTELIGENTE.md; MIGRATION APLICADA, STORAGE E IA REAL TESTADOS; TESTE NO NAVEGADOR PENDENTE]
+    -  Câmera, galeria ou arquivo (JPG, PNG, WEBP); várias páginas em ordem; recortar, girar, refazer e adicionar página
+    -  Leitura multimodal em segundo plano: enunciado, alternativas, textos de apoio, subitens, fórmulas, tabelas e figuras; nada inventado, ilegível marcado, sugestões separadas do extraído
+    -  Conferência ao lado da foto original; gabarito só se o aluno souber; figuras recortadas pelo aluno
+    -  Origem declarada (ENEM, vestibulares, livro, apostila, escola, autoral…), sempre sem selo oficial
+    -  Acervo particular com quadro branco; envio ao banco compartilhado com revisão e conferência de direitos (só provas oficiais e autorais)
+    -  Duplicadas por texto, foto, alternativas e prova/ano/número, sem junção automática; sugestão de correção na existente
+    -  Resoluções colaborativas com votos, denúncias (3 ocultam), histórico de edição, imagens e quadro; comentários da LuminIA sem certificar
+    -  Moderação na área do Banco Multibancas

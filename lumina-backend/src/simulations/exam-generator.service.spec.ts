@@ -8,7 +8,7 @@ import { SimulationsService } from './simulations.service';
 
 const alts = () => [1, 2, 3, 4, 5].map((p) => ({ position: p, isCorrect: p === 3, text: `alt ${p}` }));
 function q(id: string, subjectId: string, difficulty: string, topicId: string, enemSkill: string | null = null) {
-  return { id, stem: `Enunciado ${id}`, subject: subjectId === 'mat' ? 'Matemática' : 'Física', subjectId, topic: topicId, topicId, difficulty, exam: 'ENEM', year: 2023, enemSkill, workspaceId: 'bank', alternatives: alts() };
+  return { id, stem: `Enunciado ${id}`, subject: subjectId === 'mat' ? 'Matemática' : 'Física', subjectId, topic: topicId, topicId, difficulty, exam: 'ENEM', year: 2023, enemSkill, workspaceId: 'bank', type: 'MULTIPLE_CHOICE', status: 'PUBLISHED', parentId: null, alternatives: alts() };
 }
 const bank = [
   q('m1', 'mat', 'FACIL', 'funcoes', 'MT-H17'), q('m2', 'mat', 'FACIL', 'geometria'), q('m3', 'mat', 'MEDIA', 'funcoes', 'MT-H17'),

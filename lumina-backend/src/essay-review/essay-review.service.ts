@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { withAiUsage } from '../ai/ai-usage';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
   AccountType,
@@ -647,13 +648,13 @@ export class EssayReviewService {
     let content: string | null = null;
     let model: string | null = null;
     try {
-      const generated = await this.ai.generateStructured({
+      const generated = await withAiUsage({ feature: 'ESSAY_REVIEW', userId: user.id }, () => this.ai.generateStructured({
         system,
         prompt,
         maxTokens: 900,
         timeoutMs: 30_000,
         temperature: 0.2,
-      });
+      }));
       if (generated?.text?.trim()) {
         content = generated.text.trim();
         model = generated.model;

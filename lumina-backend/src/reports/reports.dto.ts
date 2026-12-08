@@ -27,11 +27,11 @@ export class SubjectReportQueryDto extends ReportPeriodQueryDto {
 }
 
 export class CreateSnapshotDto {
-  @ApiProperty({ enum: ['STUDENT', 'CLASS', 'SUBJECT', 'INSTITUTION'] })
-  @IsIn(['STUDENT', 'CLASS', 'SUBJECT', 'INSTITUTION'])
-  type!: 'STUDENT' | 'CLASS' | 'SUBJECT' | 'INSTITUTION';
+  @ApiProperty({ enum: ['CLASS', 'SUBJECT', 'INSTITUTION'] })
+  @IsIn(['CLASS', 'SUBJECT', 'INSTITUTION'])
+  type!: 'CLASS' | 'SUBJECT' | 'INSTITUTION';
 
-  @ApiProperty({ description: 'Turma, aluno ("me" = o próprio), "all" (matéria em todas as turmas) ou a instituição.' })
+  @ApiProperty({ description: 'Turma, "all" (matéria em todas as turmas) ou a instituição.' })
   @IsString() @MaxLength(60)
   scopeId!: string;
 

@@ -347,7 +347,7 @@ export function AnswerSheetScanner() {
         {step === 'corners' && photo && quad ? (
           <Card className="bg-white">
             <p className="mb-3 text-sm text-graphite-600">{autoFound ? 'Achamos a folha. Confira os cantos.' : 'Arraste os cantos até as pontas da folha.'} O alinhamento fino é feito pelos quadrados pretos.</p>
-            <CornerEditor image={photo} quad={quad} onChange={setQuad} />
+            <CornerEditor image={photo} quad={quad} onChange={setQuad} alt="Foto do gabarito" />
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <Button onClick={() => void addPage()}><Wand2 size={18} />Digitalizar e pôr no PDF</Button>
               <Button variant="outline" onClick={() => void addPage(true)}>Girar 90° e pôr no PDF</Button>

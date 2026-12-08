@@ -1,4 +1,6 @@
 import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service';
+import { currentAiUsage, readAnthropicUsage, readOpenAiUsage, type TokenUsage } from './ai-usage';
 import { ConfigService } from '@nestjs/config';
 import { SharedLimitsService } from '../common/shared-limits.service';
 import { AiChatMessageDto, AiChatRequestDto, AiChatResponseDto } from './ai.dto';
@@ -21,8 +23,15 @@ interface GenerationOptions {
   temperature?: number;
   /** Imagem (data URL) anexada à mensagem do usuário — leitura por visão. */
   imageDataUrl?: string;
+  /** Várias imagens (páginas de uma questão), na ordem. Somam-se a imageDataUrl. */
+  images?: string[];
   /** Modelos a tentar, em ordem, no lugar de AI_MODEL + AI_FALLBACK_MODELS. */
   models?: string[];
+}
+
+/** Imagens da geração, na ordem: a única de `imageDataUrl` e depois as de `images`. */
+function imagesOf(options: GenerationOptions): string[] {
+  return [...(options.imageDataUrl ? [options.imageDataUrl] : []), ...(options.images ?? [])];
 }
 
 /** Resultado de uma geração fora da conversa, com o modelo que respondeu. */
@@ -101,7 +110,31 @@ export class AiService {
     private readonly config: ConfigService,
     /** Contador no banco: o limite por minuto vale para todas as instâncias juntas. */
     @Optional() private readonly limits?: SharedLimitsService,
+    /** Grava os tokens de cada chamada (ai_usage_events). Sem ele, nada é gravado. */
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
+
+  /**
+   * Grava os tokens de uma resposta, com a função e o usuário do contexto
+   * (withAiUsage). Nunca falha a chamada de IA: erro aqui só vira aviso.
+   */
+  private recordUsage(provider: string, model: string, usage: TokenUsage | null, startedAt: number, empty = false): void {
+    if (!this.prisma || !usage || this.config.get<string>('AI_USAGE_LOG') === 'off') return;
+    const context = currentAiUsage();
+    void this.prisma.aiUsageEvent
+      .create({
+        data: {
+          userId: context?.userId ?? null,
+          feature: context?.feature ?? 'OTHER',
+          provider: provider.toLowerCase().slice(0, 30),
+          model: model.slice(0, 160),
+          ...usage,
+          empty,
+          durationMs: Math.max(0, Math.round(Date.now() - startedAt)),
+        },
+      })
+      .catch((error: unknown) => this.logger.warn(`Nao foi possivel registrar o uso de IA: ${error instanceof Error ? error.message : String(error)}`));
+  }
 
   /**
    * Envia mensagem para o provedor de IA configurado.
@@ -194,6 +227,8 @@ export class AiService {
     system: string;
     prompt: string;
     imageDataUrl?: string;
+    /** Várias imagens, na ordem (ex.: páginas de uma questão capturada). */
+    images?: string[];
     maxTokens?: number;
     timeoutMs?: number;
     temperature?: number;
@@ -207,9 +242,10 @@ export class AiService {
       timeoutMs: params.timeoutMs,
       temperature: params.temperature,
       imageDataUrl: params.imageDataUrl,
+      images: params.images?.length ? params.images : undefined,
       models: params.models?.length ? params.models : undefined,
     };
-    const vision = Boolean(params.imageDataUrl);
+    const vision = imagesOf(options).length > 0;
     const chain = vision ? this.listFromEnv('AI_VISION_MODELS') : options.models ?? [];
     // Qualquer modelo com prefixo de provedor (mesmo o do AI_PROVIDER) vai
     // pela cadeia, que tira o prefixo antes de chamar a API.
@@ -549,10 +585,11 @@ export class AiService {
     /** O provedor conta o raciocínio dentro de max_tokens: tokens de folga. */
     reasoningHeadroom?: number;
   }): Promise<AiChatResponseDto & { model?: string }> {
-    const userContent: ProviderMessage['content'] = params.options.imageDataUrl
+    const images = imagesOf(params.options);
+    const userContent: ProviderMessage['content'] = images.length
       ? [
           { type: 'text', text: params.message.content },
-          { type: 'image_url', image_url: { url: params.options.imageDataUrl } },
+          ...images.map((url) => ({ type: 'image_url' as const, image_url: { url } })),
         ]
       : params.message.content;
     const messages: ProviderMessage[] = [
@@ -573,6 +610,7 @@ export class AiService {
         this.logger.warn(`${params.providerName} ${model} sem vaga no limite por minuto; tentando o proximo modelo.`);
         continue;
       }
+      const startedAt = Date.now();
       try {
         const response = await fetch(params.url, {
           method: 'POST',
@@ -638,6 +676,8 @@ export class AiService {
           choices?: { message?: { content?: string | null }; finish_reason?: string }[];
         };
         const content = data.choices?.[0]?.message?.content?.trim();
+        // Resposta vazia também é cobrada: registra antes de decidir.
+        this.recordUsage(params.providerName, model, readOpenAiUsage(data), startedAt, !content);
         if (content) {
           return { message: content, model };
         }
@@ -676,10 +716,12 @@ export class AiService {
       throw new BadRequestException('ANTHROPIC_API_KEY não configurada no ambiente.');
     }
 
-    const image = options.imageDataUrl?.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
-    const userContent = image
+    const images = imagesOf(options)
+      .map((url) => url.match(/^data:(image\/[a-z+]+);base64,(.+)$/))
+      .filter((match): match is RegExpMatchArray => match !== null);
+    const userContent = images.length
       ? [
-          { type: 'image', source: { type: 'base64', media_type: image[1], data: image[2] } },
+          ...images.map((image) => ({ type: 'image', source: { type: 'base64', media_type: image[1], data: image[2] } })),
           { type: 'text', text: message.content },
         ]
       : message.content;
@@ -688,6 +730,7 @@ export class AiService {
       { role: 'user', content: userContent },
     ];
 
+    const startedAt = Date.now();
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -713,6 +756,7 @@ export class AiService {
     const data = (await response.json()) as {
       content: { text: string }[];
     };
+    this.recordUsage('Anthropic', model, readAnthropicUsage(data), startedAt, !data.content?.[0]?.text?.trim());
 
     return { message: data.content[0]?.text?.trim() ?? 'Sem resposta.', model };
   }

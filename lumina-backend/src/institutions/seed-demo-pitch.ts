@@ -1,7 +1,7 @@
 /**
  * Dados FICTÍCIOS para a gravação da demo (pitch). Ambiente de desenvolvimento.
  *
- *   npm run build && npm run seed:demo-pitch      (com o backend rodando em :3001)
+ *   npm run build && LUMINA_ALLOW_TEST_DATA=1 npm run seed:demo-pitch      (com o backend rodando em :3001)
  *
  * Cria o "Colégio Horizonte (demonstração)" com direção, coordenação, uma
  * professora de Matemática e duas turmas (3º A com 14 alunos, 3º B com 12),
@@ -16,6 +16,7 @@
  *
  * Informe a senha de todas as contas na variável DEMO_PASSWORD.
  */
+import { assertTestDataAllowed } from '../common/test-data';
 import { join } from 'node:path';
 import * as bcrypt from 'bcrypt';
 import { ConfigService } from '@nestjs/config';
@@ -130,6 +131,7 @@ async function login(email: string): Promise<string> {
 
 async function main() {
   process.loadEnvFile(join(__dirname, '..', '..', '.env'));
+  assertTestDataAllowed('seed:demo-pitch');
   demoPassword = process.env.DEMO_PASSWORD ?? '';
   if (demoPassword.length < 8) throw new Error('Defina DEMO_PASSWORD (mínimo de 8 caracteres).');
   const prisma = new PrismaService({ get: (k: string) => process.env[k] } as unknown as ConfigService);

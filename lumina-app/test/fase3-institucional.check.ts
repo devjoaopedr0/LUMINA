@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { formatChange, pct, trendTone, versusText } from '../src/lib/institution.ts';
+import * as institution from '../src/lib/institution.ts';
+import { formatChange, overallText, pct, trendLabel, trendTone } from '../src/lib/institution.ts';
 
 // Variações.
 assert.equal(formatChange(7, 'pp'), '+7 p.p.');
@@ -20,11 +21,16 @@ assert.equal(pct(62), '62%');
 assert.equal(pct(61.5), '61,5%');
 assert.equal(pct(null), '—');
 
-// Aluno × média da turma (sem ranking).
-assert.equal(versusText({ mine: 68, average: 61.5, difference: 6.5 }, 'pp'), '6,5 p.p. acima da média da turma.');
-assert.equal(versusText({ mine: 50, average: 60, difference: -10 }, 'pp'), '10 p.p. abaixo da média da turma.');
-assert.equal(versusText({ mine: 61, average: 61.4, difference: -0.4 }, 'pp'), 'Na média da turma.');
-assert.equal(versusText({ mine: 200, average: 150, difference: 50 }, 'min'), '50 min acima da média da turma.');
-assert.equal(versusText({ mine: null, average: 60, difference: null }, 'pp'), 'Ainda sem dados suficientes para comparar.');
+// Evolução individual: só o próprio histórico, nunca a média da turma.
+assert.equal('versusText' in institution, false, 'a frase "acima/abaixo da média da turma" saiu');
+assert.equal(trendLabel('up'), 'Evolução');
+assert.equal(trendLabel('same'), 'Estabilidade');
+assert.equal(trendLabel('down'), 'Regressão');
+assert.equal(trendLabel(null), 'Sem dados para comparar');
+assert.equal(overallText('up', 30), 'Você está evoluindo em relação aos 30 dias anteriores.');
+assert.equal(overallText('down', 7, false), 'O acerto caiu em relação aos 7 dias anteriores. Vale rever com o aluno os assuntos que caíram.');
+for (const t of ['up', 'down', 'same', null] as const) {
+  for (const own of [true, false]) assert.doesNotMatch(overallText(t, 30, own), /turma|colega|média/i);
+}
 
-console.log('fase 3: comparação, cores e frases conferidas.');
+console.log('fase 3: evolução individual, cores e frases conferidas.');

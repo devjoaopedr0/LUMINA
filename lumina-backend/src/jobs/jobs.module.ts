@@ -7,6 +7,7 @@ import { GroupsModule } from '../groups/groups.module';
 import { MailerModule } from '../mailer/mailer.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { UploadsModule } from '../uploads/uploads.module';
+import { CaptureModule } from '../questions/capture/capture.module';
 import { JobsService } from './jobs.service';
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
@@ -33,7 +34,7 @@ export class JobsController {
 }
 
 @Module({
-  imports: [MailerModule, NotificationsModule, GroupsModule, ClassRoomsModule, UploadsModule],
+  imports: [MailerModule, NotificationsModule, GroupsModule, ClassRoomsModule, UploadsModule, CaptureModule],
   controllers: [JobsController],
   providers: [JobsService],
   exports: [JobsService],

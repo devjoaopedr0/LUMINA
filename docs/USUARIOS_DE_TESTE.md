@@ -5,7 +5,7 @@ Contas para testar telas e funcionalidades por perfil, no ambiente local (`http:
 Recriar ou completar as contas da escola (idempotente, não troca senhas):
 
 ```bash
-cd lumina-backend && npm run build && npm run seed:test-users
+cd lumina-backend && npm run build && LUMINA_ALLOW_TEST_DATA=1 npm run seed:test-users
 ```
 
 ## Contas
@@ -28,9 +28,9 @@ As contas `.teste@lumina.dev` independentes foram criadas à mão; as da escola,
 
 | Conta | Telas e funcionalidades |
 |---|---|
-| Aluno independente | banco de questões, simulados, mapa de domínio (por assunto e por habilidade do ENEM), plano de recuperação (`/app/recuperacao`), materiais da turma, cadernos, redação, LuminIA, grupos, "Meu plano" (Gratuito) |
+| Aluno independente | banco de questões, simulados, mapa de domínio (por assunto e por habilidade do ENEM), nivelamento (`/app/nivelamento`), materiais da turma, cadernos, redação, LuminIA, grupos, "Meu plano" (Gratuito) |
 | Aluno da escola | o mesmo, como aluno vinculado a uma instituição; materiais e atividades da "Turma Teste 3A" |
-| Professor independente / da escola | turmas e convites, simulados para a turma, acompanhamento (`/app/acompanhamento`): alertas pedagógicos, planos de recuperação dos alunos; envio de materiais e geração de questões a partir deles; revisão humana de redação |
+| Professor independente / da escola | turmas e convites, simulados para a turma, acompanhamento (`/app/acompanhamento`): alertas pedagógicos, nivelamentos dos alunos; envio de materiais e geração de questões a partir deles; revisão humana de redação |
 | Coordenação | painel da coordenação, períodos letivos, turmas e professores da escola, revisões de redação |
 | Direção | painel da direção, membros da instituição (cargos e status), indicadores da escola |
 | Administrador da plataforma | publicar fórmulas e repertórios no acervo da Lumina |
