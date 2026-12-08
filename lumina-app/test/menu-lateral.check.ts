@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canAccessPath, isNavItemVisible, navSectionTitle } from '../src/lib/navigation.ts';
+import { canAccessPath, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle } from '../src/lib/navigation.ts';
 
 const turma = { to: '/app/turmas', onlyWithClasses: true };
 const revisoes = { to: '/app/revisoes' };
@@ -15,7 +15,9 @@ assert.equal(isNavItemVisible(cronograma, { accountType: null, hasClasses: null 
 // Aluno independente: item de turma só depois de confirmar que tem turma.
 assert.equal(isNavItemVisible(turma, { accountType: 'STUDENT_INDEPENDENT', hasClasses: null }), false);
 assert.equal(isNavItemVisible(turma, { accountType: 'STUDENT_INDEPENDENT', hasClasses: false }), false);
-assert.equal(isNavItemVisible(turma, { accountType: 'STUDENT_INDEPENDENT', hasClasses: true }), true);
+// Por enquanto o aluno independente não vê turma no menu, nem com turma.
+assert.equal(isNavItemVisible(turma, { accountType: 'STUDENT_INDEPENDENT', hasClasses: true }), INDEPENDENT_SEES_CLASSES);
+assert.equal(INDEPENDENT_SEES_CLASSES, false);
 assert.equal(isNavItemVisible(revisoes, { accountType: 'STUDENT_INDEPENDENT', hasClasses: true }), false);
 
 // Aluno de escola e professor.

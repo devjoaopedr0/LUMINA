@@ -92,9 +92,16 @@ export function canAccessPath(path: string, accountType: AccountType | null | un
 
 export interface NavRule {
   to: string;
-  /** Aluno independente só vê se tiver entrado em alguma turma. */
+  /** Item de turma: o aluno independente não vê (veja INDEPENDENT_SEES_CLASSES). */
   onlyWithClasses?: boolean;
 }
+
+/**
+ * Por enquanto (decisão de 08/12/2026), o aluno independente não vê nada de
+ * turma no menu, nem se entrou em uma pelo convite. Para voltar a mostrar
+ * quando ele tiver turma, troque para true.
+ */
+export const INDEPENDENT_SEES_CLASSES = false;
 
 export interface NavContext {
   accountType: AccountType | null | undefined;
@@ -104,7 +111,7 @@ export interface NavContext {
 
 export function isNavItemVisible(rule: NavRule, ctx: NavContext): boolean {
   if (!canAccessPath(rule.to, ctx.accountType)) return false;
-  if (rule.onlyWithClasses && ctx.accountType === 'STUDENT_INDEPENDENT' && ctx.hasClasses !== true) return false;
+  if (rule.onlyWithClasses && ctx.accountType === 'STUDENT_INDEPENDENT' && (!INDEPENDENT_SEES_CLASSES || ctx.hasClasses !== true)) return false;
   return true;
 }
 

@@ -1,5 +1,5 @@
 import { NotificationBell } from "@/components/NotificationBell";
-import { cachedHasClasses, isNavItemVisible, navSectionTitle, storeHasClasses } from "@/lib/navigation";
+import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, storeHasClasses } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
@@ -71,10 +71,10 @@ function formatMinutes(minutes: number) {
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, logout } = useAuth();
-  // Aluno independente só vê o que é de turma se entrou em alguma pelo link
-  // de convite. Até saber (null), esses itens ficam escondidos: nada aparece
-  // e some depois. O resultado fica guardado na sessão para as outras telas.
-  const independent = user?.accountType === "STUDENT_INDEPENDENT";
+  // Aluno independente não vê itens de turma no menu (INDEPENDENT_SEES_CLASSES).
+  // Se a regra voltar, ele vê só se entrou em alguma pelo convite; até saber
+  // (null), os itens ficam escondidos. O resultado fica guardado na sessão.
+  const independent = user?.accountType === "STUDENT_INDEPENDENT" && INDEPENDENT_SEES_CLASSES;
   const [hasClasses, setHasClasses] = useState<boolean | null>(() => cachedHasClasses(user?.id));
   useEffect(() => {
     if (!independent || !user?.id) return;
