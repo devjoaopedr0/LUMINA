@@ -211,7 +211,7 @@ export function CaptureShooter({ pageNumber, pagesSoFar, onPage, onCancel }: { p
           <p className="mb-2 text-sm text-graphite-600">
             {autoFound ? 'Achamos a folha. Arraste os cantos para deixar só a questão.' : 'Arraste os quatro cantos para deixar só a questão (ou use a foto inteira).'}
           </p>
-          <CornerEditor image={photo} quad={quad} onChange={setQuad} />
+          <CornerEditor image={photo} quad={quad} onChange={setQuad} alt="Foto da questão" />
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <Button onClick={() => void crop()} disabled={Boolean(working)}><Wand2 className="h-4 w-4" />Recortar</Button>
             <Button variant="outline" onClick={() => setQuad(fullQuad(photo))}>Foto inteira</Button>

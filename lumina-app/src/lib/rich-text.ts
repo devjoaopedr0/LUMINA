@@ -24,7 +24,7 @@ export type Block =
   | { kind: 'image'; alt: string; src: string }
   | { kind: 'paragraph'; children: Inline[] };
 
-const IMAGE_LINE = /^!\[([^\]]{0,300})\]\((asset:[0-9a-f-]{36}|https:\/\/[^\s)]+)\)$/i;
+const IMAGE_LINE = /^!\[([^\]]{0,300})\]\((asset:[0-9a-f-]{36}|figura:\d{1,2}|https:\/\/[^\s)]+)\)$/i;
 const TABLE_SEPARATOR = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
 
 /** "| a | b |" → ["a", "b"]. A barra escapada (\|) fica no texto. */

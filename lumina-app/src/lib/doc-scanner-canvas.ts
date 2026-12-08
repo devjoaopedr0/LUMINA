@@ -83,5 +83,18 @@ export function rasterToGrayPage(img: RasterImage, targetWidth = 1100): { width:
   return { width, height, data: gray };
 }
 
-/** Libera a thread de interface antes de um processamento pesado (mostra o "processando"). */
-export const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+/**
+ * Libera a thread de interface antes de um processamento pesado (mostra o "processando").
+ * Com a aba em segundo plano o requestAnimationFrame não dispara: o limite de tempo evita que o processo pare.
+ */
+export const nextFrame = () =>
+  new Promise<void>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setTimeout(resolve, 0);
+    };
+    requestAnimationFrame(finish);
+    setTimeout(finish, 100);
+  });

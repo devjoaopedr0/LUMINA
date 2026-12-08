@@ -392,6 +392,17 @@ export function formProblems(form: CaptureForm): { blocking: string[]; notes: st
 /** Marcador de figura recortada ainda não enviada: ![Figura 1](figura:1). */
 export const figurePlaceholder = (n: number, alt = `Figura ${n}`) => `![${alt}](figura:${n})`;
 
+/**
+ * Põe a figura N no enunciado. Se a LuminIA deixou o marcador "[Figura N]" no
+ * lugar da imagem, a figura entra ali (em linha própria); senão, vai para o fim.
+ */
+export function insertFigure(stem: string, n: number, alt: string): string {
+  const image = figurePlaceholder(n, alt || `Figura ${n}`);
+  const marker = new RegExp(String.raw`[ \t]*\[(?:figura|imagem|gráfico|grafico)\s*${n}\][ \t]*`, 'i');
+  if (marker.test(stem)) return stem.replace(marker, `\n\n${image}\n\n`).replace(/\n{3,}/g, '\n\n');
+  return `${stem.trimEnd()}\n\n${image}\n`;
+}
+
 /** Troca os marcadores figura:N pelos ids das imagens já enviadas. */
 export function replaceFigurePlaceholders(text: string, ids: Map<number, string>): string {
   return text.replace(/\(figura:(\d+)\)/g, (match, n: string) => (ids.has(Number(n)) ? `(asset:${ids.get(Number(n))})` : match));

@@ -11,7 +11,9 @@ import {
   replaceFigurePlaceholders,
   sourceOptionOf,
   type CaptureReading,
+  insertFigure,
 } from '../src/lib/capture.ts';
+import { parseRichText } from '../src/lib/rich-text.ts';
 
 const reading = (patch: Partial<CaptureReading> = {}): CaptureReading => ({
   originalNumber: '12',
@@ -127,5 +129,11 @@ assert.match(publicationBlock(null) ?? '', /origem/);
 
 // Declaração limpa: o servidor recusa link vazio.
 assert.deepEqual(cleanSource({ kind: 'ENEM', institution: ' ENEM ', year: 2022, sourceUrl: '', details: null, phase: '  ' }), { kind: 'ENEM', institution: 'ENEM', year: 2022 });
+
+// Figura recortada: entra no lugar do marcador "[Figura N]" e aparece na prévia.
+const withMarker = insertFigure('O gráfico abaixo mostra a posição. [Figura 1] A velocidade média é', 1, 'Gráfico');
+assert.equal(withMarker, 'O gráfico abaixo mostra a posição.\n\n![Gráfico](figura:1)\n\nA velocidade média é');
+assert.equal(insertFigure('Enunciado sem marcador', 2, ''), 'Enunciado sem marcador\n\n![Figura 2](figura:2)\n');
+assert.ok(parseRichText(withMarker).some((b) => b.kind === 'image' && b.src === 'figura:1'));
 
 console.log('captura inteligente: ok');

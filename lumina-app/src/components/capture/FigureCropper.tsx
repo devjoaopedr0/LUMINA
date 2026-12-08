@@ -128,7 +128,7 @@ export function FigureCropper({ pages, onFigure, onClose }: { pages: { path: str
             raster && quad ? (
               <>
                 <p className="mb-2 text-sm text-graphite-600">Arraste os cantos em volta da figura.</p>
-                <CornerEditor image={raster} quad={quad} onChange={setQuad} />
+                <CornerEditor image={raster} quad={quad} onChange={setQuad} alt="Imagem de onde recortar a figura" />
               </>
             ) : (
               <p className="flex items-center gap-2 text-sm text-graphite-500"><Loader2 className="h-4 w-4 animate-spin" />Abrindo a página…</p>

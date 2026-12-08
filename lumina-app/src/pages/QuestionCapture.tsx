@@ -27,7 +27,7 @@ import {
   CAPTURE_MAX_PAGES,
   CAPTURE_STATUS_LABEL,
   capturePayload,
-  figurePlaceholder,
+  insertFigure,
   formFromReading,
   formProblems,
   INFERRED_LABEL,
@@ -216,14 +216,14 @@ function CaptureFlow({ id }: { id: string }) {
 
   async function discard() {
     if (!window.confirm('Descartar esta captura? As fotos enviadas serão apagadas.')) return;
-    const ok = await act('Descartando…', () => apiDeleteCapture(token(), id), 'Não foi possível descartar.');
+    const ok = await act('Descartando…', () => apiDeleteCapture(token(), id).then(() => true), 'Não foi possível descartar.');
     if (ok !== undefined) navigate('/app/capturar-questao', { replace: true });
   }
 
   function addFigure(dataUrl: string, alt: string) {
     const n = (figures[figures.length - 1]?.n ?? 0) + 1;
     setFigures((f) => [...f, { n, dataUrl, alt }]);
-    setForm((f) => (f ? { ...f, stem: `${f.stem.trimEnd()}\n\n${figurePlaceholder(n, alt || `Figura ${n}`)}\n` } : f));
+    setForm((f) => (f ? { ...f, stem: insertFigure(f.stem, n, alt) } : f));
   }
 
   const problems = form ? formProblems(form) : { blocking: [], notes: [] };

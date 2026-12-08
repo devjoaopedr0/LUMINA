@@ -116,7 +116,7 @@ function SolutionCard({ questionId, solution, onChanged, onRemoved }: { question
               <AssetImage path={solutionImagePath(questionId, solution.id, img.id)} alt={`Imagem ${img.position} da resolução`} className="max-h-[260px]" />
               {solution.mine ? (
                 <button type="button" className="absolute right-1 top-1 rounded-full bg-white/90 p-1" aria-label="Remover imagem" onClick={async () => {
-                  const ok = await run(() => apiRemoveSolutionImage(token(), questionId, solution.id, img.id), 'Não foi possível remover.');
+                  const ok = await run(() => apiRemoveSolutionImage(token(), questionId, solution.id, img.id).then(() => true), 'Não foi possível remover.');
                   if (ok !== undefined) onChanged({ ...solution, images: solution.images.filter((i) => i.id !== img.id) });
                 }}><X className="h-3 w-3" /></button>
               ) : null}
@@ -171,7 +171,7 @@ function SolutionCard({ questionId, solution, onChanged, onRemoved }: { question
             }}><Sparkles className="h-4 w-4" />Pedir comentários da LuminIA</Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={async () => {
               if (!window.confirm('Excluir a sua resolução? Ela some para todos.')) return;
-              const ok = await run(() => apiDeleteSolution(token(), questionId, solution.id), 'Não foi possível excluir.');
+              const ok = await run(() => apiDeleteSolution(token(), questionId, solution.id).then(() => true), 'Não foi possível excluir.');
               if (ok !== undefined) onRemoved();
             }}><Trash2 className="h-4 w-4" />Excluir</Button>
           </>

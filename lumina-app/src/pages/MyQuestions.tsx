@@ -263,7 +263,7 @@ function PrivateDetail({ id }: { id: string }) {
   }
 
   async function removeFigure(assetId: string) {
-    const ok = await act('Removendo…', () => apiRemovePrivateFigure(token(), id, assetId), 'Não foi possível remover a figura.');
+    const ok = await act('Removendo…', () => apiRemovePrivateFigure(token(), id, assetId).then(() => true), 'Não foi possível remover a figura.');
     if (ok === undefined) return;
     setForm((f) => (f ? { ...f, stem: f.stem.replace(new RegExp(`!\\[[^\\]]*\\]\\(asset:${assetId}\\)\\n?`, 'g'), '') } : f));
     load();
@@ -271,7 +271,7 @@ function PrivateDetail({ id }: { id: string }) {
 
   async function remove() {
     if (!window.confirm('Excluir esta questão do seu acervo? As fotos, o quadro e as resoluções dela também serão apagados. Se ela estiver em análise, o envio é cancelado.')) return;
-    const ok = await act('Excluindo…', () => apiDeletePrivateQuestion(token(), id), 'Não foi possível excluir.');
+    const ok = await act('Excluindo…', () => apiDeletePrivateQuestion(token(), id).then(() => true), 'Não foi possível excluir.');
     if (ok !== undefined) navigate('/app/capturar-questao/acervo', { replace: true });
   }
 
@@ -348,7 +348,7 @@ function PrivateDetail({ id }: { id: string }) {
         <div className="flex flex-col gap-4">
           <Card className="bg-white">
             <QuestionProvenance question={q} />
-            {detail.sourceDescription ? <p className="mt-2 text-xs text-graphite-500">{detail.sourceDescription}</p> : null}
+            {detail.sourceDescription && !q.provenance?.declared ? <p className="mt-2 text-xs text-graphite-500">{detail.sourceDescription}</p> : null}
             <QuestionStem className="mt-4" questionId={q.id} stem={q.stem} assets={q.assets} />
             {q.type === 'COMPOSITE' ? (
               <ol className="mt-5 flex flex-col gap-5">
