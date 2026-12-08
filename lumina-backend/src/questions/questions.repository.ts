@@ -15,6 +15,8 @@ export interface QuestionAssetInfo {
   id: string;
   alt: string;
   mimeType: string;
+  /** FIGURE (figura do enunciado) ou ORIGINAL_PAGE (foto original da captura). */
+  kind?: string;
 }
 
 /** Origem dentro do Banco Multibancas: edição → exame → banca, e a prova (fase e caderno). */
@@ -78,7 +80,7 @@ export interface FindManyOptions {
   orderBy?: Prisma.QuestionOrderByWithRelationInput | Prisma.QuestionOrderByWithRelationInput[];
 }
 
-const ASSET_INFO = { select: { id: true, alt: true, mimeType: true }, orderBy: { createdAt: 'asc' as const } } as const;
+const ASSET_INFO = { select: { id: true, alt: true, mimeType: true, kind: true }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] } satisfies Prisma.QuestionAssetFindManyArgs;
 
 const WITH_ALTERNATIVES = {
   alternatives: { orderBy: { position: 'asc' as const } },

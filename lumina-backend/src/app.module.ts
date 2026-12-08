@@ -41,6 +41,8 @@ import { JobsModule } from './jobs/jobs.module';
 import { TrialsModule } from './trials/trials.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { PrivacyModule } from './privacy/privacy.module';
+import { StorageModule } from './storage/storage.module';
+import { CaptureModule } from './questions/capture/capture.module';
 
 @Module({
   imports: [
@@ -55,6 +57,7 @@ import { PrivacyModule } from './privacy/privacy.module';
       envFilePath: join(__dirname, '..', '.env'),
     }),
     DatabaseModule,
+    StorageModule,
     PlansModule,
     GroupsModule,
     UsersModule,
@@ -62,6 +65,7 @@ import { PrivacyModule } from './privacy/privacy.module';
     WorkspacesModule,
     InstitutionsModule,
     QuestionsModule,
+    CaptureModule,
     SchedulesModule,
     MentalMathModule,
     EssaysModule,

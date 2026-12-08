@@ -1,4 +1,5 @@
 import { API_SERVERLESS, API_URL } from "@/lib/config";
+import { cleanSource } from "@/lib/capture";
 import { clearTokens, getRefreshToken, setTokens } from "@/lib/auth";
 import { ApiError, createApiClient } from "@/lib/api-client-core";
 import {
@@ -611,12 +612,16 @@ export interface QuestionProvenance {
   page: number | null;
   sourceUrl: string | null;
   license: string | null;
+  /** Origem declarada por estudante (não verificada). */
+  declared?: string | null;
 }
 
 export interface QuestionAsset {
   id: string;
   alt: string;
   url: string;
+  /** ORIGINAL_PAGE: foto da página enviada na Captura Inteligente. */
+  kind?: "FIGURE" | "ORIGINAL_PAGE";
 }
 
 export interface Question {
@@ -3434,8 +3439,8 @@ export const apiExamBankSaveQuestion = (token: string, payload: import("@/lib/ex
   request(id ? `/exam-bank/questions/${id}` : '/exam-bank/questions', { method: id ? 'PATCH' : 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiExamBankImport = (token: string, questions: import("@/lib/exam-bank").BankQuestionPayload[]): Promise<{ created: number; ids: string[]; errors: { index: number; message: string }[] }> =>
   request('/exam-bank/questions/import', { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ questions }) });
-export const apiExamBankStatus = (token: string, id: string, status: import("@/lib/question-formats").QuestionStatus, note?: string): Promise<Question> =>
-  request(`/exam-bank/questions/${id}/status`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ status, ...(note ? { note } : {}) }) });
+export const apiExamBankStatus = (token: string, id: string, status: import("@/lib/question-formats").QuestionStatus, note?: string, rightsChecked?: boolean): Promise<Question> =>
+  request(`/exam-bank/questions/${id}/status`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ status, ...(note ? { note } : {}), ...(rightsChecked ? { rightsChecked } : {}) }) });
 export const apiExamBankRevisions = (token: string, id: string): Promise<import("@/lib/exam-bank").BankRevision[]> => request(`/exam-bank/questions/${id}/revisions`, { headers: authHeaders(token) });
 export const apiExamBankDuplicates = (token: string): Promise<import("@/lib/exam-bank").DuplicateGroup[]> => request('/exam-bank/duplicates', { headers: authHeaders(token) });
 export const apiExamBankMerge = (token: string, id: string, keepId: string): Promise<{ archived: string; kept: string }> =>
@@ -3444,3 +3449,69 @@ export const apiExamBankAddAsset = (token: string, id: string, payload: { mimeTy
   request(`/exam-bank/questions/${id}/assets`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiExamBankRemoveAsset = (token: string, id: string, assetId: string): Promise<void> =>
   request(`/exam-bank/questions/${id}/assets/${assetId}`, { method: 'DELETE', headers: authHeaders(token) });
+
+// ---------------------------------------------------------------------------
+// Captura Inteligente de Questões, acervo privado e resoluções colaborativas
+// ---------------------------------------------------------------------------
+
+type CaptureT = import("@/lib/capture").Capture;
+type PrivateDetailT = import("@/lib/capture").PrivateQuestionDetail;
+type SourceT = import("@/lib/capture").SourceDeclaration;
+type SolutionT = import("@/lib/capture").Solution;
+type BankPayloadT = import("@/lib/exam-bank").BankQuestionPayload;
+const send = (token: string, method: string, body?: unknown): RequestInit => ({ method, headers: authHeaders(token), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+export const apiCreateCapture = (token: string): Promise<CaptureT> => request('/question-captures', send(token, 'POST', {}));
+export const apiListCaptures = (token: string): Promise<CaptureT[]> => request('/question-captures', { headers: authHeaders(token) });
+export const apiGetCapture = (token: string, id: string): Promise<CaptureT> => request(`/question-captures/${id}`, { headers: authHeaders(token) });
+export const apiDeleteCapture = (token: string, id: string): Promise<void> => request(`/question-captures/${id}`, send(token, 'DELETE'));
+export const apiAddCaptureImage = (token: string, id: string, dataBase64: string, mimeType: string): Promise<CaptureT> =>
+  request(`/question-captures/${id}/images`, send(token, 'POST', { dataBase64, mimeType }));
+export const apiReorderCaptureImages = (token: string, id: string, imageIds: string[]): Promise<CaptureT> => request(`/question-captures/${id}/images/order`, send(token, 'PUT', { imageIds }));
+export const apiRemoveCaptureImage = (token: string, id: string, imageId: string): Promise<CaptureT> => request(`/question-captures/${id}/images/${imageId}`, send(token, 'DELETE'));
+export const captureImagePath = (id: string, imageId: string) => `/question-captures/${id}/images/${imageId}`;
+export const apiProcessCapture = (token: string, id: string): Promise<CaptureT> => request(`/question-captures/${id}/process`, send(token, 'POST', {}));
+export const apiSaveCapture = (token: string, id: string, question: BankPayloadT, source: SourceT): Promise<PrivateDetailT> =>
+  request(`/question-captures/${id}/save`, send(token, 'POST', { question, source: cleanSource(source) }));
+
+export const apiListPrivateQuestions = (token: string): Promise<import("@/lib/capture").PrivateQuestionSummary[]> => request('/my-questions', { headers: authHeaders(token) });
+export const apiGetPrivateQuestion = (token: string, id: string): Promise<PrivateDetailT> => request(`/my-questions/${id}`, { headers: authHeaders(token) });
+export const apiUpdatePrivateQuestion = (token: string, id: string, payload: { question?: Partial<BankPayloadT>; source?: SourceT }): Promise<PrivateDetailT> =>
+  request(`/my-questions/${id}`, send(token, 'PATCH', { ...payload, ...(payload.source ? { source: cleanSource(payload.source) } : {}) }));
+export const apiDeletePrivateQuestion = (token: string, id: string): Promise<void> => request(`/my-questions/${id}`, send(token, 'DELETE'));
+export const apiAddPrivateFigure = (token: string, id: string, dataBase64: string, alt?: string): Promise<{ id: string; kind: string; position: number; alt: string; mimeType: string }> =>
+  request(`/my-questions/${id}/figures`, send(token, 'POST', { dataBase64, ...(alt ? { alt } : {}) }));
+export const apiRemovePrivateFigure = (token: string, id: string, assetId: string): Promise<void> => request(`/my-questions/${id}/figures/${assetId}`, send(token, 'DELETE'));
+export const apiPrivateDuplicates = (token: string, id: string): Promise<import("@/lib/capture").DuplicateView[]> => request(`/my-questions/${id}/duplicates`, { headers: authHeaders(token) });
+export const apiRequestPublication = (token: string, id: string, payload: { source?: SourceT; acknowledgeDuplicates?: boolean }): Promise<PrivateDetailT> =>
+  request(`/my-questions/${id}/publication`, send(token, 'POST', { ...payload, ...(payload.source ? { source: cleanSource(payload.source) } : {}) }));
+export const apiWithdrawPublication = (token: string, id: string): Promise<PrivateDetailT> => request(`/my-questions/${id}/publication`, send(token, 'DELETE'));
+
+export const apiReportQuestion = (token: string, questionId: string, reason: import("@/lib/capture").ReportReason, details?: string): Promise<{ id: string }> =>
+  request(`/questions/${questionId}/reports`, send(token, 'POST', { reason, ...(details ? { details } : {}) }));
+export const apiListSolutions = (token: string, questionId: string): Promise<{ disclaimer: string; solutions: SolutionT[] }> => request(`/questions/${questionId}/solutions`, { headers: authHeaders(token) });
+export const apiCreateSolution = (token: string, questionId: string, payload: { content: string; method?: string; includeWhiteboard?: boolean }): Promise<SolutionT> =>
+  request(`/questions/${questionId}/solutions`, send(token, 'POST', payload));
+export const apiUpdateSolution = (token: string, questionId: string, solutionId: string, payload: { content: string; method?: string; includeWhiteboard?: boolean }): Promise<SolutionT> =>
+  request(`/questions/${questionId}/solutions/${solutionId}`, send(token, 'PATCH', payload));
+export const apiDeleteSolution = (token: string, questionId: string, solutionId: string): Promise<void> => request(`/questions/${questionId}/solutions/${solutionId}`, send(token, 'DELETE'));
+export const apiSolutionRevisions = (token: string, questionId: string, solutionId: string): Promise<{ id: string; content: string; method: string | null; createdAt: string }[]> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/revisions`, { headers: authHeaders(token) });
+export const apiVoteSolution = (token: string, questionId: string, solutionId: string, helpful: boolean): Promise<SolutionT> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/vote`, send(token, helpful ? 'POST' : 'DELETE'));
+export const apiReportSolution = (token: string, questionId: string, solutionId: string, reason: import("@/lib/capture").ReportReason, details?: string): Promise<{ reported: boolean; hidden: boolean }> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/reports`, send(token, 'POST', { reason, ...(details ? { details } : {}) }));
+export const apiAddSolutionImage = (token: string, questionId: string, solutionId: string, dataBase64: string): Promise<{ id: string; mimeType: string; position: number }> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/images`, send(token, 'POST', { dataBase64 }));
+export const apiRemoveSolutionImage = (token: string, questionId: string, solutionId: string, imageId: string): Promise<void> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/images/${imageId}`, send(token, 'DELETE'));
+export const solutionImagePath = (questionId: string, solutionId: string, imageId: string) => `/questions/${questionId}/solutions/${solutionId}/images/${imageId}`;
+export const apiSolutionAiReview = (token: string, questionId: string, solutionId: string): Promise<{ comments: string; notice: string }> =>
+  request(`/questions/${questionId}/solutions/${solutionId}/ai-review`, send(token, 'POST', {}));
+
+export const apiListContributions = (token: string, status = 'PENDING_REVIEW'): Promise<import("@/lib/capture").ContributionView[]> =>
+  request(`/exam-bank/contributions?status=${encodeURIComponent(status)}`, { headers: authHeaders(token) });
+export const apiListContentReports = (token: string, status = 'OPEN'): Promise<import("@/lib/capture").ContentReportView[]> =>
+  request(`/exam-bank/reports?status=${encodeURIComponent(status)}`, { headers: authHeaders(token) });
+export const apiModerateReport = (token: string, id: string, payload: { status: 'RESOLVED' | 'DISMISSED'; solutionAction?: 'HIDE' | 'REMOVE' | 'RESTORE'; note?: string }): Promise<{ id: string; status: string }> =>
+  request(`/exam-bank/reports/${id}`, send(token, 'PATCH', payload));

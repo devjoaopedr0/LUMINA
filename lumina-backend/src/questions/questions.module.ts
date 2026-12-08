@@ -51,6 +51,7 @@ import {
     ExamBankController,
   ],
   exports: [
+    ExamBankService,
     SkillMasteryService,
     QuestionAccessService,
     QuestionsService,

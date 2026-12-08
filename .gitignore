@@ -9,3 +9,6 @@ deploy/oracle/.env
 dist-web
 deploy/oracle/api.env
 lumina-backend/.auditoria-dados/
+
+# Arquivos gravados pelo armazenamento local (STORAGE_DRIVER=local)
+lumina-backend/.storage/

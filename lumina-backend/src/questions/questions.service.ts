@@ -3,9 +3,11 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, QuestionDifficulty, QuestionSourceType, QuestionStatus, QuestionType, UserQuestionProgress, Workspace } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { QuestionAccessService } from './question-access.service';
 import {
   AttemptCounts,
@@ -108,6 +110,8 @@ export class QuestionsService {
     private readonly hintsService: QuestionHintsService,
     private readonly errorNotebookService: ErrorNotebookService,
     private readonly topicMasteryService: TopicMasteryService,
+    // Imagens guardadas fora do banco (Captura Inteligente). Opcional nos testes.
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   async create(userId: string, dto: CreateQuestionDto): Promise<QuestionResponseDto> {
@@ -520,10 +524,12 @@ export class QuestionsService {
     const question = await this.findAccessible(userId, questionId);
     const asset = await this.prisma.questionAsset.findFirst({
       where: { id: assetId, questionId: question.id },
-      select: { data: true, mimeType: true },
+      select: { data: true, mimeType: true, storageKey: true },
     });
     if (!asset) throw new NotFoundException('Imagem não encontrada.');
-    return asset;
+    if (asset.data) return { data: asset.data, mimeType: asset.mimeType };
+    if (!asset.storageKey || !this.storage) throw new NotFoundException('Imagem não encontrada.');
+    return { data: await this.storage.get(asset.storageKey), mimeType: asset.mimeType };
   }
 
   /** Progresso, caderno de erros e domínio do assunto depois de uma resposta corrigida. */
@@ -871,7 +877,8 @@ export class QuestionsService {
 
   /** Busca a questão e garante que o usuário é membro ativo do workspace dela
    * — usuário de outro workspace não enxerga a questão (nem sabe que existe). */
-  private async findAccessible(userId: string, id: string): Promise<QuestionWithAlternatives> {
+  /** A questão, se o usuário pode vê-la (fora de PUBLISHED, só quem gerencia o espaço). */
+  async findAccessible(userId: string, id: string): Promise<QuestionWithAlternatives> {
     const question = await this.questionsRepository.findById(id);
     if (!question) {
       throw new NotFoundException('Questão não encontrada.');
@@ -1081,6 +1088,7 @@ export class QuestionsService {
       assets: (question.assets ?? []).map((asset) => ({
         id: asset.id,
         alt: asset.alt,
+        kind: asset.kind ?? 'FIGURE',
         url: `/questions/${question.id}/assets/${asset.id}`,
       })),
       partLabel: question.partLabel,

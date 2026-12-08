@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import {
+  ContributionStatus,
   Prisma,
   QuestionAnswerStatus,
   QuestionRevisionAction,
@@ -8,6 +9,7 @@ import {
   QuestionType,
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { NormalizedQuestion } from '../domain/question-types';
 import { QuestionDeduplicator } from '../import/question-deduplicator';
 import { QuestionAccessService } from '../question-access.service';
@@ -42,6 +44,35 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
+/** O que a decisão sobre a cópia no banco significa para a contribuição do aluno. */
+export function contributionOutcome(status: QuestionStatus): ContributionStatus | null {
+  switch (status) {
+    case QuestionStatus.PUBLISHED:
+      return ContributionStatus.APPROVED;
+    case QuestionStatus.REJECTED:
+    case QuestionStatus.ARCHIVED:
+      return ContributionStatus.REJECTED;
+    case QuestionStatus.DRAFT:
+      return ContributionStatus.NEEDS_CORRECTION;
+    default:
+      return null;
+  }
+}
+
+/** Ajustes de quem grava fora do editor do banco (ex.: Captura Inteligente). */
+export interface WriteOptions {
+  status?: QuestionStatus;
+  sourceType?: QuestionSourceType;
+  sourceName?: string;
+  sourceId?: string;
+  license?: string | null;
+  metadata?: Prisma.InputJsonValue;
+  /** Sem gabarito, a questão é gravada assim mesmo (acervo pessoal). */
+  answerOptional?: boolean;
+  /** Nota do histórico. */
+  note?: string;
+}
+
 const MAX_ASSET_BYTES = 2 * 1024 * 1024;
 
 const EDITOR_INCLUDE = {
@@ -65,6 +96,7 @@ export class ExamBankService {
     private readonly access: QuestionAccessService,
     private readonly questions: QuestionsService,
     private readonly subjects: SubjectsRepository,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -329,10 +361,19 @@ export class ExamBankService {
 
   async updateQuestion(userId: string, id: string, dto: Partial<BankQuestionDto>): Promise<QuestionResponseDto> {
     const bankId = await this.bankId(userId);
-    const current = await this.prisma.question.findFirst({ where: { id, workspaceId: bankId, parentId: null }, include: EDITOR_INCLUDE });
-    if (!current) throw new NotFoundException('Questão não encontrada no banco.');
+    await this.updateInWorkspace(userId, id, bankId, dto);
+    return this.questions.findById(userId, id, true);
+  }
+
+  /**
+   * Edição de uma questão de um espaço (banco ou acervo pessoal). Quem chama
+   * confere a permissão; `answerOptional` vale para o acervo pessoal.
+   */
+  async updateInWorkspace(userId: string, id: string, workspaceId: string, dto: Partial<BankQuestionDto>, options: { answerOptional?: boolean; allowTypeChange?: boolean } = {}): Promise<void> {
+    const current = await this.prisma.question.findFirst({ where: { id, workspaceId, parentId: null }, include: EDITOR_INCLUDE });
+    if (!current) throw new NotFoundException('Questão não encontrada.');
     const type = dto.type ?? current.type;
-    if (type !== current.type && current.status === QuestionStatus.PUBLISHED) {
+    if (type !== current.type && current.status === QuestionStatus.PUBLISHED && !options.allowTypeChange) {
       throw new BadRequestException('Para trocar o formato, tire a questão de publicação (volte para revisão).');
     }
 
@@ -377,10 +418,10 @@ export class ExamBankService {
         if (type !== current.type) data.answerData = Prisma.DbNull;
       } else {
         if (type !== current.type) await tx.questionAlternative.deleteMany({ where: { questionId: id } });
-        if (dto.answerData !== undefined) data.answerData = this.answerData(type, dto.answerData) ?? Prisma.DbNull;
+        if (dto.answerData !== undefined) data.answerData = this.answerData(type, dto.answerData, options.answerOptional) ?? Prisma.DbNull;
       }
       if (type === QuestionType.COMPOSITE && dto.parts !== undefined) {
-        await this.syncParts(tx, userId, current, dto.parts);
+        await this.syncParts(tx, userId, current, dto.parts, options.answerOptional);
       }
 
       const merged = { ...current, ...after };
@@ -400,7 +441,6 @@ export class ExamBankService {
         await this.revision(tx, id, userId, QuestionRevisionAction.ANSWER_CHANGED, { answer: { from: 'anterior', to: 'novo' } }, 'Gabarito alterado no editor.');
       }
     });
-    return this.questions.findById(userId, id, true);
   }
 
   /** Envia para revisão, aprova (publica), rejeita (com motivo), arquiva ou volta a rascunho. */
@@ -419,6 +459,18 @@ export class ExamBankService {
       const problems = publishProblems({ ...question, parts });
       if (problems.length) throw new BadRequestException(`Ainda não dá para publicar: ${problems.join(' ')}`);
     }
+    // Contribuição de aluno em análise: a decisão do revisor vale para ela também.
+    const contribution = await this.prisma.questionContribution.findFirst({
+      where: { bankQuestionId: id, status: ContributionStatus.PENDING_REVIEW },
+      select: { id: true, userId: true, questionId: true },
+    });
+    const contributionStatus = contribution ? contributionOutcome(dto.status) : null;
+    if (contribution && dto.status === QuestionStatus.PUBLISHED && !dto.rightsChecked) {
+      throw new BadRequestException('Contribuição de aluno: confirme que conferiu os direitos de publicação antes de aprovar.');
+    }
+    if (contributionStatus === ContributionStatus.NEEDS_CORRECTION && !dto.note?.trim()) {
+      throw new BadRequestException('Explique ao aluno o que precisa ser corrigido.');
+    }
     const now = new Date();
     const reviewed = dto.status === QuestionStatus.PUBLISHED || dto.status === QuestionStatus.REJECTED;
     await this.prisma.$transaction(async (tx) => {
@@ -436,7 +488,21 @@ export class ExamBankService {
         data: { status: dto.status, ...(dto.status === QuestionStatus.PUBLISHED ? { publishedAt: now } : {}) },
       });
       await this.revision(tx, id, userId, QuestionRevisionAction.STATUS_CHANGED, { status: { from: question.status, to: dto.status } }, dto.note?.trim() || null);
+      if (contribution && contributionStatus) {
+        await tx.questionContribution.update({
+          where: { id: contribution.id },
+          data: { status: contributionStatus, reviewerId: userId, reviewedAt: now, reviewNote: dto.note?.trim() || null },
+        });
+      }
     });
+    if (contribution && contributionStatus) {
+      const title = {
+        APPROVED: 'Sua questão foi aprovada e publicada no banco da LUMINA',
+        REJECTED: 'Sua questão não foi aprovada para o banco compartilhado',
+        NEEDS_CORRECTION: 'Sua questão precisa de correção antes de ser publicada',
+      }[contributionStatus as 'APPROVED' | 'REJECTED' | 'NEEDS_CORRECTION'];
+      if (title) await this.notifications?.notify([contribution.userId], { kind: 'QUESTION_CONTRIBUTION', title, body: dto.note?.trim() || null, link: `/app/capturar-questao/acervo/${contribution.questionId}` });
+    }
     return this.questions.findById(userId, id, true);
   }
 
@@ -555,7 +621,12 @@ export class ExamBankService {
     return bank.id;
   }
 
-  private async insertQuestion(tx: Tx, userId: string, bankId: string, dto: BankQuestionDto, action: QuestionRevisionAction): Promise<string> {
+  /**
+   * Grava uma questão nova num espaço (banco central ou acervo pessoal). Quem
+   * chama confere a permissão. `options` ajusta o que a Captura Inteligente
+   * precisa: situação, origem e gabarito opcional (o aluno pode não saber).
+   */
+  async insertQuestion(tx: Tx, userId: string, bankId: string, dto: BankQuestionDto, action: QuestionRevisionAction, options: WriteOptions = {}): Promise<string> {
     const classification = await this.classify(tx, dto);
     const edition = dto.examId ? await this.editionInfo(tx, dto.examId) : null;
     const isMc = dto.type === QuestionType.MULTIPLE_CHOICE;
@@ -563,8 +634,8 @@ export class ExamBankService {
     else if (dto.alternatives?.length) throw new BadRequestException('Só a múltipla escolha tem alternativas.');
     if (dto.type === QuestionType.COMPOSITE && !dto.parts?.length) throw new BadRequestException('Cadastre ao menos um subitem.');
     if (dto.type !== QuestionType.COMPOSITE && dto.parts?.length) throw new BadRequestException('Só a questão com subitens tem subitens.');
-    const answerData = isMc ? null : this.answerData(dto.type, dto.answerData);
-    const sourceType = dto.sourceType ?? (edition ? QuestionSourceType.OFFICIAL : QuestionSourceType.AUTHORED);
+    const answerData = isMc ? null : this.answerData(dto.type, dto.answerData, options.answerOptional);
+    const sourceType = options.sourceType ?? dto.sourceType ?? (edition ? QuestionSourceType.OFFICIAL : QuestionSourceType.AUTHORED);
     const year = edition?.year ?? null;
 
     const question = await tx.question.create({
@@ -572,13 +643,15 @@ export class ExamBankService {
         workspaceId: bankId,
         createdBy: userId,
         type: dto.type,
-        status: QuestionStatus.DRAFT,
+        status: options.status ?? QuestionStatus.DRAFT,
         answerStatus: dto.answerStatus ?? QuestionAnswerStatus.UNVERIFIED,
         answerData: answerData ?? Prisma.DbNull,
         sourceType,
-        sourceName: dto.sourceName?.trim() || edition?.exam || 'Lumina',
+        sourceName: options.sourceName ?? (dto.sourceName?.trim() || edition?.exam || 'Lumina'),
+        sourceId: options.sourceId ?? null,
         sourceUrl: dto.sourceUrl?.trim() || null,
-        license: dto.license?.trim() || null,
+        license: options.license ?? (dto.license?.trim() || null),
+        metadata: options.metadata ?? Prisma.DbNull,
         contentHash: this.hash(dto.stem, dto.alternatives ?? [], classification.subject, classification.topic, year),
         subject: classification.subject,
         subjectId: classification.subjectId,
@@ -595,13 +668,13 @@ export class ExamBankService {
       },
     });
     if (dto.parts?.length) {
-      await this.syncParts(tx, userId, { ...question, parts: [] }, dto.parts);
+      await this.syncParts(tx, userId, { ...question, parts: [] }, dto.parts, options.answerOptional);
     }
     if (dto.paperId) {
       if (!dto.examNumber) throw new BadRequestException('Informe o número da questão no caderno.');
       await this.linkPaper(tx, question.id, dto.paperId, edition?.id ?? null, dto.examNumber, dto.pageNumber ?? 1);
     }
-    await this.revision(tx, question.id, userId, action, null, action === QuestionRevisionAction.IMPORTED ? 'Importada em lote.' : 'Cadastro manual.');
+    await this.revision(tx, question.id, userId, action, null, options.note ?? (action === QuestionRevisionAction.IMPORTED ? 'Importada em lote.' : 'Cadastro manual.'));
     return question.id;
   }
 
@@ -611,6 +684,7 @@ export class ExamBankService {
     userId: string,
     parent: { id: string; workspaceId: string; subject: string; subjectId: string | null; topic: string; topicId: string | null; difficulty: Prisma.QuestionCreateManyInput['difficulty']; exam: string; examId: string | null; year: number | null; examNumber: number | null; sourceType: QuestionSourceType; sourceName: string; status: QuestionStatus; parts: { id: string; partLabel: string | null; status: QuestionStatus }[] },
     parts: BankPartDto[],
+    answerOptional = false,
   ) {
     const labels = parts.map((p) => p.partLabel.toLowerCase());
     if (new Set(labels).size !== labels.length) throw new BadRequestException('Há subitens com o mesmo rótulo.');
@@ -619,7 +693,7 @@ export class ExamBankService {
       const label = part.partLabel.toLowerCase();
       const isMc = part.type === QuestionType.MULTIPLE_CHOICE;
       if (isMc) this.checkAlternatives(part.alternatives ?? []);
-      const answerData = isMc ? null : this.answerData(part.type, part.answerData);
+      const answerData = isMc ? null : this.answerData(part.type, part.answerData, answerOptional);
       const fields = {
         type: part.type,
         stem: part.stem.trim(),
@@ -710,8 +784,10 @@ export class ExamBankService {
     return { id: exam.id, exam: exam.series?.examName ?? exam.name, year: exam.year };
   }
 
-  private answerData(type: QuestionType, raw: unknown): Prisma.InputJsonValue | null {
+  private answerData(type: QuestionType, raw: unknown, optional = false): Prisma.InputJsonValue | null {
     if (raw === undefined && (type === QuestionType.MULTIPLE_CHOICE || type === QuestionType.COMPOSITE)) return null;
+    // No acervo pessoal o gabarito é opcional: sem ele, a questão fica sem correção automática.
+    if (optional && (raw === undefined || raw === null || (typeof raw === 'object' && !Object.keys(raw as object).length))) return null;
     try {
       const parsed = parseAnswerData(type, raw ?? {});
       if (!parsed) return null;

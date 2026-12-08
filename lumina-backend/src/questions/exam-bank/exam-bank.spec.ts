@@ -115,6 +115,7 @@ describe('ExamBankService', () => {
       $transaction: vi.fn((cb: any) => cb(prisma)),
       question: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
       questionRevision: { create: vi.fn() },
+      questionContribution: { findFirst: vi.fn(async () => null), update: vi.fn() },
       examPaper: { findUnique: vi.fn(), update: vi.fn() },
     };
     access = {

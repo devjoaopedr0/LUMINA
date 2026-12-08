@@ -1133,7 +1133,7 @@ describe('QuestionsService', () => {
       expect(JSON.stringify(view)).not.toContain('"correct"');
       expect(view.answerData).toBeUndefined();
       expect(view.provenance).toMatchObject({ board: { shortName: 'FUVEST' }, phase: '1ª fase', application: 'Regular', booklet: 'Prova V', originalNumber: 12, page: 4 });
-      expect(view.assets).toEqual([{ id: 'asset-1', alt: 'Gráfico', url: '/questions/question-1/assets/asset-1' }]);
+      expect(view.assets).toEqual([{ id: 'asset-1', alt: 'Gráfico', kind: 'FIGURE', url: '/questions/question-1/assets/asset-1' }]);
     });
 
     it('a listagem do aluno pede só publicadas e sem subitens', async () => {

@@ -23,8 +23,15 @@ interface GenerationOptions {
   temperature?: number;
   /** Imagem (data URL) anexada à mensagem do usuário — leitura por visão. */
   imageDataUrl?: string;
+  /** Várias imagens (páginas de uma questão), na ordem. Somam-se a imageDataUrl. */
+  images?: string[];
   /** Modelos a tentar, em ordem, no lugar de AI_MODEL + AI_FALLBACK_MODELS. */
   models?: string[];
+}
+
+/** Imagens da geração, na ordem: a única de `imageDataUrl` e depois as de `images`. */
+function imagesOf(options: GenerationOptions): string[] {
+  return [...(options.imageDataUrl ? [options.imageDataUrl] : []), ...(options.images ?? [])];
 }
 
 /** Resultado de uma geração fora da conversa, com o modelo que respondeu. */
@@ -220,6 +227,8 @@ export class AiService {
     system: string;
     prompt: string;
     imageDataUrl?: string;
+    /** Várias imagens, na ordem (ex.: páginas de uma questão capturada). */
+    images?: string[];
     maxTokens?: number;
     timeoutMs?: number;
     temperature?: number;
@@ -233,9 +242,10 @@ export class AiService {
       timeoutMs: params.timeoutMs,
       temperature: params.temperature,
       imageDataUrl: params.imageDataUrl,
+      images: params.images?.length ? params.images : undefined,
       models: params.models?.length ? params.models : undefined,
     };
-    const vision = Boolean(params.imageDataUrl);
+    const vision = imagesOf(options).length > 0;
     const chain = vision ? this.listFromEnv('AI_VISION_MODELS') : options.models ?? [];
     // Qualquer modelo com prefixo de provedor (mesmo o do AI_PROVIDER) vai
     // pela cadeia, que tira o prefixo antes de chamar a API.
@@ -575,10 +585,11 @@ export class AiService {
     /** O provedor conta o raciocínio dentro de max_tokens: tokens de folga. */
     reasoningHeadroom?: number;
   }): Promise<AiChatResponseDto & { model?: string }> {
-    const userContent: ProviderMessage['content'] = params.options.imageDataUrl
+    const images = imagesOf(params.options);
+    const userContent: ProviderMessage['content'] = images.length
       ? [
           { type: 'text', text: params.message.content },
-          { type: 'image_url', image_url: { url: params.options.imageDataUrl } },
+          ...images.map((url) => ({ type: 'image_url' as const, image_url: { url } })),
         ]
       : params.message.content;
     const messages: ProviderMessage[] = [
@@ -705,10 +716,12 @@ export class AiService {
       throw new BadRequestException('ANTHROPIC_API_KEY não configurada no ambiente.');
     }
 
-    const image = options.imageDataUrl?.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
-    const userContent = image
+    const images = imagesOf(options)
+      .map((url) => url.match(/^data:(image\/[a-z+]+);base64,(.+)$/))
+      .filter((match): match is RegExpMatchArray => match !== null);
+    const userContent = images.length
       ? [
-          { type: 'image', source: { type: 'base64', media_type: image[1], data: image[2] } },
+          ...images.map((image) => ({ type: 'image', source: { type: 'base64', media_type: image[1], data: image[2] } })),
           { type: 'text', text: message.content },
         ]
       : message.content;

@@ -86,6 +86,15 @@ export interface QuestionProvenanceView {
   page: number | null;
   sourceUrl: string | null;
   license: string | null;
+  /** Origem declarada por um aluno (captura ou contribuição): nunca verificada. */
+  declared: string | null;
+}
+
+/** A origem que o aluno declarou, guardada nos metadados da questão. */
+function declaredSource(metadata: unknown): string | null {
+  const meta = metadata as { capture?: { description?: unknown }; contribution?: { description?: unknown } } | null;
+  const text = meta?.contribution?.description ?? meta?.capture?.description;
+  return typeof text === 'string' && text.trim() ? text.trim().slice(0, 300) : null;
 }
 
 export function provenanceView(
@@ -94,6 +103,7 @@ export function provenanceView(
     examNumber: number | null;
     sourceUrl?: string | null;
     license?: string | null;
+    metadata?: unknown;
   },
 ): QuestionProvenanceView {
   const origin = originKind(question.sourceType);
@@ -116,6 +126,7 @@ export function provenanceView(
     page: link?.pageNumber ?? null,
     sourceUrl: question.sourceUrl ?? null,
     license: question.license ?? null,
+    declared: declaredSource(question.metadata),
   };
 }
 

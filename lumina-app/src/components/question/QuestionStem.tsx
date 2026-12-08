@@ -6,7 +6,7 @@ import { getAccessToken } from '@/lib/auth';
 import { parseRichText } from '@/lib/rich-text';
 
 /** Imagem da questão: a rota é autenticada, então vira um endereço local do navegador. */
-function AssetImage({ path, alt }: { path: string; alt: string }) {
+export function AssetImage({ path, alt, className = 'max-h-[420px]' }: { path: string; alt: string; className?: string }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -33,7 +33,7 @@ function AssetImage({ path, alt }: { path: string; alt: string }) {
     );
   }
   if (!src) return <span className="block h-32 w-full animate-pulse rounded-xl bg-graphite/5" aria-label={alt || 'Carregando imagem'} />;
-  return <img src={src} alt={alt} className="max-h-[420px] max-w-full rounded-xl border border-surface-line bg-white object-contain" />;
+  return <img src={src} alt={alt} className={`${className} max-w-full rounded-xl border border-surface-line bg-white object-contain`} />;
 }
 
 /**
@@ -45,7 +45,8 @@ export function QuestionStem({ questionId, stem, assets = [], className = '' }: 
   const blocks = useMemo(() => parseRichText(stem), [stem]);
   const cited = useMemo(() => new Set(blocks.flatMap((b) => (b.kind === 'image' && b.src.startsWith('asset:') ? [b.src.slice(6)] : []))), [blocks]);
   const byId = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
-  const rest = assets.filter((a) => !cited.has(a.id));
+  const pages = assets.filter((a) => a.kind === 'ORIGINAL_PAGE');
+  const rest = assets.filter((a) => a.kind !== 'ORIGINAL_PAGE' && !cited.has(a.id));
   const resolveImage = (src: string, alt: string) => {
     if (src.startsWith('asset:')) {
       const asset = byId.get(src.slice(6));
@@ -62,6 +63,16 @@ export function QuestionStem({ questionId, stem, assets = [], className = '' }: 
             <AssetImage key={asset.id} path={asset.url} alt={asset.alt} />
           ))}
         </div>
+      ) : null}
+      {pages.length ? (
+        <details className="mt-3 rounded-xl border border-surface-line bg-white/60 px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-medium text-graphite-600">Foto original ({pages.length === 1 ? '1 página' : `${pages.length} páginas`})</summary>
+          <div className="mt-2 flex flex-col gap-3">
+            {pages.map((asset, i) => (
+              <AssetImage key={asset.id} path={asset.url} alt={asset.alt || `Página ${i + 1} da foto original`} className="max-h-[720px]" />
+            ))}
+          </div>
+        </details>
       ) : null}
     </div>
   );

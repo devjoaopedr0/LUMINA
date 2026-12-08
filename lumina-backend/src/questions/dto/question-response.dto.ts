@@ -72,6 +72,9 @@ export class QuestionAssetDto {
   @ApiProperty({ description: 'Texto alternativo (acessibilidade).' })
   alt: string;
 
+  @ApiProperty({ description: 'FIGURE (figura do enunciado) ou ORIGINAL_PAGE (foto original da captura).' })
+  kind: string;
+
   @ApiProperty({ description: 'Caminho relativo à API.' })
   url: string;
 }
@@ -137,6 +140,9 @@ export class QuestionProvenanceDto {
 
   @ApiProperty({ nullable: true })
   license: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'Origem declarada por um aluno (não verificada).' })
+  declared: string | null;
 }
 
 export class QuestionResponseDto {

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
+  Camera,
   Bookmark,
   CheckCircle2,
   ChevronLeft,
@@ -22,6 +23,8 @@ import { Logo } from "@/components/Logo";
 import { QuestionResolution } from "@/components/QuestionResolution";
 import { QuestionStem } from "@/components/question/QuestionStem";
 import { QuestionProvenance } from "@/components/question/QuestionProvenance";
+import { QuestionSolutions } from "@/components/question/QuestionSolutions";
+import { canAccessPath } from "@/lib/navigation";
 import { TYPE_LABEL, type QuestionType } from "@/lib/question-formats";
 import type { BankBoard } from "@/lib/exam-bank";
 import { EnemSkillBadge, EnemSkillField, useEnemMatrix } from "@/components/EnemSkill";
@@ -708,6 +711,10 @@ function QuestionCard({ question, onEdit, onDelete, showSimilar = true }: Questi
         />
       )}
 
+      <div className="mt-4">
+        <QuestionSolutions questionId={question.id} />
+      </div>
+
       {showSimilar && (
         <div className="mt-5 border-t border-surface-line pt-4">
           {similarItems === null && !similarLoading && !similarError && (
@@ -1026,8 +1033,15 @@ export function QuestionBank() {
                   matéria, conteúdo, dificuldade e origem.
                 </p>
               </div>
+              <div className="flex flex-wrap gap-2">
+                {canAccessPath("/app/capturar-questao", user?.accountType) ? (
+                  <Button variant="outline" onClick={() => navigate("/app/capturar-questao")}>
+                    <Camera className="h-4 w-4" />
+                    Capturar questão
+                  </Button>
+                ) : null}
               {(data?.canManageBank || user?.teacherSubject) && (
-                <div className="flex gap-2">
+                <>
                   {data?.canManageBank ? <Button variant="outline" onClick={() => { setImportOpen(true); setImportError(null); setImportReport(null); }}>
                     <Upload className="h-4 w-4" />
                     Importar arquivo
@@ -1036,8 +1050,9 @@ export function QuestionBank() {
                     <Plus className="h-4 w-4" />
                     Nova questão
                   </Button>
-                </div>
+                </>
               )}
+              </div>
             </div>
 
             {importOpen && data?.canManageBank && (

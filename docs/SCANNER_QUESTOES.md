@@ -1,5 +1,7 @@
 # Scanner de questões (item 18)
 
+> **Substituído pela Captura Inteligente (item 65, `docs/CAPTURA_INTELIGENTE.md`) em 08/12/2026.** A tela antiga saiu do app e `/app/question-scanner` redireciona para `/app/capturar-questao`. As rotas da API descritas abaixo continuam no backend.
+
 > **Status: Implementado (13/11/2026).** A leitura simulada (que devolvia sempre a mesma questão sobre f(x) = 2^x, com confiança sorteada) foi substituída por OCR real com modelo de visão. Validado ponta a ponta com o banco ativo e a IA real.
 
 Rota no app: `/app/question-scanner`.

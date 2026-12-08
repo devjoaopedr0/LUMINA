@@ -1,9 +1,12 @@
 export class ApiError extends Error {
   status: number;
+  /** Corpo da resposta de erro, quando a API manda detalhes (ex.: duplicatas). */
+  data: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, data: unknown = null) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -155,7 +158,7 @@ export function createApiClient(dependencies: ApiClientDependencies) {
       const message = Array.isArray(body?.message)
         ? body.message.join(" ")
         : (body?.message ?? "Não foi possível completar a operação.");
-      throw new ApiError(response.status, message);
+      throw new ApiError(response.status, message, body);
     }
 
     if (response.status === 204) return undefined as T;

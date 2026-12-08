@@ -66,6 +66,7 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   [/^\/app\/listas\/gerar/, ST],
   [/^\/app\/questoes/, STA],
   [/^\/app\/question-scanner/, ST],
+  [/^\/app\/capturar-questao/, ST],
   [/^\/app\/gabarito-inteligente/, STA],
   [/^\/app\/gabarito-scanner/, ST],
   [/^\/app\/provas-antigas/, STA],

@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { BankQuestionEditor } from '@/components/exam-bank/BankQuestionEditor';
 import { QuestionStem } from '@/components/question/QuestionStem';
+import { Moderation } from '@/components/exam-bank/Moderation';
+import { RIGHTS_CONFIRM } from '@/lib/capture';
 import {
   ApiError,
   apiExamBankAnswerKey,
@@ -41,11 +43,13 @@ import {
   type QuestionType,
 } from '@/lib/question-formats';
 
-type Tab = 'painel' | 'catalogo' | 'questoes' | 'duplicatas' | 'importar';
+type Tab = 'painel' | 'catalogo' | 'questoes' | 'contribuicoes' | 'duplicatas' | 'importar';
+
 const TABS: { id: Tab; label: string }[] = [
   { id: 'painel', label: 'Painel' },
   { id: 'catalogo', label: 'Bancas e provas' },
   { id: 'questoes', label: 'Questões e revisão' },
+  { id: 'contribuicoes', label: 'Contribuições e denúncias' },
   { id: 'duplicatas', label: 'Duplicatas' },
   { id: 'importar', label: 'Importar' },
 ];
@@ -304,16 +308,25 @@ function Questions({ boards, onChanged }: { boards: BankBoard[]; onChanged: () =
 
   async function move(question: Question, next: QuestionStatus) {
     let note: string | undefined;
+    const contribution = question.sourceType === 'CONTRIBUTION';
+    let rightsChecked = false;
     if (next === 'REJECTED') {
       note = window.prompt('Por que a questão foi rejeitada?') ?? undefined;
       if (!note?.trim()) return;
+    } else if (contribution && next === 'DRAFT') {
+      note = window.prompt('O que o estudante precisa corrigir?') ?? undefined;
+      if (!note?.trim()) return;
     } else if (next === 'PUBLISHED') {
+      if (contribution) {
+        rightsChecked = window.confirm(RIGHTS_CONFIRM);
+        if (!rightsChecked) return;
+      }
       note = window.prompt('Observação da revisão (opcional):') ?? undefined;
     }
     setBusy(question.id);
     setError('');
     try {
-      await apiExamBankStatus(token, question.id, next, note);
+      await apiExamBankStatus(token, question.id, next, note, rightsChecked);
       load();
       onChanged();
     } catch (e) {
@@ -532,6 +545,7 @@ export function ExamBankAdmin() {
           {tab === 'painel' ? <Panel summary={summary} /> : null}
           {tab === 'catalogo' ? <Catalog boards={boards} reload={reload} /> : null}
           {tab === 'questoes' ? <Questions boards={boards} onChanged={reload} /> : null}
+          {tab === 'contribuicoes' ? <Moderation onChanged={reload} /> : null}
           {tab === 'duplicatas' ? <Duplicates onChanged={reload} /> : null}
           {tab === 'importar' ? <Import onChanged={reload} /> : null}
         </div>

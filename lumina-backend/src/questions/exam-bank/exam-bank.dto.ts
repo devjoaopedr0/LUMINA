@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { QuestionAnswerStatus, QuestionDifficulty, QuestionSourceType, QuestionStatus, QuestionType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   ArrayMaxSize,
   IsArray,
   IsDateString,
@@ -354,6 +355,11 @@ export class StatusChangeDto {
   @IsString()
   @MaxLength(2000)
   note?: string;
+
+  @ApiPropertyOptional({ description: 'Contribuição de aluno: o revisor conferiu que a LUMINA pode publicar o conteúdo.' })
+  @IsOptional()
+  @IsBoolean()
+  rightsChecked?: boolean;
 }
 
 export class MergeDto {

@@ -91,7 +91,7 @@ describe('tarefas automáticas', () => {
     const outbox = run();
     const groups = broken ? { sweep: vi.fn().mockRejectedValue(new Error('x')) } : sweep();
     const limits = { take: vi.fn(async (key: string) => take(key)), cleanup: vi.fn() };
-    const jobs = new JobsService(limits as never, emails as never, outbox as never, run() as never, run() as never, groups as never, sweep() as never, { cleanup: vi.fn() } as never);
+    const jobs = new JobsService(limits as never, emails as never, outbox as never, run() as never, run() as never, groups as never, sweep() as never, { cleanup: vi.fn() } as never, { cleanup: vi.fn() } as never);
     return { jobs, emails, outbox, limits };
   };
 
@@ -105,7 +105,7 @@ describe('tarefas automáticas', () => {
   it('a falha de uma não impede as outras', async () => {
     const result = await build(() => ({ allowed: true, count: 1 }), true).jobs.runDue();
     expect(result.failed).toEqual(['group-rooms']);
-    expect(result.ran).toHaveLength(6);
+    expect(result.ran).toHaveLength(7);
   });
 
   it('sem o banco, nada roda (outra instância poderia estar rodando)', async () => {
@@ -126,9 +126,9 @@ describe('tarefas automáticas', () => {
     expect(emails.onQueued).toBeTypeOf('function');
     jobs.onRequest(0);
     jobs.onRequest(29_000);
-    await vi.waitFor(() => expect(limits.take).toHaveBeenCalledTimes(7));
+    await vi.waitFor(() => expect(limits.take).toHaveBeenCalledTimes(8));
     jobs.onRequest(30_000);
-    await vi.waitFor(() => expect(limits.take).toHaveBeenCalledTimes(14));
+    await vi.waitFor(() => expect(limits.take).toHaveBeenCalledTimes(16));
   });
 
   it('a rota exige o segredo e fica fechada sem ele', () => {

@@ -41,7 +41,8 @@ const MentalMath = lazy(() => import("@/pages/MentalMath").then((m) => ({ defaul
 const Essays = lazy(() => import("@/pages/Essays").then((m) => ({ default: m.Essays })));
 const Simulations = lazy(() => import("@/pages/Simulations").then((m) => ({ default: m.Simulations })));
 const AdaptiveSimulation = lazy(() => import("@/pages/AdaptiveSimulation").then((m) => ({ default: m.AdaptiveSimulation })));
-const QuestionScanner = lazy(() => import("@/pages/QuestionScanner").then((m) => ({ default: m.QuestionScanner })));
+const QuestionCapture = lazy(() => import("@/pages/QuestionCapture").then((m) => ({ default: m.QuestionCapture })));
+const MyQuestions = lazy(() => import("@/pages/MyQuestions").then((m) => ({ default: m.MyQuestions })));
 const PastExams = lazy(() => import("@/pages/PastExams").then((m) => ({ default: m.PastExams })));
 const FormulaNotebook = lazy(() => import("@/pages/FormulaNotebook").then((m) => ({ default: m.FormulaNotebook })));
 const RepertoireNotebook = lazy(() => import("@/pages/RepertoireNotebook").then((m) => ({ default: m.RepertoireNotebook })));
@@ -95,7 +96,12 @@ function App() {
         <Route path="/app/turmas/convite/:token" element={<ProtectedRoute><ClassInvite /></ProtectedRoute>} />
         <Route path="/app/simulados" element={<ProtectedRoute><Simulations /></ProtectedRoute>} />
         <Route path="/app/simulados/adaptativo" element={<ProtectedRoute><AdaptiveSimulation /></ProtectedRoute>} />
-        <Route path="/app/question-scanner" element={<ProtectedRoute><QuestionScanner /></ProtectedRoute>} />
+        {/* O scanner antigo virou a Captura Inteligente. */}
+        <Route path="/app/question-scanner" element={<Navigate to="/app/capturar-questao" replace />} />
+        <Route path="/app/capturar-questao" element={<ProtectedRoute><QuestionCapture /></ProtectedRoute>} />
+        <Route path="/app/capturar-questao/acervo" element={<ProtectedRoute><MyQuestions /></ProtectedRoute>} />
+        <Route path="/app/capturar-questao/acervo/:questionId" element={<ProtectedRoute><MyQuestions /></ProtectedRoute>} />
+        <Route path="/app/capturar-questao/:captureId" element={<ProtectedRoute><QuestionCapture /></ProtectedRoute>} />
         <Route path="/app/redacoes" element={<ProtectedRoute><Essays /></ProtectedRoute>} />
         <Route path="/app/redacoes/:id" element={<ProtectedRoute><Essays /></ProtectedRoute>} />
         <Route path="/app/redacoes/:id/revisao" element={<ProtectedRoute><EssayReviewWorkspacePage /></ProtectedRoute>} />

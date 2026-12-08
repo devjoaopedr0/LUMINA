@@ -36,6 +36,7 @@ export function QuestionProvenance({ question }: { question: Question }) {
         {p.originLabel}
       </span>
       {where.length ? <span className="text-graphite-500">{where.join(' · ')}</span> : null}
+      {p.declared ? <span className="text-graphite-500" title="Informação dada por quem enviou a questão; a LUMINA não verificou.">{p.declared}</span> : null}
       {question.typeLabel && question.type !== 'MULTIPLE_CHOICE' ? (
         <span className="rounded-full bg-graphite/5 px-2.5 py-0.5 font-medium text-graphite-600">{question.typeLabel}</span>
       ) : null}

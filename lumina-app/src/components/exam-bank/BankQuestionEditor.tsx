@@ -108,7 +108,8 @@ function formFrom(q: Question): BankQuestionForm {
   };
 }
 
-function AlternativesEditor({ value, onChange }: { value: AlternativeForm[]; onChange: (v: AlternativeForm[]) => void }) {
+/** noKey: sem marcar a correta (o aluno não sabe o gabarito). */
+export function AlternativesEditor({ value, onChange, noKey = false }: { value: AlternativeForm[]; onChange: (v: AlternativeForm[]) => void; noKey?: boolean }) {
   const set = (i: number, patch: Partial<AlternativeForm>) => onChange(value.map((a, k) => (k === i ? { ...a, ...patch } : patch.isCorrect ? { ...a, isCorrect: false } : a)));
   return (
     <div className="flex flex-col gap-2">
@@ -116,7 +117,7 @@ function AlternativesEditor({ value, onChange }: { value: AlternativeForm[]; onC
         <div key={i} className="rounded-xl border border-surface-line p-2">
           <div className="flex items-start gap-2">
             <label className="mt-2 flex items-center gap-1 text-xs font-bold">
-              <input type="radio" checked={alt.isCorrect} onChange={() => set(i, { isCorrect: true })} aria-label={`Alternativa ${positionLetter(i + 1)} correta`} />
+              {noKey ? null : <input type="radio" checked={alt.isCorrect} onChange={() => set(i, { isCorrect: true })} aria-label={`Alternativa ${positionLetter(i + 1)} correta`} />}
               {positionLetter(i + 1)}
             </label>
             <textarea className={`${input} min-h-[42px]`} rows={1} value={alt.text} onChange={(e) => set(i, { text: e.target.value })} placeholder="Texto da alternativa" />
@@ -124,7 +125,7 @@ function AlternativesEditor({ value, onChange }: { value: AlternativeForm[]; onC
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
-          <input className={`${input} mt-1 text-xs`} value={alt.explanation} onChange={(e) => set(i, { explanation: e.target.value })} placeholder="Por que está errada (opcional, aparece só depois da resposta)" />
+          {noKey ? null : <input className={`${input} mt-1 text-xs`} value={alt.explanation} onChange={(e) => set(i, { explanation: e.target.value })} placeholder="Por que está errada (opcional, aparece só depois da resposta)" />}
         </div>
       ))}
       {value.length < 6 ? (
@@ -137,7 +138,8 @@ function AlternativesEditor({ value, onChange }: { value: AlternativeForm[]; onC
   );
 }
 
-function AnswerFields({ type, value, onChange }: { type: QuestionType; value: AnswerEditor; onChange: (v: AnswerEditor) => void }) {
+/** noKey: só o texto das afirmações e proposições, sem V/F nem marcação. */
+export function AnswerFields({ type, value, onChange, noKey = false }: { type: QuestionType; value: AnswerEditor; onChange: (v: AnswerEditor) => void; noKey?: boolean }) {
   const set = (patch: Partial<AnswerEditor>) => onChange({ ...value, ...patch });
   switch (type) {
     case 'TRUE_FALSE':
@@ -147,10 +149,10 @@ function AnswerFields({ type, value, onChange }: { type: QuestionType; value: An
             <div key={i} className="flex items-start gap-2">
               <input className={`${input} w-14`} value={s.label} onChange={(e) => set({ statements: value.statements.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)) })} aria-label="Rótulo" />
               <textarea className={input} rows={1} value={s.text} onChange={(e) => set({ statements: value.statements.map((x, k) => (k === i ? { ...x, text: e.target.value } : x)) })} placeholder="Afirmação" />
-              <select className={`${input} w-24`} value={s.correct ? 'V' : 'F'} onChange={(e) => set({ statements: value.statements.map((x, k) => (k === i ? { ...x, correct: e.target.value === 'V' } : x)) })} aria-label="Gabarito">
+              {noKey ? null : <select className={`${input} w-24`} value={s.correct ? 'V' : 'F'} onChange={(e) => set({ statements: value.statements.map((x, k) => (k === i ? { ...x, correct: e.target.value === 'V' } : x)) })} aria-label="Gabarito">
                 <option value="V">V</option>
                 <option value="F">F</option>
-              </select>
+              </select>}
               <button type="button" className="mt-2 text-graphite-400 hover:text-alert" onClick={() => set({ statements: value.statements.filter((_, k) => k !== i) })} aria-label="Remover afirmação" disabled={value.statements.length <= 2}>
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -169,10 +171,10 @@ function AnswerFields({ type, value, onChange }: { type: QuestionType; value: An
             <div key={i} className="flex items-start gap-2">
               <span className="mt-2 w-8 text-xs font-bold">{twoDigits(2 ** i)}</span>
               <textarea className={input} rows={1} value={p.text} onChange={(e) => set({ propositions: value.propositions.map((x, k) => (k === i ? { ...x, text: e.target.value } : x)) })} placeholder="Proposição" />
-              <label className="mt-2 flex items-center gap-1 text-xs">
+              {noKey ? null : <label className="mt-2 flex items-center gap-1 text-xs">
                 <input type="checkbox" checked={p.correct} onChange={(e) => set({ propositions: value.propositions.map((x, k) => (k === i ? { ...x, correct: e.target.checked } : x)) })} />
                 Correta
-              </label>
+              </label>}
               <button type="button" className="mt-2 text-graphite-400 hover:text-alert" onClick={() => set({ propositions: value.propositions.filter((_, k) => k !== i) })} aria-label="Remover proposição" disabled={value.propositions.length <= 2}>
                 <Trash2 className="h-4 w-4" />
               </button>
