@@ -1,0 +1,124 @@
+# Importação de provas em PDF e questões geradas pela LuminIA
+
+Implementado em 08/12/2026, na branch `codex/importacao-provas`. A base é o [Banco Multibancas](BANCO_MULTIBANCAS.md): banca → exame → edição → aplicação → fase → caderno.
+
+## Decisões do usuário (08/12/2026)
+
+- Quem importa as provas é a equipe do banco: permissão `QUESTION_MANAGE` ou conta `ADMIN`.
+- As questões "no estilo de" são geradas pela própria LuminIA. Depois entram os professores parceiros, com origem `PARTNER`.
+- Uma questão gerada é **publicada direto** quando passa nas conferências automáticas. Não espera revisão humana.
+- Para o aluno, a origem aparece como **"Gerada pela LuminIA · estilo FUVEST"**. Nunca aparece como "previsão" nem como prova oficial.
+
+## Parte 1: importar prova em PDF
+
+Caminho: **Banco Multibancas → Bancas e provas → edição → caderno → "Importar PDF"**. A tela fica em `/app/banco-multibancas/provas/:paperId`.
+
+1. **PDF.** A equipe escolhe o PDF oficial e informa o link de onde ele veio.
+   - O navegador transforma cada página em JPEG (1400 px de largura) com o `pdfjs-dist` e extrai o texto.
+   - Cada página vai para a API numa chamada separada. O PDF inteiro nunca passa pela API, porque a Vercel recusa envios acima de 4,5 MB.
+   - As imagens ficam no Supabase Storage, em `exam-papers/<caderno>/page-NNN.jpg`. A coluna `exam_paper_pages.image_url` guarda o endereço como `storage:<chave>`.
+   - Se a importação parar no meio, basta escolher o mesmo PDF: só são enviadas as páginas que faltam.
+2. **Leitura.** A LuminIA lê uma página por chamada, junto com a anterior e a seguinte, recebendo a imagem e o texto do PDF.
+   - Entram só as questões que **começam** na página atual.
+   - A página anterior serve para pegar o texto de apoio compartilhado ("Texto para as questões 3 e 4").
+   - A página seguinte serve para completar a questão que continua nela.
+   - Como cada leitura é independente, a tela lê duas páginas ao mesmo tempo, dá para repetir uma página e a importação retoma de onde parou.
+   - A situação de cada página fica em `exam_paper_pages.read_status`: `PENDING`, `READING`, `DONE` ou `FAILED`.
+   - Uma leitura parada há mais de 6 minutos pode ser refeita.
+3. **Rascunhos.** Cada questão vira um rascunho `OFFICIAL` ligado ao caderno, com o número e a página.
+   - Passa pela mesma conferência da Captura Inteligente: transcreve sem resolver, nunca marca resposta e usa `[ilegível]` no que não dá para ler.
+   - Somatório e V/F sem gabarito entram como discursiva, com as proposições no enunciado.
+   - Uma página lida de novo **só substitui o rascunho que ninguém editou**: sem revisão além da importação, ainda em rascunho e sem tentativas de alunos.
+4. **Figuras.** A leitura indica uma caixa para cada figura, em frações da página.
+   - O recorte abre já marcado, com uma folga de 3%, porque a caixa da IA costuma cortar legendas.
+   - A equipe confirma ou ajusta o recorte.
+   - A figura entra no lugar do marcador `[Figura N]` no enunciado.
+5. **Gabarito oficial.** A equipe cola o gabarito ou envia o PDF ou a foto dele para a LuminIA ler.
+   - A leitura não grava nada: a equipe confere antes de aplicar.
+   - Ao aplicar, a questão **ainda sem resposta** recebe a alternativa oficial e o gabarito fica como `OFFICIAL`.
+   - A questão que já tem uma resposta diferente fica `DISPUTED`. Nada é trocado sozinho.
+6. **Revisão.** O botão "Enviar para revisão" manda para a fila os rascunhos com resposta e sem figura pendente.
+   - Nada chega ao aluno sem a aprovação na fila "Questões e revisão".
+   - Com o caderno publicado, as páginas importadas aparecem em "Provas antigas" pela rota autenticada `GET /exam-papers/:id/pages/:n/image`.
+
+### Teste com a IA real (08/12/2026)
+
+A leitura foi testada na página 3 do ENEM 2024, 2º dia, caderno azul, com o `gemini-3.5-flash-lite`:
+- quatro questões (94 a 97) lidas em 12 s;
+- texto de apoio com a fonte, fórmulas em LaTeX, cinco alternativas e as figuras com a caixa;
+- as caixas saem aproximadas, por isso o recorte é confirmado pela equipe.
+
+### Teste no navegador (08/12/2026)
+
+Feito com a conta admin (`admin.teste`) e o mesmo caderno, inteiro (32 páginas), mais o gabarito oficial do INEP. O teste levou às decisões e correções abaixo.
+
+- **Quem gerencia o banco central.** O app abre o Banco Multibancas para contas do tipo admin, mas a API só aceitava membros do workspace do banco. Decisão do usuário: **conta ADMIN gerencia o banco central** sem precisar ser membro (`QuestionAccessService.isBankAdmin`). Nos outros espaços, continua valendo só o cargo.
+- **Tamanho do envio.** As rotas de página, figura e leitura do gabarito entraram em `LARGE_BODY_ROUTES` (`src/common/large-bodies.ts`). Sem isso, a API recusava a página com 413.
+- **LaTeX na resposta da IA.** Na página 20, a IA escreveu `\%` com uma barra só, que não é escape válido em JSON, e a leitura falhava sempre. `extractJson` agora dobra só as barras inválidas e tenta de novo (`repairInvalidEscapes`).
+- **Gabarito em PDF com texto: sem IA.** Gabarito oficial em PDF tem texto. O navegador tira dele os pares "91 B" (`answerKeyFromPdfText`), só com os números do caderno. Questão com duas respostas, como inglês e espanhol lado a lado, fica para a equipe conferir. Se o texto não cobre nem metade do caderno (PDF escaneado), a leitura vai para a IA.
+- **Gabarito pela IA: posições, não letras.** O Gemini bloqueava a resposta por "recitação" (`finish_reason=RECITATION`), porque copiar o quadro de um gabarito público repete um texto da internet. A IA agora devolve pares `[número, posição]`, com A=1 … E=5 e anulada=0. No teste, acertou as 90 respostas. O registro de resposta vazia passou a mostrar o motivo.
+- **Aplicar o gabarito.** Com o banco remoto, as ~200 escritas de um caderno de 90 questões passavam dos 5 s padrão da transação, e tudo voltava atrás. A transação agora tem 60 s e continua sendo tudo ou nada.
+- **Tela.** A página não fica mais presa em "Lendo…" se a conexão cair. Questão já publicada aparece como "mantida", não como "editada pela equipe".
+
+O teste também revelou um problema nos dados antigos: as 79 questões ligadas ao caderno azul eram do caderno 5, com a numeração dele. Correção e números em `docs/revisao/religacao-enem-2024-d2.md`. Resultado final no azul: 90 questões ligadas, gabarito com 78 conferidas, 0 divergentes, 8 preenchidas e a 129 anulada.
+
+## Parte 2: questões geradas pela LuminIA
+
+Caminho: **Banco Multibancas → "Gerar com a LuminIA"**.
+
+1. **Assuntos mais cobrados.** A tela conta as questões oficiais do exame nos últimos 3, 5 ou 10 anos, por disciplina e por assunto (`GET /exam-bank/series/:id/trends`). A contagem cresce com as provas importadas.
+2. **Geração.** A equipe escolhe a disciplina, o assunto (opcional), a dificuldade e a quantidade, de 1 a 5.
+   - Até 3 questões reais do exame entram no pedido, **só como referência de estilo**.
+   - O pedido manda não copiar nem parafrasear essas questões.
+   - Também proíbe citar autores, livros ou sites reais e apresentar a questão como previsão.
+3. **Conferências.** Cada questão gerada precisa passar por todas antes de ser publicada:
+   - formato: enunciado, alternativas no mesmo número que o exame usa, uma correta e a resolução;
+   - nenhuma menção a "previsão" ou "vai cair";
+   - **segunda leitura:** outra chamada resolve a questão sem o gabarito e precisa chegar à mesma alternativa, sem apontar defeito e com confiança de pelo menos 0,7;
+   - **semelhança:** comparação com as questões oficiais da disciplina e com as já geradas (trigramas de palavras, Jaccard), recusada a partir de 0,35;
+   - a mesma regra de publicação do banco (`publishProblems`).
+4. **Publicação.** A questão que passa é gravada com origem `GENERATED`, `sourceName` "LuminIA", sem edição nem caderno, e publicada.
+   - Os metadados guardam o exame de estilo, os modelos, a confiança, a semelhança máxima e as questões usadas como exemplo.
+   - O histórico registra a publicação com o motivo.
+   - A que não passa é descartada e aparece na tela com o motivo.
+
+## Custo da IA
+
+Duas funções novas aparecem no relatório de custo: `EXAM_IMPORT` (leitura das páginas e do gabarito) e `QUESTION_GENERATION` (geração e segunda leitura). Elas não contam na cota do plano do aluno, porque só a equipe usa.
+
+## API
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /exam-bank/papers/:id/import` | Situação: páginas, questões encontradas, figuras e gabarito. |
+| `POST /exam-bank/papers/:id/import` | Começa a importação: número de páginas, link oficial, nome do arquivo. |
+| `PUT /exam-bank/papers/:id/pages/:n` | Imagem (JPEG) e texto de uma página. |
+| `GET /exam-bank/papers/:id/pages/:n/image` | Imagem da página, para a equipe. |
+| `POST /exam-bank/papers/:id/pages/:n/read` | A LuminIA lê a página e grava os rascunhos. |
+| `POST /exam-bank/papers/:id/questions/:number/figures` | Figura recortada: entra no lugar de `[Figura N]`. |
+| `POST /exam-bank/papers/:id/answer-key/read` | Lê o gabarito em imagem, até 3 páginas. Não grava. |
+| `POST /exam-bank/papers/:id/answer-key` | Já existia: aplica o gabarito e agora também preenche a resposta que faltava (`filled`). |
+| `GET /exam-bank/series/:id/trends?years=5` | Assuntos mais cobrados. |
+| `POST /exam-bank/generate` | Gera, confere e publica. |
+| `GET /exam-papers/:id/pages/:n/image` | Página importada de prova publicada, para quem está logado. |
+
+## Código
+
+- Backend: `lumina-backend/src/questions/exam-import/`.
+  - `exam-page-schema.ts`: pedido e conferência da leitura de página e do gabarito.
+  - `question-generation.schema.ts`: assuntos, pedido, conferência e motivos de recusa.
+  - Os serviços e o controller ficam na mesma pasta.
+- Migration `20261210120000_importacao_provas`: só acrescenta `read_status`, `read_error`, `read_json` e `read_at` em `exam_paper_pages`. Aplicada em 08/12/2026.
+- App:
+  - `pages/ExamImport.tsx`;
+  - `components/exam-bank/QuestionGenerator.tsx`;
+  - `lib/exam-import.ts`, com as regras testadas em `test/importacao-provas.check.ts`;
+  - `lib/pdf-pages.ts`, que carrega o pdfjs só nessa tela.
+
+## Pendente
+
+- **Alternativas em imagem.** Questões cujas alternativas são gráficos ou esquemas (no azul de 2024: 131, 161 e 174) entram como discursivas, sem alternativas. Falta a leitura devolver as alternativas como figuras, com caixa, para a equipe recortar.
+- No azul de 2024: recortar as figuras pendentes e enviar os 15 rascunhos para revisão.
+- Caderno 5 do ENEM 2024 (rascunho): conferir os 4 pares duplicados com o PDF dele e importar as 11 que faltam.
+- Teste no navegador da geração de questões ("Gerar com a LuminIA").
+- Professores parceiros (`PARTNER`): ficam para uma etapa seguinte.

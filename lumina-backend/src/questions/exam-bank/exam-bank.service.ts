@@ -81,6 +81,9 @@ const EDITOR_INCLUDE = {
   examPaperQuestions: { select: { id: true, paperId: true, number: true, pageNumber: true } },
 } satisfies Prisma.QuestionInclude;
 
+/** Gabarito do caderno inteiro numa transação só (veja applyAnswerKey). */
+const ANSWER_KEY_TX_OPTIONS = { maxWait: 10_000, timeout: 60_000 };
+
 /**
  * Banco Multibancas (docs/BANCO_MULTIBANCAS.md): bancas, exames, edições,
  * aplicações, fases e cadernos; cadastro de questões em qualquer formato;
@@ -281,7 +284,8 @@ export class ExamBankService {
   /**
    * Gabarito oficial de um caderno de múltipla escolha. Grava no caderno e
    * confere as questões ligadas a ele: igual → gabarito OFICIAL; diferente
-   * ou anulada → CONTESTADO, para revisão. Nada é trocado sozinho.
+   * ou anulada → CONTESTADO, para revisão. Nada é trocado sozinho: só a
+   * questão ainda sem resposta (lida do PDF) recebe a alternativa oficial.
    */
   async applyAnswerKey(userId: string, paperId: string, dto: OfficialAnswerKeyDto) {
     await this.bankId(userId);
@@ -306,7 +310,7 @@ export class ExamBankService {
     if (invalid.length) throw new BadRequestException(`Respostas inválidas nas questões: ${invalid.slice(0, 20).join(', ')}.`);
     if (!Object.keys(key).length) throw new BadRequestException('O gabarito está vazio.');
 
-    const report = { saved: Object.keys(key).length, confirmed: [] as number[], disputed: [] as number[], annulled: [] as number[], withoutQuestion: [] as number[] };
+    const report = { saved: Object.keys(key).length, confirmed: [] as number[], filled: [] as number[], disputed: [] as number[], annulled: [] as number[], withoutQuestion: [] as number[] };
     const linked = new Map(paper.questions.map((link) => [link.number, link.question]));
     await this.prisma.$transaction(async (tx) => {
       const previous = (paper.gabaritoJson ?? {}) as Record<string, number | null>;
@@ -320,6 +324,15 @@ export class ExamBankService {
         }
         if (question.type !== QuestionType.MULTIPLE_CHOICE) continue;
         const correct = question.alternatives.find((a) => a.isCorrect)?.position ?? null;
+        // Questão lida do PDF ainda sem resposta: o gabarito oficial preenche (não é troca).
+        if (correct === null && position !== null && question.alternatives.some((a) => a.position === position)) {
+          await tx.questionAlternative.updateMany({ where: { questionId: question.id, position }, data: { isCorrect: true } });
+          await tx.question.update({ where: { id: question.id }, data: { answerStatus: QuestionAnswerStatus.OFFICIAL } });
+          await this.revision(tx, question.id, userId, QuestionRevisionAction.ANSWER_CHANGED, { correct: { from: null, to: position } }, `Resposta preenchida pelo gabarito oficial: ${String.fromCharCode(64 + position)}.`);
+          report.confirmed.push(number);
+          report.filled.push(number);
+          continue;
+        }
         const next = position === null ? QuestionAnswerStatus.DISPUTED : correct === position ? QuestionAnswerStatus.OFFICIAL : QuestionAnswerStatus.DISPUTED;
         if (position === null) report.annulled.push(number);
         else if (next === QuestionAnswerStatus.OFFICIAL) report.confirmed.push(number);
@@ -329,7 +342,9 @@ export class ExamBankService {
         await this.revision(tx, question.id, userId, QuestionRevisionAction.ANSWER_CHANGED, { answerStatus: { from: question.answerStatus, to: next } },
           position === null ? 'Questão anulada no gabarito oficial.' : next === QuestionAnswerStatus.DISPUTED ? `Gabarito oficial marca ${String.fromCharCode(64 + position)}; o cadastro marca ${correct ? String.fromCharCode(64 + correct) : 'nenhuma'}.` : 'Conferida com o gabarito oficial.');
       }
-    });
+      // Caderno inteiro (90 questões no ENEM) são ~200 escritas: os 5 s padrão
+      // não bastam com o banco remoto. Tudo ou nada continua valendo.
+    }, ANSWER_KEY_TX_OPTIONS);
     return report;
   }
 
@@ -614,7 +629,8 @@ export class ExamBankService {
   // Internos
   // ---------------------------------------------------------------------------
 
-  private async bankId(userId: string): Promise<string> {
+  /** Banco central, conferindo se o usuário pode gerenciá-lo. */
+  async bankId(userId: string): Promise<string> {
     const bank = await this.access.getBankWorkspace();
     if (!bank) throw new NotFoundException('Banco central de questões não encontrado.');
     await this.access.assertCanManage(userId, bank.id);

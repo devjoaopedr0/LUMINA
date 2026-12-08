@@ -685,7 +685,7 @@ export class AiService {
         // Resposta 200 sem texto: o modelo gastou o orçamento com raciocínio
         // (finish_reason "length") ou devolveu null. Conta como falha.
         lastError = `resposta vazia (finish_reason=${data.choices?.[0]?.finish_reason ?? 'desconhecido'})`;
-        this.logger.warn(`${params.providerName} ${model} devolveu vazio; tentando o proximo modelo.`);
+        this.logger.warn(`${params.providerName} ${model} devolveu vazio (${lastError}); tentando o proximo modelo.`);
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
         this.logger.warn(

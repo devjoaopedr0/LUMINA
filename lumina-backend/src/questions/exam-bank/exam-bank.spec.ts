@@ -115,6 +115,7 @@ describe('ExamBankService', () => {
       $transaction: vi.fn((cb: any) => cb(prisma)),
       question: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
       questionRevision: { create: vi.fn() },
+      questionAlternative: { updateMany: vi.fn() },
       questionContribution: { findFirst: vi.fn(async () => null), update: vi.fn() },
       examPaper: { findUnique: vi.fn(), update: vi.fn() },
     };
@@ -167,14 +168,19 @@ describe('ExamBankService', () => {
         { number: 1, question: mc('q-1', 3) },
         { number: 2, question: mc('q-2', 1) },
         { number: 3, question: mc('q-3', 2) },
+        // Lida do PDF, ainda sem resposta: o gabarito oficial preenche.
+        { number: 5, question: mc('q-5', 0) },
       ],
     });
-    const report = await service.applyAnswerKey('admin', 'paper-1', { answers: { '1': 'C', '2': 'B', '3': 'X', '4': 'A' } });
-    expect(report).toEqual({ saved: 4, confirmed: [1], disputed: [2], annulled: [3], withoutQuestion: [4] });
-    expect(prisma.examPaper.update).toHaveBeenCalledWith({ where: { id: 'paper-1' }, data: { gabaritoJson: { '1': 3, '2': 2, '3': null, '4': 1 } } });
+    const report = await service.applyAnswerKey('admin', 'paper-1', { answers: { '1': 'C', '2': 'B', '3': 'X', '4': 'A', '5': 'D' } });
+    expect(report).toEqual({ saved: 5, confirmed: [1, 5], filled: [5], disputed: [2], annulled: [3], withoutQuestion: [4] });
+    expect(prisma.examPaper.update).toHaveBeenCalledWith({ where: { id: 'paper-1' }, data: { gabaritoJson: { '1': 3, '2': 2, '3': null, '4': 1, '5': 4 } } });
+    expect(prisma.questionAlternative.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.questionAlternative.updateMany).toHaveBeenCalledWith({ where: { questionId: 'q-5', position: 4 }, data: { isCorrect: true } });
+    expect(prisma.question.update).toHaveBeenCalledWith({ where: { id: 'q-5' }, data: { answerStatus: 'OFFICIAL' } });
     expect(prisma.question.update).toHaveBeenCalledWith({ where: { id: 'q-1' }, data: { answerStatus: 'OFFICIAL' } });
     expect(prisma.question.update).toHaveBeenCalledWith({ where: { id: 'q-2' }, data: { answerStatus: 'DISPUTED' } });
-    // a alternativa correta nunca é trocada automaticamente
+    // a alternativa correta já marcada nunca é trocada automaticamente
     expect(prisma.question.update.mock.calls.every(([arg]: any) => !('alternatives' in arg.data))).toBe(true);
   });
 

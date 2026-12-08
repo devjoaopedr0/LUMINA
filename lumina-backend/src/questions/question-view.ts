@@ -52,7 +52,7 @@ export const ORIGIN_LABEL: Record<QuestionOriginKind, string> = {
   AUTHORED: 'Autoral da Lumina',
   LICENSED: 'Licenciada',
   CONTRIBUTION: 'Contribuição não verificada',
-  GENERATED: 'Gerada por IA',
+  GENERATED: 'Gerada pela LuminIA',
   IMPORTED: 'Importada, aguardando verificação',
 };
 
@@ -88,6 +88,14 @@ export interface QuestionProvenanceView {
   license: string | null;
   /** Origem declarada por um aluno (captura ou contribuição): nunca verificada. */
   declared: string | null;
+  /** Questão gerada pela LuminIA: exame de referência de estilo ("estilo FUVEST"). Nunca é a prova. */
+  style: string | null;
+}
+
+/** Exame que serviu de estilo para a questão gerada pela LuminIA. */
+function styleOf(metadata: unknown): string | null {
+  const name = (metadata as { generated?: { styleOf?: { name?: unknown } } } | null)?.generated?.styleOf?.name;
+  return typeof name === 'string' && name.trim() ? `estilo ${name.trim()}`.slice(0, 80) : null;
 }
 
 /** A origem que o aluno declarou, guardada nos metadados da questão. */
@@ -127,6 +135,7 @@ export function provenanceView(
     sourceUrl: question.sourceUrl ?? null,
     license: question.license ?? null,
     declared: declaredSource(question.metadata),
+    style: styleOf(question.metadata),
   };
 }
 

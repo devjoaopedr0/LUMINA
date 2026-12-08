@@ -60,7 +60,19 @@ describe('Provas antigas no catálogo (item 19)', () => {
     expect(db.examPaperPage.findMany).toHaveBeenCalledWith({
       where: { paperId: 'paper-1' },
       orderBy: { pageNumber: 'asc' },
+      // A leitura da importação de PDF é só da equipe.
+      omit: { readJson: true, readError: true, readStatus: true, readAt: true },
     });
+
+    // Página importada de PDF (armazenamento privado): o app busca pela rota autenticada.
+    db.examPaperPage.findMany.mockResolvedValueOnce([
+      { pageNumber: 2, imageUrl: 'storage:exam-papers/paper-1/page-002.jpg' },
+      { pageNumber: 3, imageUrl: 'https://exemplo.org/p3.png' },
+    ]);
+    await expect(service.getExamPaperPages('aluno', 'paper-1')).resolves.toEqual([
+      { pageNumber: 2, imageUrl: '/exam-papers/paper-1/pages/2/image' },
+      { pageNumber: 3, imageUrl: 'https://exemplo.org/p3.png' },
+    ]);
 
     const rows = await service.getExamPaperQuestions('aluno', 'paper-1');
     // Achata `question.subject` para o frontend não precisar navegar a relação.

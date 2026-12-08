@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import {
   ApiBearerAuth,
@@ -125,6 +125,14 @@ export class QuestionCatalogController {
   @ApiResponse({ status: 404, description: 'Prova não encontrada ou não publicada.' })
   getExamPaperPages(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) {
     return this.catalogService.getExamPaperPages(user.id, id);
+  }
+
+  @Get('exam-papers/:id/pages/:pageNumber/image')
+  @ApiOperation({ summary: 'Imagem de uma página de prova importada de PDF.' })
+  @Header('Content-Type', 'image/jpeg')
+  @Header('Cache-Control', 'private, max-age=3600')
+  async getExamPaperPageImage(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Param('pageNumber', ParseIntPipe) pageNumber: number) {
+    return new StreamableFile(await this.catalogService.getExamPaperPageImage(user.id, id, pageNumber));
   }
 
   @Get('exam-papers/:id/questions')

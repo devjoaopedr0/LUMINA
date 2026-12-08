@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { BankQuestionEditor } from '@/components/exam-bank/BankQuestionEditor';
 import { QuestionStem } from '@/components/question/QuestionStem';
 import { Moderation } from '@/components/exam-bank/Moderation';
+import { QuestionGenerator } from '@/components/exam-bank/QuestionGenerator';
 import { RIGHTS_CONFIRM } from '@/lib/capture';
 import {
   ApiError,
@@ -43,12 +44,13 @@ import {
   type QuestionType,
 } from '@/lib/question-formats';
 
-type Tab = 'painel' | 'catalogo' | 'questoes' | 'contribuicoes' | 'duplicatas' | 'importar';
+type Tab = 'painel' | 'catalogo' | 'questoes' | 'gerar' | 'contribuicoes' | 'duplicatas' | 'importar';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'painel', label: 'Painel' },
   { id: 'catalogo', label: 'Bancas e provas' },
   { id: 'questoes', label: 'Questões e revisão' },
+  { id: 'gerar', label: 'Gerar com a LuminIA' },
   { id: 'contribuicoes', label: 'Contribuições e denúncias' },
   { id: 'duplicatas', label: 'Duplicatas' },
   { id: 'importar', label: 'Importar' },
@@ -200,6 +202,7 @@ function EditionPanel({ id, onChanged }: { id: string; onChanged: () => void }) 
               <span>{paperLabel(p, phaseName(p.phaseId))}</span>
               <span className="text-xs text-graphite-500">{p.questionCount} questões · {p.hasAnswerKey ? 'com gabarito' : 'sem gabarito'}</span>
               <button type="button" className="text-xs font-semibold text-primary-700 underline" onClick={() => { setKeyPaper(p.id); setReport(null); }}>Gabarito oficial</button>
+              <Link to={`/app/banco-multibancas/provas/${p.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 underline"><FileUp className="h-3 w-3" />Importar PDF</Link>
             </li>
           ))}
         </ul>
@@ -545,6 +548,7 @@ export function ExamBankAdmin() {
           {tab === 'painel' ? <Panel summary={summary} /> : null}
           {tab === 'catalogo' ? <Catalog boards={boards} reload={reload} /> : null}
           {tab === 'questoes' ? <Questions boards={boards} onChanged={reload} /> : null}
+          {tab === 'gerar' ? <QuestionGenerator boards={boards} onChanged={reload} /> : null}
           {tab === 'contribuicoes' ? <Moderation onChanged={reload} /> : null}
           {tab === 'duplicatas' ? <Duplicates onChanged={reload} /> : null}
           {tab === 'importar' ? <Import onChanged={reload} /> : null}

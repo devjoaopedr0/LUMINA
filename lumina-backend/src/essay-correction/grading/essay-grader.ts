@@ -284,7 +284,22 @@ export function extractJson(text: string): unknown {
   const start = body.indexOf('{');
   const end = body.lastIndexOf('}');
   if (start < 0 || end <= start) throw new Error('Resposta sem objeto JSON.');
-  return JSON.parse(body.slice(start, end + 1));
+  const json = body.slice(start, end + 1);
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    // LaTeX dentro de uma string (\%, \cdot, \sqrt) chega com uma barra só,
+    // o que não é escape válido em JSON. Dobra só essas barras e tenta de novo;
+    // escapes válidos (\n, \", é) ficam como vieram.
+    const repaired = repairInvalidEscapes(json);
+    if (repaired === json) throw error;
+    return JSON.parse(repaired);
+  }
+}
+
+/** Dobra a barra de escapes que o JSON não aceita (ex.: `\%` vira `\\%`). */
+export function repairInvalidEscapes(json: string): string {
+  return json.replace(/\\(u[0-9a-fA-F]{4}|["\\/bfnrt])|\\/g, (match, valid: string | undefined) => (valid ? match : '\\\\'));
 }
 
 function normalizeQuote(text: string): string {
