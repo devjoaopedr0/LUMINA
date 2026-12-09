@@ -8,6 +8,8 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 const PAGE_WIDTH = 1400;
 const JPEG_QUALITY = 0.8;
 export const MAX_PDF_BYTES = 80 * 1024 * 1024;
+/** Decodificadores de JPEG 2000 e JBIG2 (vite.config.ts): sem eles, essas imagens saem em branco. */
+const WASM_URL = import.meta.env.DEV ? '/node_modules/pdfjs-dist/wasm/' : '/pdfjs/wasm/';
 
 let loader: Promise<typeof import('pdfjs-dist')> | null = null;
 
@@ -30,7 +32,7 @@ export interface OpenPdf {
 export async function openPdf(file: File): Promise<OpenPdf> {
   if (file.size > MAX_PDF_BYTES) throw new Error('O PDF passa de 80 MB.');
   const lib = await pdfjs();
-  const task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: WASM_URL });
   try {
     const doc = await task.promise;
     return { doc, numPages: doc.numPages, close: () => task.destroy() };

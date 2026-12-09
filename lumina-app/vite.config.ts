@@ -30,9 +30,29 @@ function excalidrawFonts(): Plugin {
   }
 }
 
+/**
+ * Decodificadores do pdfjs (JPEG 2000, JBIG2, cores ICC) para a importação de
+ * provas em PDF. Sem eles, imagens nesses formatos saem em branco na página.
+ * No build, vão para /pdfjs/wasm; em desenvolvimento, o app aponta para
+ * node_modules (src/lib/pdf-pages.ts).
+ */
+function pdfjsWasm(): Plugin {
+  const root = path.resolve(__dirname, 'node_modules/pdfjs-dist/wasm')
+  return {
+    name: 'lumina-pdfjs-wasm',
+    apply: 'build',
+    generateBundle() {
+      for (const name of readdirSync(root)) {
+        if (name.startsWith('LICENSE')) continue
+        this.emitFile({ type: 'asset', fileName: `pdfjs/wasm/${name}`, source: readFileSync(path.join(root, name)) })
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), excalidrawFonts()],
+  plugins: [react(), tailwindcss(), excalidrawFonts(), pdfjsWasm()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

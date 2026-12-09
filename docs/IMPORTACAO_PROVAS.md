@@ -75,6 +75,14 @@ O teste também revelou um problema nos dados antigos: as 79 questões ligadas a
 - Refeito no azul de 2024 em 09/12. As páginas 14, 23 e 29 foram lidas de novo: 131, 161 e 174 voltaram como múltipla escolha. Foram recortadas 18 figuras (5 alternativas e 1 figura do enunciado por questão), e o gabarito foi reaplicado: 131 B, 161 B, 174 C, 0 divergentes.
 - As caixas que a IA dá para as alternativas são aproximadas. Na 131, a primeira caixa pegou texto do enunciado e um pedaço da alternativa B, e cortou a bateria. Confira cada recorte antes de usar. Nas três questões, as caixas foram medidas à mão.
 
+### Imagens em JPEG 2000 e JBIG2 (09/12/2026)
+
+- O PDF era aberto sem `wasmUrl`. Por isso, imagens em JPEG 2000 ou JBIG2 saíam em branco na página enviada, e a IA lia a página sem elas.
+- No azul de 2024, isso aconteceu nas páginas 10, 11, 16, 20 e 25: a tirinha e os vetores da 121, a tirinha da 122 e uma imagem em cada uma das outras três páginas.
+- Correção: `vite.config.ts` copia `pdfjs-dist/wasm` para `/pdfjs/wasm` no build, e `src/lib/pdf-pages.ts` passa `wasmUrl`. Em desenvolvimento, o caminho é `node_modules`.
+- A página 10 foi reenviada e lida de novo. As páginas 11, 16, 20 e 25 ainda têm a imagem antiga, em branco. Reenvie essas páginas antes de recortar figuras delas.
+- Os recortes dos 7 rascunhos (112, 121, 127, 132, 148, 168, 169) foram feitos em 09/12. As caixas foram medidas na própria imagem da página, procurando as faixas com tinta, e não pela caixa da IA.
+
 ## Parte 2: questões geradas pela LuminIA
 
 Caminho: **Banco Multibancas → "Gerar com a LuminIA"**.
@@ -129,6 +137,9 @@ Duas funções novas aparecem no relatório de custo: `EXAM_IMPORT` (leitura das
   - `lib/pdf-pages.ts`, que carrega o pdfjs só nessa tela.
 
 ## Pendente
+
+- **75 questões publicadas do azul de 2024 estão sem nenhuma imagem.** São as questões antigas ligadas pela numeração na religação. Destas, 33 citam figura, gráfico ou tirinha: 91, 92, 94, 96, 100, 101, 103, 113, 114, 115, 118, 119, 122, 124, 125, 130, 134, 136, 138, 141, 142, 144, 147, 150, 152, 155, 163, 164, 167, 172, 173, 175, 176.
+- **148, alternativa D, foi transcrita errado.** A prova tem $b = \frac{(40)^{1/10}}{80}$, e o rascunho ficou com um denominador vazio.
 
 - No azul de 2024: recortar as figuras pendentes e enviar os 15 rascunhos para revisão.
 - Caderno 5 do ENEM 2024 (rascunho): conferir os 4 pares duplicados com o PDF dele e importar as 11 que faltam.
