@@ -23,6 +23,13 @@ export interface ImportFigure {
   kind: string;
   assetId?: string;
   done: boolean;
+  /** Letra da alternativa que é esta imagem; null na figura do enunciado. */
+  alternative?: string | null;
+}
+
+/** Texto do botão de recorte: alternativa em imagem diz a letra. */
+export function figureLabel(figure: Pick<ImportFigure, 'index' | 'alternative'>): string {
+  return figure.alternative ? `Recortar alternativa ${figure.alternative}` : `Recortar figura ${figure.index}`;
 }
 
 export interface ImportPage {

@@ -6,6 +6,7 @@ import {
   assertTransition,
   BankRuleError,
   diffFields,
+  figureMarkerProblems,
   paperEditionKey,
   parseOfficialAnswer,
   publishProblems,
@@ -195,5 +196,15 @@ describe('ExamBankService', () => {
     await expect(service.merge('admin', 'q-2', { keepId: 'q-1' })).resolves.toEqual({ archived: 'q-2', kept: 'q-1' });
     expect(prisma.question.update).toHaveBeenCalledWith({ where: { id: 'q-2' }, data: { status: 'ARCHIVED', duplicateOfId: 'q-1' } });
     await expect(service.merge('admin', 'q-1', { keepId: 'q-1' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('figura sem recorte', () => {
+  it('não publica com marcador [Figura N] no enunciado ou na alternativa', () => {
+    expect(figureMarkerProblems({ stem: 'Veja [Figura 1]', alternatives: [{ text: '1' }, { text: '[Figura 2]' }] })).toEqual([
+      'falta recortar a figura 1 do enunciado.',
+      'falta recortar a figura 2 da alternativa B.',
+    ]);
+    expect(figureMarkerProblems({ stem: 'Veja ![g](asset:1)', alternatives: [{ text: '![a](asset:2)' }] })).toEqual([]);
   });
 });

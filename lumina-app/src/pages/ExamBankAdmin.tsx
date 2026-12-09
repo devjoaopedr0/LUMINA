@@ -372,7 +372,7 @@ function Questions({ boards, onChanged }: { boards: BankBoard[]; onChanged: () =
             {q.answerStatus ? <span className={q.answerStatus === 'DISPUTED' ? 'text-alert' : 'text-graphite-500'}>{ANSWER_STATUS_LABEL[q.answerStatus]}</span> : null}
           </div>
           <div className="mt-2 max-h-40 overflow-hidden">
-            <QuestionStem questionId={q.id} stem={q.stem} assets={q.assets} />
+            <QuestionStem questionId={q.id} stem={q.stem} assets={q.assets} alternatives={q.alternatives} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" onClick={() => setEditing(q.id)}>Editar</Button>

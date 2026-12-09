@@ -14,6 +14,7 @@ import {
   ExamPageFigure,
   ExamPageReading,
   examPagePrompt,
+  figureMarker,
   MAX_EXAM_PAGES,
   PageSlot,
   parseAnswerKeyReading,
@@ -87,7 +88,7 @@ export class ExamImportService {
           question: {
             select: {
               id: true, status: true, type: true, answerStatus: true, subject: true, topic: true, stem: true, metadata: true,
-              alternatives: { select: { isCorrect: true } },
+              alternatives: { select: { isCorrect: true, text: true } },
             },
           },
         },
@@ -140,7 +141,12 @@ export class ExamImportService {
           confidence: importMeta?.confidence ?? null,
           needsReview: importMeta?.needsReview ?? false,
           warnings: importMeta?.warnings ?? [],
-          figures: (importMeta?.figures ?? []).map((f) => ({ ...f, done: Boolean(f.assetId) || !/\[Figura\s*\d+\]/i.test(link.question.stem) })),
+          // Feita: já recortada, ou o marcador dela não está mais no enunciado nem nas alternativas (a equipe resolveu à mão).
+          figures: (importMeta?.figures ?? []).map((f) => ({
+            ...f,
+            alternative: f.alternative ?? null,
+            done: Boolean(f.assetId) || ![link.question.stem, ...link.question.alternatives.map((a) => a.text)].some((text) => figureMarker(f.index).test(text)),
+          })),
         };
       }),
     };
@@ -370,7 +376,7 @@ export class ExamImportService {
     const bankId = await this.bank.bankId(userId);
     const link = await this.prisma.examPaperQuestion.findUnique({
       where: { paperId_number: { paperId, number } },
-      select: { question: { select: { id: true, workspaceId: true, stem: true, metadata: true, _count: { select: { assets: true } } } } },
+      select: { question: { select: { id: true, workspaceId: true, stem: true, metadata: true, alternatives: { select: { id: true, text: true } }, _count: { select: { assets: true } } } } },
     });
     if (!link || link.question.workspaceId !== bankId) throw new NotFoundException('Questão não encontrada no caderno.');
     if (link.question._count.assets >= 20) throw new BadRequestException('Limite de 20 imagens por questão.');
@@ -385,11 +391,15 @@ export class ExamImportService {
         select: { id: true },
       });
       const markdown = `![${alt}](asset:${asset.id})`;
-      const stem = insertAsset(link.question.stem, dto.index, markdown);
+      const previousAssetId = (meta?.figures.find((f) => f.index === dto.index) as { assetId?: string } | undefined)?.assetId ?? null;
+      const placed = placeFigure(link.question.stem, link.question.alternatives, dto.index, markdown, previousAssetId);
+      if (placed.alternative) await tx.questionAlternative.update({ where: { id: placed.alternative.id }, data: { text: placed.alternative.text } });
+      // O recorte anterior da mesma figura sai: a imagem nova ficou no lugar dele.
+      if (previousAssetId && placed.replacedPrevious) await tx.questionAsset.deleteMany({ where: { id: previousAssetId, questionId: link.question.id } });
       const figures = (meta?.figures ?? []).map((f) => (f.index === dto.index ? { ...f, assetId: asset.id } : f));
       const metadata = { ...((link.question.metadata ?? {}) as object), ...(meta ? { examImport: { ...meta, figures } } : {}) };
-      await tx.question.update({ where: { id: link.question.id }, data: { stem, metadata: metadata as Prisma.InputJsonValue } });
-      return { assetId: asset.id, markdown, stem };
+      await tx.question.update({ where: { id: link.question.id }, data: { stem: placed.stem, metadata: metadata as Prisma.InputJsonValue } });
+      return { assetId: asset.id, markdown, stem: placed.stem, alternativeId: placed.alternative?.id ?? null };
     });
   }
 
@@ -443,7 +453,36 @@ export class ExamImportService {
 
 /** Troca o marcador [Figura N] (em linha própria) pela imagem; sem marcador, a imagem vai para o fim. */
 export function insertAsset(stem: string, index: number, markdown: string): string {
-  const marker = new RegExp(String.raw`[ \t]*\[(?:figura|imagem|gráfico|grafico)\s*${index}\][ \t]*`, 'i');
+  const marker = figureMarker(index);
   if (marker.test(stem)) return stem.replace(marker, `\n\n${markdown}\n\n`).replace(/\n{3,}/g, '\n\n').trim();
   return `${stem.trimEnd()}\n\n${markdown}`;
+}
+
+/** Imagem já recortada antes (`![…](asset:ID)`), para trocar num novo recorte. */
+function assetImage(assetId: string): RegExp {
+  return new RegExp(String.raw`!\[[^\]]*\]\(asset:${assetId}\)`);
+}
+
+/**
+ * Onde a figura N entra: na alternativa que tem o marcador (alternativa em
+ * imagem), senão no enunciado. Recorte novo da mesma figura troca o anterior
+ * no lugar em que estiver, em vez de juntar outra imagem.
+ */
+export function placeFigure(
+  stem: string,
+  alternatives: { id: string; text: string }[],
+  index: number,
+  markdown: string,
+  previousAssetId: string | null = null,
+): { stem: string; alternative: { id: string; text: string } | null; replacedPrevious: boolean } {
+  const tidy = (text: string) => text.replace(/\n{3,}/g, '\n\n').trim();
+  const previous = previousAssetId ? assetImage(previousAssetId) : null;
+  for (const alt of alternatives) {
+    if (figureMarker(index).test(alt.text)) {
+      return { stem, alternative: { id: alt.id, text: tidy(alt.text.replace(figureMarker(index), `\n\n${markdown}\n\n`)) }, replacedPrevious: false };
+    }
+    if (previous?.test(alt.text)) return { stem, alternative: { id: alt.id, text: alt.text.replace(previous, markdown) }, replacedPrevious: true };
+  }
+  if (previous?.test(stem)) return { stem: stem.replace(previous, markdown), alternative: null, replacedPrevious: true };
+  return { stem: insertAsset(stem, index, markdown), alternative: null, replacedPrevious: false };
 }

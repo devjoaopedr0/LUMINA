@@ -23,6 +23,7 @@ import { getAccessToken } from '@/lib/auth';
 import { paperLabel, parseAnswerKeyText, type AnswerKeyReport, type BankBoard } from '@/lib/exam-bank';
 import {
   answerKeyFromPdfText,
+  figureLabel,
   importSummary,
   missingNumbers,
   PAGE_STATUS_LABEL,
@@ -308,7 +309,7 @@ export function ExamImport() {
                     {q.warnings.length ? <ul className="mt-1 list-disc pl-5 text-xs text-graphite-500">{q.warnings.map((w) => <li key={w}>{w}</li>)}</ul> : null}
                     <div className="mt-2 flex flex-wrap gap-2">
                       {pending.map((f) => (
-                        <Button key={f.index} type="button" size="sm" variant="outline" onClick={() => setFigure({ question: q, figure: f })}><Crop className="h-4 w-4" />Recortar figura {f.index}</Button>
+                        <Button key={f.index} type="button" size="sm" variant="outline" onClick={() => setFigure({ question: q, figure: f })}><Crop className="h-4 w-4" />{figureLabel(f)}</Button>
                       ))}
                       <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(q)}>Revisar e editar</Button>
                     </div>

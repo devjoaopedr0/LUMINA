@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { answerKeyFromPdfText, boxToQuad, importSummary, missingNumbers, pagesToRead, pagesToUpload, runPool } from '../src/lib/exam-import.ts';
+import { answerKeyFromPdfText, boxToQuad, figureLabel, importSummary, missingNumbers, pagesToRead, pagesToUpload, runPool } from '../src/lib/exam-import.ts';
 
 // Páginas: lê as pendentes e as que falharam, na ordem; envia só as que faltam.
 assert.deepEqual(
@@ -69,5 +69,9 @@ assert.equal(answerKeyFromPdfText('1 B D 2 A A 3 C 4 E', [1, 2, 3, 4])?.answers[
 assert.equal(answerKeyFromPdfText('Página 2024 sem gabarito 3 A', [91, 92, 93, 94]), null);
 // Número de ano ou de página não vira resposta.
 assert.equal(answerKeyFromPdfText('Edital 2024 E 91 A 92 B', [91, 92])?.answers['2024'], undefined);
+
+// Alternativa em imagem: o botão diz a letra.
+assert.equal(figureLabel({ index: 3, alternative: 'B' }), 'Recortar alternativa B');
+assert.equal(figureLabel({ index: 1, alternative: null }), 'Recortar figura 1');
 
 console.log('importação de provas: ok');

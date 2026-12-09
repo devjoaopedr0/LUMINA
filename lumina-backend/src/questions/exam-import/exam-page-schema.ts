@@ -26,7 +26,7 @@ import {
   stemMarkdown,
 } from '../capture/question-capture-schema';
 
-export const EXAM_PAGE_PROMPT_VERSION = 'prova-pdf-v1';
+export const EXAM_PAGE_PROMPT_VERSION = 'prova-pdf-v2';
 /** Páginas por prova (o ENEM tem 32 por dia; com folga para provas longas). */
 export const MAX_EXAM_PAGES = 80;
 /** Texto extraído do PDF por página, no máximo (o resto é cortado). */
@@ -45,6 +45,7 @@ Regras obrigatórias:
 - Trecho que não dá para ler vira [ilegível] e é copiado em "trechos_ilegiveis". Nunca invente.
 - Fórmulas em LaTeX entre $...$; tabela em Markdown (| a | b |, linha | --- | --- |).
 - Imagem, gráfico, diagrama, mapa ou ilustração entra em "elementos_visuais", com a página em que está ("ANTERIOR", "ATUAL" ou "SEGUINTE") e a caixa em volta dela, em frações da página (0 a 1, origem no canto superior esquerdo). No enunciado, marque o lugar com [Figura N] (N conta as figuras da questão, a partir de 1).
+- Alternativa que é imagem (gráfico, esquema, figura, tabela desenhada) e não texto: o "texto" dela é só o marcador [Figura N], e cada uma dessas alternativas é uma figura própria em "elementos_visuais", com a caixa SÓ daquela alternativa (sem a letra) e "alternativa" com a letra dela. Nunca deixe o texto da alternativa vazio.
 - Ignore capa, instruções gerais da prova, cabeçalhos, rodapés, números de página, códigos de barras e folhas de rascunho.
 Responda APENAS com JSON válido.`;
 
@@ -58,7 +59,7 @@ export const EXAM_PAGE_PROMPT = `Formato:
    "alternativas": [{"letra": "A", "texto": "...", "completa": true}],
    "proposicoes": [{"rotulo": "01", "texto": "..."}],
    "subitens": [{"rotulo": "a", "enunciado": "..."}],
-   "elementos_visuais": [{"tipo": "IMAGEM | GRAFICO | TABELA | DIAGRAMA | MAPA | ILUSTRACAO | FORMULA", "pagina": "ATUAL", "caixa": {"x": 0.1, "y": 0.2, "largura": 0.5, "altura": 0.3}, "descricao": "...", "necessario": true, "transcrito": false}],
+   "elementos_visuais": [{"tipo": "IMAGEM | GRAFICO | TABELA | DIAGRAMA | MAPA | ILUSTRACAO | FORMULA", "pagina": "ATUAL", "caixa": {"x": 0.1, "y": 0.2, "largura": 0.5, "altura": 0.3}, "descricao": "...", "necessario": true, "transcrito": false, "alternativa": "letra da alternativa que é esta imagem, ou null"}],
    "trechos_ilegiveis": ["..."],
    "classificacao": {"area": "uma de: ${CAPTURE_AREAS.join(', ')}", "disciplina": "...", "assunto": "...", "subassunto": "... ou null", "dificuldade": "FACIL | MEDIA | DIFICIL"},
    "inferidos": ["tipo, area, disciplina, assunto, subassunto ou dificuldade, quando deduzidos"],
@@ -94,7 +95,17 @@ export interface ExamPageFigure {
   description: string;
   required: boolean;
   kind: string;
+  /** Letra da alternativa que é esta imagem; null quando a figura é do enunciado. */
+  alternative: string | null;
 }
+
+/** Marcador [Figura N] (também "Imagem N" e "Gráfico N"), como a leitura escreve. */
+export function figureMarker(index: number): RegExp {
+  return new RegExp(String.raw`[ \t]*\[(?:figura|imagem|gráfico|grafico)\s*${index}\][ \t]*`, 'i');
+}
+
+/** Algum marcador [Figura N] ainda sem a imagem recortada. */
+export const ANY_FIGURE_MARKER = /\[(?:figura|imagem|gráfico|grafico)\s*\d+\]/i;
 
 export interface ExamPageQuestion {
   number: number;
@@ -124,6 +135,26 @@ function box(value: unknown): FigureBox | null {
   if (width < 0.02 || height < 0.02) return null;
   const round = (c: number) => Math.round(c * 10000) / 10000;
   return { x: round(x), y: round(y), width: round(width), height: round(height) };
+}
+
+/**
+ * Alternativa que veio sem texto mas tem uma imagem com a letra dela: o texto
+ * vira o marcador [Figura N], para não sumir na conferência da captura.
+ */
+function imageAlternatives(alternatives: unknown, visuals: unknown[]): unknown {
+  if (!Array.isArray(alternatives)) return alternatives;
+  const letterOf = (v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v) && typeof (v as Record<string, unknown>).alternativa === 'string'
+      ? String((v as Record<string, unknown>).alternativa).trim().toUpperCase().replace(/[^A-Z]/g, '')
+      : '';
+  return alternatives.map((item, i) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.texto === 'string' && entry.texto.trim()) return entry;
+    const letter = (typeof entry.letra === 'string' ? entry.letra : String.fromCharCode(65 + i)).trim().toUpperCase().replace(/[^A-Z]/g, '');
+    const index = visuals.findIndex((v) => letter && letterOf(v) === letter);
+    return index >= 0 ? { ...entry, texto: `[Figura ${index + 1}]` } : entry;
+  });
 }
 
 function questionNumber(value: unknown): number | null {
@@ -178,7 +209,7 @@ export function parseExamPage(raw: string, slots: { slot: PageSlot; pageNumber: 
         return { ...(v as object), pagina: index >= 0 ? index + 1 : slots.findIndex((s) => s.slot === 'ATUAL') + 1 };
       });
       reading = parseCaptureReading(
-        JSON.stringify({ ...entry, legivel: true, numero_original: String(number), elementos_visuais: visuals }),
+        JSON.stringify({ ...entry, legivel: true, numero_original: String(number), elementos_visuais: visuals, alternativas: imageAlternatives(entry.alternativas, rawVisuals) }),
         Math.max(1, slots.length),
       );
     } catch (error) {
@@ -189,15 +220,22 @@ export function parseExamPage(raw: string, slots: { slot: PageSlot; pageNumber: 
       throw error;
     }
     seen.add(number);
+    const labels = new Set(reading.alternatives.map((a) => a.label));
     const figures: ExamPageFigure[] = reading.visuals.map((visual, index) => {
       const rawVisual = rawVisuals[index] as Record<string, unknown> | undefined;
+      // A alternativa vem do campo "alternativa" ou, se faltar, da alternativa cujo texto é o marcador.
+      const declared = typeof rawVisual?.alternativa === 'string' ? rawVisual.alternativa.trim().toUpperCase().replace(/[^A-Z]/g, '') : '';
+      const byMarker = reading.alternatives.find((a) => figureMarker(index + 1).test(a.text))?.label ?? null;
+      const alternative = byMarker ?? (declared && labels.has(declared) ? declared : null);
       return {
         index: index + 1,
         pageNumber: slots[visual.page - 1]?.pageNumber ?? current,
         box: box(rawVisual?.caixa),
         description: visual.description,
-        required: visual.required && !visual.transcribed,
+        // Alternativa em imagem sempre precisa da figura: sem ela, a questão não tem resposta.
+        required: alternative !== null || (visual.required && !visual.transcribed),
         kind: visual.kind,
+        alternative,
       };
     });
     questions.push({ number, reading, figures });

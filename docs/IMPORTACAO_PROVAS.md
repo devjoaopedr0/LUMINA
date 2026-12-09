@@ -62,6 +62,19 @@ Feito com a conta admin (`admin.teste`) e o mesmo caderno, inteiro (32 páginas)
 
 O teste também revelou um problema nos dados antigos: as 79 questões ligadas ao caderno azul eram do caderno 5, com a numeração dele. Correção e números em `docs/revisao/religacao-enem-2024-d2.md`. Resultado final no azul: 90 questões ligadas, gabarito com 78 conferidas, 0 divergentes, 8 preenchidas e a 129 anulada.
 
+### Alternativas em imagem (09/12/2026)
+
+- O prompt (`prova-pdf-v2`) pede que cada alternativa em imagem tenha como texto só o marcador `[Figura N]`. Cada uma vira uma figura própria em `elementos_visuais`, com uma caixa justa e `"alternativa": "B"`.
+- Se a IA marcar a letra na figura mas deixar o texto da alternativa vazio, o parser põe o marcador no texto. Assim a questão continua de múltipla escolha.
+- Uma figura de alternativa é sempre obrigatória. Na tela da importação, o botão diz "Recortar alternativa B".
+- `addFigure` (`placeFigure`) põe a imagem na alternativa que tem o marcador. Sem alternativa com o marcador, vai para o enunciado. Um novo recorte da mesma figura troca o anterior no lugar, e o recorte antigo é excluído.
+- O banco não publica enquanto restar um `[Figura N]` no enunciado ou nas alternativas (`figureMarkerProblems`). Essa regra vale só para o Banco Multibancas; a Captura Inteligente não muda.
+- O app desenha a alternativa com imagem ou fórmula com `AlternativeText`, em `QuestionResolution`, Minhas questões e no editor do banco. A imagem citada numa alternativa não se repete no fim do enunciado.
+- Teste com a IA real na página 14 do azul de 2024: a 131 voltou como múltipla escolha, com 6 figuras (o símbolo do LED e os 5 circuitos, ligados às letras A–E).
+
+- Refeito no azul de 2024 em 09/12. As páginas 14, 23 e 29 foram lidas de novo: 131, 161 e 174 voltaram como múltipla escolha. Foram recortadas 18 figuras (5 alternativas e 1 figura do enunciado por questão), e o gabarito foi reaplicado: 131 B, 161 B, 174 C, 0 divergentes.
+- As caixas que a IA dá para as alternativas são aproximadas. Na 131, a primeira caixa pegou texto do enunciado e um pedaço da alternativa B, e cortou a bateria. Confira cada recorte antes de usar. Nas três questões, as caixas foram medidas à mão.
+
 ## Parte 2: questões geradas pela LuminIA
 
 Caminho: **Banco Multibancas → "Gerar com a LuminIA"**.
@@ -117,7 +130,6 @@ Duas funções novas aparecem no relatório de custo: `EXAM_IMPORT` (leitura das
 
 ## Pendente
 
-- **Alternativas em imagem.** Questões cujas alternativas são gráficos ou esquemas (no azul de 2024: 131, 161 e 174) entram como discursivas, sem alternativas. Falta a leitura devolver as alternativas como figuras, com caixa, para a equipe recortar.
 - No azul de 2024: recortar as figuras pendentes e enviar os 15 rascunhos para revisão.
 - Caderno 5 do ENEM 2024 (rascunho): conferir os 4 pares duplicados com o PDF dele e importar as 11 que faltam.
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").

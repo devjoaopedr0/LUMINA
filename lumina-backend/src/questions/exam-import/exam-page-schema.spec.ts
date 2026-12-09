@@ -1,7 +1,7 @@
 import { QuestionType } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { CaptureSchemaError } from '../capture/question-capture-schema';
-import { insertAsset } from './exam-import.service';
+import { insertAsset, placeFigure } from './exam-import.service';
 import { examPagePrompt, parseAnswerKeyReading, parseExamPage, toBankDraft } from './exam-page-schema';
 
 const slots = [
@@ -104,5 +104,60 @@ describe('leitura com LaTeX de barra só', () => {
     const raw = String.raw`{"questoes":[{"numero":151,"pagina":"ATUAL","tipo":"MULTIPLA_ESCOLHA","enunciado":"Cresceu $135,25\%$.\nQual é o \"valor\" de $2 \cdot 3$?","alternativas":[{"letra":"A","texto":"1"},{"letra":"B","texto":"2"}]}]}`;
     const reading = parseExamPage(raw, [{ slot: 'ATUAL', pageNumber: 20 }]);
     expect(reading.questions[0].reading.stem).toBe('Cresceu $135,25\\%$.\nQual é o "valor" de $2 \\cdot 3$?');
+  });
+});
+
+describe('alternativas em imagem', () => {
+  const graphs = ['A', 'B', 'C', 'D', 'E'].map((letra, i) => ({
+    tipo: 'GRAFICO',
+    pagina: 'ATUAL',
+    caixa: { x: 0.1, y: 0.2 + i * 0.1, largura: 0.3, altura: 0.08 },
+    descricao: `Gráfico da alternativa ${letra}`,
+    necessario: true,
+    alternativa: letra,
+  }));
+
+  it('mantém a alternativa com o marcador e liga cada figura à letra', () => {
+    const raw = JSON.stringify({
+      questoes: [question(131, {
+        enunciado: 'Qual gráfico representa a corrente no LED?',
+        alternativas: ['A', 'B', 'C', 'D', 'E'].map((letra, i) => ({ letra, texto: `[Figura ${i + 1}]`, completa: true })),
+        elementos_visuais: graphs,
+      })],
+    });
+    const [q] = parseExamPage(raw, slots).questions;
+    expect(q.reading.type).toBe(QuestionType.MULTIPLE_CHOICE);
+    expect(q.reading.alternatives.map((a) => a.text)).toEqual(['[Figura 1]', '[Figura 2]', '[Figura 3]', '[Figura 4]', '[Figura 5]']);
+    expect(q.figures.map((f) => f.alternative)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(q.figures.every((f) => f.required)).toBe(true);
+    const draft = toBankDraft(q, { examId: 'e', paperId: 'p', sourceUrl: null });
+    expect(draft.type).toBe(QuestionType.MULTIPLE_CHOICE);
+    expect(draft.alternatives?.map((a) => a.text)[2]).toBe('[Figura 3]');
+  });
+
+  it('alternativa sem texto mas com imagem da letra ganha o marcador', () => {
+    const raw = JSON.stringify({
+      questoes: [question(161, {
+        enunciado: 'Qual é a vista superior do tanque? [Figura 1]',
+        alternativas: ['A', 'B', 'C', 'D', 'E'].map((letra) => ({ letra, texto: '', completa: true })),
+        elementos_visuais: [{ tipo: 'ILUSTRACAO', pagina: 'ATUAL', caixa: { x: 0.1, y: 0.1, largura: 0.5, altura: 0.2 }, descricao: 'Tanque', necessario: true }, ...graphs],
+      })],
+    });
+    const [q] = parseExamPage(raw, slots).questions;
+    expect(q.reading.type).toBe(QuestionType.MULTIPLE_CHOICE);
+    expect(q.reading.alternatives.map((a) => a.text)).toEqual(['[Figura 2]', '[Figura 3]', '[Figura 4]', '[Figura 5]', '[Figura 6]']);
+    expect(q.figures[0].alternative).toBeNull();
+    expect(q.figures[1].alternative).toBe('A');
+  });
+
+  it('figura de alternativa entra na alternativa, e o novo recorte troca o anterior', () => {
+    const alternatives = [{ id: 'a', text: '[Figura 2]' }, { id: 'b', text: '[Figura 3]' }];
+    const first = placeFigure('Enunciado [Figura 1]', alternatives, 3, '![B](asset:x1)');
+    expect(first).toEqual({ stem: 'Enunciado [Figura 1]', alternative: { id: 'b', text: '![B](asset:x1)' }, replacedPrevious: false });
+    const again = placeFigure('Enunciado [Figura 1]', [alternatives[0], { id: 'b', text: '![B](asset:x1)' }], 3, '![B](asset:x2)', 'x1');
+    expect(again).toEqual({ stem: 'Enunciado [Figura 1]', alternative: { id: 'b', text: '![B](asset:x2)' }, replacedPrevious: true });
+    const stem = placeFigure('Enunciado [Figura 1]', alternatives, 1, '![g](asset:s1)');
+    expect(stem).toEqual({ stem: 'Enunciado\n\n![g](asset:s1)', alternative: null, replacedPrevious: false });
+    expect(placeFigure('Enunciado\n\n![g](asset:s1)', alternatives, 1, '![g](asset:s2)', 's1').stem).toBe('Enunciado\n\n![g](asset:s2)');
   });
 });

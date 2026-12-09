@@ -37,6 +37,7 @@ import {
   assertTransition,
   BankRuleError,
   diffFields,
+  figureMarkerProblems,
   paperEditionKey,
   parseOfficialAnswer,
   publishProblems,
@@ -471,7 +472,7 @@ export class ExamBankService {
     }
     if (dto.status === QuestionStatus.PUBLISHED) {
       const parts = question.parts.filter((p) => p.status !== QuestionStatus.ARCHIVED);
-      const problems = publishProblems({ ...question, parts });
+      const problems = [...publishProblems({ ...question, parts }), ...figureMarkerProblems({ ...question, parts })];
       if (problems.length) throw new BadRequestException(`Ainda não dá para publicar: ${problems.join(' ')}`);
     }
     // Contribuição de aluno em análise: a decisão do revisor vale para ela também.
