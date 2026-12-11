@@ -16,6 +16,7 @@
  */
 import { QuestionDifficulty, QuestionType } from '@prisma/client';
 import { extractJson } from '../../essay-correction/grading/essay-grader';
+import { normalizeSubject } from '../../simulations/question-ocr';
 import type { BankQuestionDto } from '../exam-bank/exam-bank.dto';
 import {
   CaptureNotReadableError,
@@ -267,7 +268,8 @@ export function toBankDraft(
   const stem = [stemMarkdown(reading), statementsText(reading)].filter(Boolean).join('\n\n');
   const base = {
     stem,
-    subject: reading.classification.subject || reading.classification.area || 'A classificar',
+    // Nome único por disciplina ("Português" e "Língua Portuguesa" separavam o filtro); fora da lista, fica como veio.
+    subject: (reading.classification.subject && normalizeSubject(reading.classification.subject)) || reading.classification.subject || reading.classification.area || 'A classificar',
     topic: reading.classification.topic ?? undefined,
     difficulty: reading.classification.difficulty ?? DIFFICULTY_DEFAULT,
     examId: context.examId,
@@ -341,4 +343,66 @@ export function parseAnswerKeyReading(raw: string): { answers: Record<string, st
   }
   const notes = typeof data.observacoes === 'string' && data.observacoes.trim() ? data.observacoes.trim().slice(0, 400) : null;
   return { answers, notes };
+}
+
+// ---------------------------------------------------------------------------
+// Conferência do texto da página
+// ---------------------------------------------------------------------------
+// A IA às vezes deixa uma parte da página de fora sem avisar (FUVEST 2027,
+// questão 21: a tabela inteira sumiu, e outra leitura da mesma página trouxe
+// a tabela). O PDF tem o texto da página: o que dele não aparece em nenhuma
+// questão é sinal de que faltou algo. Sem IA a mais, só comparando palavras.
+
+/** Parte do texto da página que, a partir daqui, a questão manda conferir. */
+export const UNCOVERED_RATIO = 0.15;
+/** Menos palavras que isso fora das questões não vale o aviso (rótulos de gráfico, créditos). */
+export const UNCOVERED_MIN_WORDS = 15;
+
+const normalizeWord = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Palavras de 5 letras ou mais, sem acento: o bastante para comparar sem pegar artigos e números. */
+export function pageWords(text: string | null | undefined): string[] {
+  return normalizeWord(text ?? '').match(/[a-z]{5,}/g) ?? [];
+}
+
+/** Palavras que aparecem em metade ou mais das páginas do caderno: cabeçalho, rodapé, nome da prova. */
+export function commonPageWords(pageTexts: (string | null | undefined)[]): Set<string> {
+  const filled = pageTexts.filter((t) => t?.trim());
+  const count = new Map<string, number>();
+  for (const text of filled) for (const word of new Set(pageWords(text))) count.set(word, (count.get(word) ?? 0) + 1);
+  return new Set([...count].filter(([, n]) => filled.length >= 4 && n >= filled.length / 2).map(([word]) => word));
+}
+
+export interface PageCoverage {
+  /** Fração das palavras da página (sem cabeçalho e rodapé) que não está em nenhuma questão. */
+  ratio: number;
+  total: number;
+  /** Algumas palavras que ficaram de fora, para a equipe achar o trecho. */
+  sample: string[];
+  flagged: boolean;
+}
+
+/** Quanto do texto da página entrou nas questões lidas (e nas da página anterior, que podem continuar nesta). */
+export function pageCoverage(pageText: string | null | undefined, coveredTexts: string[], ignore: Set<string> = new Set()): PageCoverage {
+  const words = pageWords(pageText).filter((w) => !ignore.has(w));
+  if (!words.length) return { ratio: 0, total: 0, sample: [], flagged: false };
+  const covered = new Set(coveredTexts.flatMap((t) => pageWords(t)));
+  const missing = words.filter((w) => !covered.has(w));
+  const ratio = missing.length / words.length;
+  return {
+    ratio,
+    total: words.length,
+    sample: [...new Set(missing)].slice(0, 12),
+    flagged: ratio >= UNCOVERED_RATIO && missing.length >= UNCOVERED_MIN_WORDS,
+  };
+}
+
+/** Todo o texto que a leitura transcreveu de uma questão (enunciado com textos de apoio, alternativas e subitens). */
+export function questionTexts(question: ExamPageQuestion): string[] {
+  const { reading } = question;
+  return [stemMarkdown(reading), statementsText(reading), ...reading.alternatives.map((a) => a.text), ...reading.parts.map((p) => p.stem)].filter(Boolean);
+}
+
+export function coverageWarning(coverage: PageCoverage): string {
+  return `${Math.round(coverage.ratio * 100)}% do texto desta página do PDF não está em nenhuma questão (por exemplo: ${coverage.sample.slice(0, 6).join(', ')}). Confira se faltou texto de apoio, tabela ou alternativa. Se o trecho estiver numa figura que será recortada, está tudo certo.`;
 }

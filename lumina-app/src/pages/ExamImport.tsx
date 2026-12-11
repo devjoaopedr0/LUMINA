@@ -277,6 +277,7 @@ export function ExamImport() {
                   {p.questionNumbers.length ? <span className="text-xs text-graphite-500">questões {p.questionNumbers.join(', ')}</span> : p.readStatus === 'DONE' ? <span className="text-xs text-graphite-400">{p.notes ?? 'sem questões'}</span> : null}
                   {p.readError ? <span className="w-full text-xs text-alert">{p.readError}</span> : null}
                   {p.skipped.map((s) => <span key={s} className="w-full text-xs text-alert">{s}</span>)}
+                  {p.coverageWarning ? <span role="alert" className="w-full text-xs font-medium text-alert">{p.coverageWarning}</span> : null}
                   {p.readStatus === 'DONE' || p.readStatus === 'FAILED' ? (
                     <button type="button" className="ml-auto text-xs font-semibold text-primary-700 underline disabled:opacity-50" disabled={Boolean(working)} onClick={() => void read([p.pageNumber])}><RefreshCw className="mr-1 inline h-3 w-3" />Ler de novo</button>
                   ) : null}

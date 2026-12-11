@@ -83,6 +83,21 @@ O teste também revelou um problema nos dados antigos: as 79 questões ligadas a
 - A página 10 foi reenviada e lida de novo. As páginas 11, 16, 20 e 25 ainda têm a imagem antiga, em branco. Reenvie essas páginas antes de recortar figuras delas.
 - Os recortes dos 7 rascunhos (112, 121, 127, 132, 148, 168, 169) foram feitos em 09/12. As caixas foram medidas na própria imagem da página, procurando as faixas com tinta, e não pela caixa da IA.
 
+### Segundo teste: FUVEST 2027, 1ª fase, prova V1 (09/12/2026)
+
+- O caderno foi criado no banco (edição FUVEST 2027 › Regular › 1ª fase › Prova V1, paper 6aa35069…) e o PDF oficial foi importado pela tela: 32 páginas e 80 de 80 questões, todas de múltipla escolha com 5 alternativas. A capa e a última página foram ignoradas como deviam.
+- Gabarito da V1 aplicado: 79 conferidas, 0 divergentes, 23 anulada.
+- Há 29 questões com figuras. Na 71, as 5 alternativas em imagem foram reconhecidas.
+- **Problema:** na questão 21, a tabela "Técnicas de produção e organização produtiva…" e o crédito sumiram, e o enunciado ficou só com a última frase. Lendo a página de novo, a IA trouxe a tabela como figura para recortar: o resultado muda de uma leitura para outra. Comparando o texto do PDF com o das questões, só a página 9 perdeu conteúdo (27% das palavras).
+- Problemas menores: a figura da 13 veio sem caixa; na 20, o crédito da Folha saiu duplicado; os nomes de disciplina variam ("Português" e "Língua Portuguesa", "Inglês" e "Língua Inglesa").
+
+### Conferência do texto e disciplinas (11/12/2026)
+
+- **Texto de fora da leitura.** Ao ler cada página, a API compara o texto do PDF com o das questões lidas, mais as da página anterior, que podem continuar nesta. Palavras que aparecem em metade ou mais das páginas (cabeçalho e rodapé) não contam.
+- Se 15% ou mais da página ficar de fora, com pelo menos 15 palavras, as questões ganham o aviso e vão para "conferir leitura". O cartão da página mostra o aviso em vermelho (`coverageWarning`), e o resultado fica em `readJson.coverage`.
+- Calibração nas duas provas reais: só a página 9 da FUVEST, com a tabela que sumiu, passou do limite (50%). Todas as outras páginas do ENEM azul e da FUVEST ficaram em 5% ou menos. O aviso foi confirmado na tela em 11/12.
+- **Disciplina com nome único.** O rascunho usa `normalizeSubject` (`simulations/question-ocr.ts`): "Português" vira "Língua Portuguesa", "Língua Inglesa" vira "Inglês", e assim por diante. Disciplina fora da lista fica como a IA escreveu. As questões 1, 2, 52 e 53 da FUVEST foram corrigidas pelo editor do banco.
+
 ## Parte 2: questões geradas pela LuminIA
 
 Caminho: **Banco Multibancas → "Gerar com a LuminIA"**.

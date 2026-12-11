@@ -2,7 +2,7 @@ import { QuestionType } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { CaptureSchemaError } from '../capture/question-capture-schema';
 import { insertAsset, placeFigure } from './exam-import.service';
-import { examPagePrompt, parseAnswerKeyReading, parseExamPage, toBankDraft } from './exam-page-schema';
+import { commonPageWords, examPagePrompt, pageCoverage, parseAnswerKeyReading, parseExamPage, questionTexts, toBankDraft } from './exam-page-schema';
 
 const slots = [
   { slot: 'ANTERIOR' as const, pageNumber: 4 },
@@ -159,5 +159,61 @@ describe('alternativas em imagem', () => {
     const stem = placeFigure('Enunciado [Figura 1]', alternatives, 1, '![g](asset:s1)');
     expect(stem).toEqual({ stem: 'Enunciado\n\n![g](asset:s1)', alternative: null, replacedPrevious: false });
     expect(placeFigure('Enunciado\n\n![g](asset:s1)', alternatives, 1, '![g](asset:s2)', 's1').stem).toBe('Enunciado\n\n![g](asset:s2)');
+  });
+});
+
+describe('conferência do texto da página', () => {
+  const header = 'Concurso Vestibular FUVEST 2027 Prova V1';
+  const table = 'Técnicas de produção e organização produtiva da mineração de prata. Extração inicial, técnicas tradicionais de fundição, trabalho indígena compulsório. Introdução da técnica da amálgama, intensificação da mita, forte intervenção estatal, pico produtivo. Consolidação de distritos mineradores, trabalho misto, estrutura empresarial em formação.';
+  const stem = 'Considerando o gráfico e o quadro interpretativo, é correto afirmar:';
+  const alternatives = 'A alteração da curva produtiva resultou da combinação entre fatores técnicos. Os Andes foram ultrapassados.';
+  const page = `${header}
+21
+${table}
+${stem}
+${alternatives}`;
+
+  it('avisa quando uma tabela inteira ficou de fora (FUVEST 2027, questão 21)', () => {
+    const coverage = pageCoverage(page, [stem, alternatives], commonPageWords([page, `${header} outra`, `${header} mais`, `${header} fim`]));
+    expect(coverage.flagged).toBe(true);
+    expect(coverage.ratio).toBeGreaterThan(0.5);
+    expect(coverage.sample).toContain('mineracao');
+  });
+
+  it('não avisa quando tudo entrou, nem por cabeçalho e rodapé', () => {
+    const ignore = commonPageWords([page, `${header} outra`, `${header} mais`, `${header} fim`]);
+    expect([...ignore]).toEqual(expect.arrayContaining(['concurso', 'vestibular', 'fuvest']));
+    expect(pageCoverage(page, [table, stem, alternatives], ignore).flagged).toBe(false);
+  });
+
+  it('a questão que começou na página anterior cobre a continuação', () => {
+    expect(pageCoverage(table, [], new Set()).flagged).toBe(true);
+    expect(pageCoverage(table, [`Texto da questão anterior. ${table}`], new Set()).flagged).toBe(false);
+  });
+
+  it('poucas palavras de fora (rótulos de gráfico, crédito) não viram aviso', () => {
+    expect(pageCoverage(`${stem} ${alternatives} Fonte: Instituto Brasileiro`, [stem, alternatives], new Set()).flagged).toBe(false);
+  });
+
+  it('o texto da questão inclui textos de apoio e alternativas', () => {
+    const [q] = parseExamPage(JSON.stringify({ questoes: [question(12)] }), slots).questions;
+    expect(questionTexts(q).join(' ')).toContain('Um carro percorre');
+    expect(questionTexts(q).join(' ')).toContain('20');
+  });
+});
+
+describe('disciplina com nome único', () => {
+  const draftWith = (disciplina: string) => {
+    const [q] = parseExamPage(JSON.stringify({ questoes: [question(12, { classificacao: { area: 'Linguagens', disciplina, assunto: 'X', dificuldade: 'MEDIA' } })] }), slots).questions;
+    return toBankDraft(q, { examId: 'e', paperId: 'p', sourceUrl: null }).subject;
+  };
+  it('junta as variações que a leitura usa', () => {
+    expect(draftWith('Português')).toBe('Língua Portuguesa');
+    expect(draftWith('Língua Inglesa')).toBe('Inglês');
+    expect(draftWith('Inglês')).toBe('Inglês');
+    expect(draftWith('quimica')).toBe('Química');
+  });
+  it('disciplina fora da lista fica como veio', () => {
+    expect(draftWith('Interpretação de Texto')).toBe('Interpretação de Texto');
   });
 });

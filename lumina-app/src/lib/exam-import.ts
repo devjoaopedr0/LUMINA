@@ -41,6 +41,8 @@ export interface ImportPage {
   questionNumbers: number[];
   skipped: string[];
   notes: string | null;
+  /** Parte do texto do PDF que não entrou em nenhuma questão: conferir a leitura. */
+  coverageWarning?: string | null;
 }
 
 export interface ImportQuestion {

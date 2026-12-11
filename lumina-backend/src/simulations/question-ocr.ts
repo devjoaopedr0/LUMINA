@@ -76,7 +76,16 @@ const strip = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').
 export function normalizeSubject(raw: string): string | null {
   const wanted = strip(raw);
   if (!wanted) return null;
-  const aliases: Record<string, string> = { portugues: 'Língua Portuguesa', 'lingua portuguesa': 'Língua Portuguesa', ingles: 'Inglês', espanhol: 'Espanhol', matematica: 'Matemática' };
+  const aliases: Record<string, string> = {
+    portugues: 'Língua Portuguesa',
+    'lingua portuguesa': 'Língua Portuguesa',
+    ingles: 'Inglês',
+    'lingua inglesa': 'Inglês',
+    espanhol: 'Espanhol',
+    'lingua espanhola': 'Espanhol',
+    matematica: 'Matemática',
+    arte: 'Artes',
+  };
   if (aliases[wanted]) return aliases[wanted];
   return QUESTION_SUBJECTS.find((subject) => strip(subject) === wanted) ?? null;
 }

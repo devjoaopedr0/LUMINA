@@ -9,6 +9,8 @@ import { AnswerKeyReadDto, ExamFigureUploadDto, PageUploadDto, StartImportDto } 
 import {
   ANSWER_KEY_SYSTEM,
   answerKeyPrompt,
+  commonPageWords,
+  coverageWarning,
   EXAM_PAGE_PROMPT_VERSION,
   EXAM_PAGE_SYSTEM,
   ExamPageFigure,
@@ -16,9 +18,12 @@ import {
   examPagePrompt,
   figureMarker,
   MAX_EXAM_PAGES,
+  PageCoverage,
+  pageCoverage,
   PageSlot,
   parseAnswerKeyReading,
   parseExamPage,
+  questionTexts,
   toBankDraft,
 } from './exam-page-schema';
 
@@ -112,7 +117,7 @@ export class ExamImportService {
         answerKey: (paper.gabaritoJson ?? null) as Record<string, number | null> | null,
       },
       pages: pages.map((p) => {
-        const reading = (p.readJson ?? null) as { questionNumbers?: number[]; skipped?: string[]; notes?: string | null } | null;
+        const reading = (p.readJson ?? null) as { questionNumbers?: number[]; skipped?: string[]; notes?: string | null; coverage?: PageCoverage | null } | null;
         return {
           pageNumber: p.pageNumber,
           readStatus: this.effectiveStatus(p.readStatus, p.readAt),
@@ -122,6 +127,8 @@ export class ExamImportService {
           questionNumbers: reading?.questionNumbers ?? [],
           skipped: reading?.skipped ?? [],
           notes: reading?.notes ?? null,
+          // Parte do texto do PDF que não entrou em nenhuma questão (conferência da leitura).
+          coverageWarning: reading?.coverage?.flagged ? coverageWarning(reading.coverage) : null,
         };
       }),
       questions: links.map((link) => {
@@ -271,6 +278,8 @@ export class ExamImportService {
       );
       if (!result?.text?.trim()) throw new ReadError('A leitura por IA não está disponível agora. Tente de novo em instantes.');
       const reading = parseExamPage(result.text, slots.map((s) => ({ slot: s.slot, pageNumber: s.page.pageNumber })));
+      const coverage = await this.checkCoverage(paperId, pageNumber, pages.find((p) => p.pageNumber === pageNumber)?.textContent ?? null, reading);
+      const notes = [reading.notes, coverage?.flagged ? coverageWarning(coverage) : null].filter(Boolean).join(' ') || null;
       const outcome = await this.saveQuestions(userId, bankId, paper, pageNumber, reading, result.model ?? 'desconhecido');
       await this.prisma.examPaperPage.update({
         where: { paperId_pageNumber: { paperId, pageNumber } },
@@ -289,11 +298,13 @@ export class ExamImportService {
                 ? [`${outcome.kept.length === 1 ? 'Questão' : 'Questões'} ${outcome.kept.join(', ')} já ${outcome.kept.length === 1 ? 'estava' : 'estavam'} no banco e ${outcome.kept.length === 1 ? 'foi mantida' : 'foram mantidas'}.`]
                 : []),
             ],
+            // O aviso de texto de fora vai em campo próprio; "notes" fica com a observação da IA.
             notes: reading.notes,
+            coverage: coverage ? { ...coverage, ratio: Math.round(coverage.ratio * 100) / 100 } : null,
           },
         },
       });
-      return { pageNumber, readStatus: 'DONE' as PageReadStatus, ...outcome, skipped: reading.skipped, notes: reading.notes };
+      return { pageNumber, readStatus: 'DONE' as PageReadStatus, ...outcome, skipped: reading.skipped, notes };
     } catch (error) {
       const message = error instanceof ReadError || error instanceof BadRequestException || error instanceof ConflictException
         ? error.message
@@ -304,6 +315,36 @@ export class ExamImportService {
         .catch(() => undefined);
       return { pageNumber, readStatus: 'FAILED' as PageReadStatus, error: message, created: [], replaced: [], kept: [], failed: [], skipped: [], notes: null };
     }
+  }
+
+  /**
+   * Compara o texto do PDF da página com o que a leitura transcreveu. Se uma
+   * parte grande ficou de fora, as questões da página ganham o aviso e vão
+   * para conferência (docs/IMPORTACAO_PROVAS.md). Conta também as questões da
+   * página anterior, que podem continuar nesta.
+   */
+  private async checkCoverage(paperId: string, pageNumber: number, pageText: string | null, reading: ExamPageReading): Promise<PageCoverage | null> {
+    if (!reading.questions.length || !pageText?.trim()) return null;
+    const [allPages, previous] = await Promise.all([
+      this.prisma.examPaperPage.findMany({ where: { paperId }, select: { textContent: true } }),
+      this.prisma.examPaperQuestion.findMany({
+        where: { paperId, pageNumber: pageNumber - 1 },
+        select: { question: { select: { stem: true, alternatives: { select: { text: true } } } } },
+      }),
+    ]);
+    const covered = [
+      ...reading.questions.flatMap((q) => questionTexts(q)),
+      ...previous.flatMap((l) => [l.question.stem, ...l.question.alternatives.map((a) => a.text)]),
+    ];
+    const coverage = pageCoverage(pageText, covered, commonPageWords(allPages.map((p) => p.textContent)));
+    if (coverage.flagged) {
+      const warning = coverageWarning(coverage);
+      for (const question of reading.questions) {
+        question.reading.warnings.push(warning);
+        question.reading.needsReview = true;
+      }
+    }
+    return coverage;
   }
 
   private async saveQuestions(
