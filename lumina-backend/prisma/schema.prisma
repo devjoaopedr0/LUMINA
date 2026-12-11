@@ -2036,6 +2036,12 @@ model ExamPaperPage {
    * OCR/text extraído da página (para busca).
    */
   textContent    String?
+  /// Importação de provas em PDF (docs/IMPORTACAO_PROVAS.md): PENDING, READING, DONE ou FAILED.
+  readStatus     String    @default("PENDING") @map("read_status") @db.VarChar(20)
+  readError      String?   @map("read_error")
+  /// O que a LuminIA leu na página (questões, figuras com a caixa na página), já conferido.
+  readJson       Json?     @map("read_json")
+  readAt         DateTime? @map("read_at")
   createdAt      DateTime  @default(now()) @map("created_at")
 
   @@unique([paperId, pageNumber])

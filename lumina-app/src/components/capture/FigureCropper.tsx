@@ -7,6 +7,7 @@ import { getAccessToken } from '@/lib/auth';
 import { outputSize, rotate90, warpPerspective, type Quad, type RasterImage } from '@/lib/doc-scanner';
 import { fileToRaster, rasterToCanvas, rasterToJpeg } from '@/lib/doc-scanner-canvas';
 import { CAPTURE_ACCEPT_ATTR } from '@/lib/capture';
+import { boxToQuad, type FigureBox } from '@/lib/exam-import';
 
 /** Página autenticada → imagem em memória para recortar. */
 async function loadRaster(path: string): Promise<RasterImage> {
@@ -35,12 +36,25 @@ const centerQuad = (img: RasterImage): Quad => {
  * foto da página ou escolhe outro arquivo. A LuminIA só descreve a figura;
  * quem recorta é o aluno, para nada ser inventado.
  */
-export function FigureCropper({ pages, onFigure, onClose }: { pages: { path: string; label: string }[]; onFigure: (jpegDataUrl: string, alt: string) => Promise<void> | void; onClose: () => void }) {
-  const [page, setPage] = useState(0);
+export function FigureCropper({
+  pages,
+  onFigure,
+  onClose,
+  start,
+  defaultAlt = '',
+}: {
+  pages: { path: string; label: string }[];
+  onFigure: (jpegDataUrl: string, alt: string) => Promise<void> | void;
+  onClose: () => void;
+  /** Página e caixa sugeridas (importação de provas): o recorte já abre marcado. */
+  start?: { page: number; box: FigureBox | null };
+  defaultAlt?: string;
+}) {
+  const [page, setPage] = useState(start?.page ?? 0);
   const [raster, setRaster] = useState<RasterImage | null>(null);
   const [quad, setQuad] = useState<Quad | null>(null);
   const [result, setResult] = useState<RasterImage | null>(null);
-  const [alt, setAlt] = useState('');
+  const [alt, setAlt] = useState(defaultAlt);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -54,12 +68,13 @@ export function FigureCropper({ pages, onFigure, onClose }: { pages: { path: str
       .then((img) => {
         if (!alive) return;
         setRaster(img);
-        setQuad(centerQuad(img));
+        setQuad(start?.box && page === start.page ? boxToQuad(start.box, img.width, img.height) : centerQuad(img));
       })
       .catch(() => alive && setError('Não foi possível abrir a foto da página.'));
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a caixa sugerida vale só ao abrir
   }, [page, pages]);
 
   const resultUrl = useMemo(() => (result ? rasterToCanvas(result).toDataURL('image/jpeg', 0.85) : ''), [result]);

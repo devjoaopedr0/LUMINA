@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, History, ImagePlus, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { QuestionStem } from '@/components/question/QuestionStem';
+import { AlternativeText, QuestionStem } from '@/components/question/QuestionStem';
 import {
   ApiError,
   apiExamBankAddAsset,
@@ -109,7 +109,7 @@ function formFrom(q: Question): BankQuestionForm {
 }
 
 /** noKey: sem marcar a correta (o aluno não sabe o gabarito). */
-export function AlternativesEditor({ value, onChange, noKey = false }: { value: AlternativeForm[]; onChange: (v: AlternativeForm[]) => void; noKey?: boolean }) {
+export function AlternativesEditor({ value, onChange, noKey = false, questionId }: { value: AlternativeForm[]; onChange: (v: AlternativeForm[]) => void; noKey?: boolean; /** Com o id, a alternativa em imagem ou com fórmula ganha prévia. */ questionId?: string }) {
   const set = (i: number, patch: Partial<AlternativeForm>) => onChange(value.map((a, k) => (k === i ? { ...a, ...patch } : patch.isCorrect ? { ...a, isCorrect: false } : a)));
   return (
     <div className="flex flex-col gap-2">
@@ -125,6 +125,7 @@ export function AlternativesEditor({ value, onChange, noKey = false }: { value: 
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
+          {questionId && /!\[|\$/.test(alt.text) ? <div className="mt-1 rounded-lg bg-graphite/5 p-2"><AlternativeText questionId={questionId} text={alt.text} /></div> : null}
           {noKey ? null : <input className={`${input} mt-1 text-xs`} value={alt.explanation} onChange={(e) => set(i, { explanation: e.target.value })} placeholder="Por que está errada (opcional, aparece só depois da resposta)" />}
         </div>
       ))}
@@ -424,7 +425,7 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
         <div>
           <span className={label}>Como o aluno vê</span>
           <div className="min-h-[240px] rounded-xl border border-dashed border-surface-line p-3">
-            {form.stem.trim() ? <QuestionStem questionId={question?.id ?? 'nova'} stem={form.stem} assets={question?.assets} /> : <p className="text-sm text-graphite-400">A prévia aparece aqui.</p>}
+            {form.stem.trim() ? <QuestionStem questionId={question?.id ?? 'nova'} stem={form.stem} assets={question?.assets} alternatives={form.alternatives} /> : <p className="text-sm text-graphite-400">A prévia aparece aqui.</p>}
           </div>
         </div>
       </div>
@@ -448,7 +449,7 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
         <h3 className="text-sm font-bold">{form.type === 'MULTIPLE_CHOICE' ? 'Alternativas (marque a correta)' : form.type === 'COMPOSITE' ? 'Subitens' : 'Gabarito'}</h3>
         <div className="mt-2">
           {form.type === 'MULTIPLE_CHOICE' ? (
-            <AlternativesEditor value={form.alternatives} onChange={(alternatives) => set({ alternatives })} />
+            <AlternativesEditor value={form.alternatives} onChange={(alternatives) => set({ alternatives })} questionId={question?.id} />
           ) : form.type === 'COMPOSITE' ? (
             <div className="flex flex-col gap-3">
               {form.parts.map((part, i) => (

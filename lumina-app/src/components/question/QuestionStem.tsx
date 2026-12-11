@@ -36,14 +36,59 @@ export function AssetImage({ path, alt, className = 'max-h-[420px]' }: { path: s
   return <img src={src} alt={alt} className={`${className} max-w-full rounded-xl border border-surface-line bg-white object-contain`} />;
 }
 
+/** Alternativa com Markdown: imagem (alternativa em gráfico), fórmula ou negrito. */
+const RICH_ALTERNATIVE = /!\[|\$|\*\*|`/;
+
+/**
+ * Texto de uma alternativa. Texto simples continua simples; alternativa em
+ * imagem (`![…](asset:ID)`) ou com fórmula é desenhada como o enunciado.
+ */
+export function AlternativeText({ questionId, text, className = 'text-sm leading-relaxed' }: { questionId: string; text: string; className?: string }) {
+  const blocks = useMemo(() => (RICH_ALTERNATIVE.test(text) ? parseRichText(text) : null), [text]);
+  if (!blocks) return <span className={className}>{text}</span>;
+  const resolveImage = (src: string, alt: string) =>
+    src.startsWith('asset:') ? (
+      <AssetImage path={`/questions/${questionId}/assets/${src.slice(6)}`} alt={alt} className="max-h-[260px]" />
+    ) : (
+      <img src={src} alt={alt} referrerPolicy="no-referrer" className="max-h-[260px] max-w-full rounded-xl border border-surface-line object-contain" />
+    );
+  return (
+    <span className={`block min-w-0 flex-1 ${className}`}>
+      <RichBlocks blocks={blocks} resolveImage={resolveImage} />
+    </span>
+  );
+}
+
+/** Ids das imagens citadas num texto (`asset:ID`). */
+function citedAssets(texts: string[]): Set<string> {
+  return new Set(texts.flatMap((t) => [...t.matchAll(/asset:([0-9a-f-]{36})/gi)].map((m) => m[1])));
+}
+
 /**
  * Enunciado do Banco Multibancas: Markdown com fórmulas, tabelas e imagens
  * (![descrição](asset:ID)). Imagens que a questão tem mas o texto não cita
  * aparecem no fim, para nada ficar escondido.
  */
-export function QuestionStem({ questionId, stem, assets = [], className = '' }: { questionId: string; stem: string; assets?: QuestionAsset[]; className?: string }) {
+export function QuestionStem({
+  questionId,
+  stem,
+  assets = [],
+  alternatives = [],
+  className = '',
+}: {
+  questionId: string;
+  stem: string;
+  assets?: QuestionAsset[];
+  /** Textos das alternativas: a imagem citada numa alternativa não se repete no fim do enunciado. */
+  alternatives?: { text: string }[];
+  className?: string;
+}) {
   const blocks = useMemo(() => parseRichText(stem), [stem]);
-  const cited = useMemo(() => new Set(blocks.flatMap((b) => (b.kind === 'image' && b.src.startsWith('asset:') ? [b.src.slice(6)] : []))), [blocks]);
+  const altKey = alternatives.map((a) => a.text).join('\u0000');
+  const cited = useMemo(
+    () => new Set([...blocks.flatMap((b) => (b.kind === 'image' && b.src.startsWith('asset:') ? [b.src.slice(6)] : [])), ...citedAssets(altKey.split('\u0000'))]),
+    [blocks, altKey],
+  );
   const byId = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
   const pages = assets.filter((a) => a.kind === 'ORIGINAL_PAGE');
   const rest = assets.filter((a) => a.kind !== 'ORIGINAL_PAGE' && !cited.has(a.id));
