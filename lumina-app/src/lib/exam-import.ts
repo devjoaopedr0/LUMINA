@@ -136,7 +136,7 @@ export function importSummary(status: Pick<ImportStatus, 'pages' | 'questions'> 
   const read = status.pages.filter((p) => p.readStatus === 'DONE').length;
   const failed = status.pages.filter((p) => p.readStatus === 'FAILED').length;
   const questions = status.questions.length;
-  const figuresPending = status.questions.reduce((sum, q) => sum + q.figures.filter((f) => f.required && !f.done).length, 0);
+  const figuresPending = status.questions.reduce((sum, q) => sum + q.figures.filter((f) => !f.done).length, 0);
   const withoutAnswer = status.questions.filter((q) => q.type === 'MULTIPLE_CHOICE' && !q.hasAnswer).length;
   const needsReview = status.questions.filter((q) => q.needsReview).length;
   return { total, uploaded: status.pages.length, read, failed, questions, figuresPending, withoutAnswer, needsReview };

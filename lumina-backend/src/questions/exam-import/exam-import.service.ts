@@ -22,7 +22,9 @@ import {
   pageCoverage,
   PageSlot,
   parseAnswerKeyReading,
+  orphanFigureMarkers,
   parseExamPage,
+  pendingWarnings,
   questionTexts,
   toBankDraft,
 } from './exam-page-schema';
@@ -133,6 +135,32 @@ export class ExamImportService {
       }),
       questions: links.map((link) => {
         const importMeta = this.importMeta(link.question.metadata);
+        // Feita: já recortada, ou o marcador dela não está mais no enunciado nem nas alternativas (a equipe resolveu à mão).
+        const texts = [link.question.stem, ...link.question.alternatives.map((a) => a.text)];
+        const known = importMeta?.figures ?? [];
+        const figures = [
+          ...known.map((f) => ({
+            ...f,
+            alternative: f.alternative ?? null,
+            done: Boolean(f.assetId) || !texts.some((text) => figureMarker(f.index).test(text)),
+          })),
+          // Marcador sem figura registrada: pendente, sem caixa (recorte à mão).
+          ...orphanFigureMarkers(texts, known.map((f) => f.index)).map((index) => ({
+            index,
+            pageNumber: link.pageNumber,
+            box: null,
+            description: `Figura ${index}`,
+            required: true,
+            kind: 'figura',
+            alternative: null,
+            done: false,
+          })),
+        ];
+        // O aviso "recorte a figura" deixa de valer quando todas estão recortadas
+        // (com marcador no texto, conta mesmo a que a leitura não marcou como necessária);
+        // sem outro aviso, a questão não precisa mais de conferência.
+        const figuresDone = figures.every((f) => f.done);
+        const warnings = pendingWarnings(importMeta?.warnings ?? [], figuresDone);
         return {
           number: link.number,
           pageNumber: link.pageNumber,
@@ -146,14 +174,9 @@ export class ExamImportService {
           excerpt: link.question.stem.replace(/!\[[^\]]*\]\([^)]*\)/g, '[imagem]').replace(/\s+/g, ' ').slice(0, 160),
           imported: Boolean(importMeta),
           confidence: importMeta?.confidence ?? null,
-          needsReview: importMeta?.needsReview ?? false,
-          warnings: importMeta?.warnings ?? [],
-          // Feita: já recortada, ou o marcador dela não está mais no enunciado nem nas alternativas (a equipe resolveu à mão).
-          figures: (importMeta?.figures ?? []).map((f) => ({
-            ...f,
-            alternative: f.alternative ?? null,
-            done: Boolean(f.assetId) || ![link.question.stem, ...link.question.alternatives.map((a) => a.text)].some((text) => figureMarker(f.index).test(text)),
-          })),
+          needsReview: (importMeta?.needsReview ?? false) && warnings.length > 0,
+          warnings,
+          figures,
         };
       }),
     };

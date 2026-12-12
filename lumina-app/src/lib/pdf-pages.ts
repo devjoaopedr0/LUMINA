@@ -81,3 +81,24 @@ async function textOf(page: Awaited<ReturnType<OpenPdf['doc']['getPage']>>): Pro
   const content = await page.getTextContent();
   return content.items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '')).join('').replace(/[ \t]+\n/g, '\n').trim();
 }
+
+/**
+ * Trechos de texto da página com a posição (frações da página): o recorte
+ * automático usa para não levar junto as linhas que a questão já transcreveu.
+ */
+export async function pageTextItems(pdf: OpenPdf, pageNumber: number): Promise<{ text: string; box: { x: number; y: number; width: number; height: number } }[]> {
+  const page = await pdf.doc.getPage(pageNumber);
+  const viewport = page.getViewport({ scale: 1 });
+  const content = await page.getTextContent();
+  page.cleanup();
+  const out: { text: string; box: { x: number; y: number; width: number; height: number } }[] = [];
+  for (const item of content.items) {
+    if (!('str' in item) || !item.str.trim()) continue;
+    const [, , c, d, e, f] = item.transform as number[];
+    const size = Math.hypot(c, d) || item.height;
+    const [vx, vy] = viewport.convertToViewportPoint(e, f);
+    // Da linha de base para cima a altura da fonte; um pouco abaixo para as descendentes.
+    out.push({ text: item.str, box: { x: vx / viewport.width, y: (vy - size) / viewport.height, width: item.width / viewport.width, height: (size * 1.25) / viewport.height } });
+  }
+  return out;
+}

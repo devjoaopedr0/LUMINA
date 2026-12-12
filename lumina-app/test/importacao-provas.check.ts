@@ -39,7 +39,8 @@ const summary = importSummary({
     { type: 'DISCURSIVE', hasAnswer: false, needsReview: false, figures: [] },
   ] as never,
 });
-assert.deepEqual(summary, { total: 3, uploaded: 2, read: 1, failed: 1, questions: 3, figuresPending: 1, withoutAnswer: 1, needsReview: 1 });
+// A figura que a leitura não marcou como necessária também conta: "done" falso quer dizer marcador ainda no texto.
+assert.deepEqual(summary, { total: 3, uploaded: 2, read: 1, failed: 1, questions: 3, figuresPending: 2, withoutAnswer: 1, needsReview: 1 });
 
 // Fila com limite: nunca passa de 2 ao mesmo tempo e para quando pedido.
 let running = 0;

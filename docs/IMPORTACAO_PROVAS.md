@@ -98,6 +98,43 @@ O teste também revelou um problema nos dados antigos: as 79 questões ligadas a
 - Calibração nas duas provas reais: só a página 9 da FUVEST, com a tabela que sumiu, passou do limite (50%). Todas as outras páginas do ENEM azul e da FUVEST ficaram em 5% ou menos. O aviso foi confirmado na tela em 11/12.
 - **Disciplina com nome único.** O rascunho usa `normalizeSubject` (`simulations/question-ocr.ts`): "Português" vira "Língua Portuguesa", "Língua Inglesa" vira "Inglês", e assim por diante. Disciplina fora da lista fica como a IA escreveu. As questões 1, 2, 52 e 53 da FUVEST foram corrigidas pelo editor do banco.
 
+### Importação automática e recorte automático (11/12/2026)
+
+- **Importar tudo.** Na etapa 1, com o PDF e, se quiser, o gabarito oficial (PDF ou foto), um botão faz o resto em sequência:
+  - envia as páginas;
+  - lê as páginas;
+  - recorta as figuras;
+  - aplica o gabarito;
+  - publica as questões sem pendência.
+- O resumo diz o que ficou para a equipe e por quê. Se parar no meio, clicar de novo continua de onde parou.
+- **Sem pendência** (`readyToPublish`, em `lib/exam-auto-import.ts`):
+  - resposta oficial sem divergência;
+  - todas as figuras recortadas;
+  - nenhum aviso da leitura;
+  - página sem aviso de texto de fora.
+- A publicação passa por revisão e depois publicada, com histórico, e a API ainda confere as regras de publicação. A que a API recusar fica em revisão, com o motivo.
+- **Recorte automático** (`lib/auto-crop.ts`, testes em `test/recorte-automatico.check.ts`). A caixa da IA é só o ponto de partida. A figura é o bloco de tinta, separado por faixa branca, que cai dentro da caixa. Para isso:
+  - as linhas do texto que as questões da página já transcreveram viram branco. As posições vêm do PDF: as palavras soltas viram linhas, e a comparação é por palavras, por causa da hifenização;
+  - o número da questão e a faixa decorativa ao lado dele também viram branco;
+  - o fio que separa as colunas não conta como tinta;
+  - a tinta colada logo acima ou abaixo da figura (legenda das cores, rótulo do eixo) entra, até a caixa de outra figura e até 2,3× a altura sugerida;
+  - quando o ajuste não fica claro, a figura vai para recorte manual. Nas alternativas em imagem a exigência é maior, porque as caixas vêm em grade e uma pega a vizinha.
+  - Também há o botão "Recortar N figura(s) automaticamente" na etapa 3.
+- **Limite da API.** São 100 pedidos por minuto. No 429 e no 5xx (transação do banco que expirou), a etapa automática espera e tenta de novo.
+- **Ajustes no status:**
+  - o aviso "recorte a figura" sai quando as figuras estão recortadas;
+  - figura com marcador no texto conta como pendente, mesmo a que a leitura marcou como não necessária;
+  - marcador sem figura registrada vira figura pendente sem caixa. Isso acontece com texto de apoio repetido em várias questões, como na FUVEST 65 e 66.
+- **Resultado nas duas provas:**
+  - FUVEST 2027 V1: 35 figuras.
+    - 26 recortadas pelo automático e conferidas uma a uma; 10 à mão (22, 44, 46 e as cinco alternativas da 71).
+    - A 66 recebeu a mesma figura da 65.
+    - 78 de 80 publicadas. Ficam a 21 (falta a tabela) e a 23 (sem resposta, diverge do gabarito).
+    - A 20 tinha o crédito duplicado, já corrigido.
+  - Azul 2024: 87 de 90 publicadas, com a 148 D corrigida.
+    - Ficam a 121 (alternativas marcadas como cortadas), a 127 (observação da leitura) e a 129 (sem resposta).
+- **Não testado de ponta a ponta:** o botão "Importar tudo" numa prova nova. Cada etapa foi testada separada: envio e leitura já existiam; recorte e publicação foram testados aqui; a leitura do gabarito foi só movida de lugar.
+
 ## Parte 2: questões geradas pela LuminIA
 
 Caminho: **Banco Multibancas → "Gerar com a LuminIA"**.
@@ -149,14 +186,15 @@ Duas funções novas aparecem no relatório de custo: `EXAM_IMPORT` (leitura das
   - `pages/ExamImport.tsx`;
   - `components/exam-bank/QuestionGenerator.tsx`;
   - `lib/exam-import.ts`, com as regras testadas em `test/importacao-provas.check.ts`;
+  - `lib/auto-crop.ts` (recorte automático, sem DOM), testado em `test/recorte-automatico.check.ts`;
+  - `lib/exam-auto-import.ts` (recortar, ler gabarito e publicar as prontas);
   - `lib/pdf-pages.ts`, que carrega o pdfjs só nessa tela.
 
 ## Pendente
 
 - **75 questões publicadas do azul de 2024 estão sem nenhuma imagem.** São as questões antigas ligadas pela numeração na religação. Destas, 33 citam figura, gráfico ou tirinha: 91, 92, 94, 96, 100, 101, 103, 113, 114, 115, 118, 119, 122, 124, 125, 130, 134, 136, 138, 141, 142, 144, 147, 150, 152, 155, 163, 164, 167, 172, 173, 175, 176.
-- **148, alternativa D, foi transcrita errado.** A prova tem $b = \frac{(40)^{1/10}}{80}$, e o rascunho ficou com um denominador vazio.
-
-- No azul de 2024: recortar as figuras pendentes e enviar os 15 rascunhos para revisão.
+- Azul 2024: conferir 121, 127 e 129 no editor e publicar.
+- FUVEST 2027: completar a tabela da 21 e decidir a resposta da 23.
 - Caderno 5 do ENEM 2024 (rascunho): conferir os 4 pares duplicados com o PDF dele e importar as 11 que faltam.
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").
 - Professores parceiros (`PARTNER`): ficam para uma etapa seguinte.

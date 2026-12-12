@@ -2,7 +2,7 @@ import { QuestionType } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { CaptureSchemaError } from '../capture/question-capture-schema';
 import { insertAsset, placeFigure } from './exam-import.service';
-import { commonPageWords, examPagePrompt, pageCoverage, parseAnswerKeyReading, parseExamPage, questionTexts, toBankDraft } from './exam-page-schema';
+import { commonPageWords, examPagePrompt, orphanFigureMarkers, pageCoverage, parseAnswerKeyReading, parseExamPage, pendingWarnings, questionTexts, toBankDraft } from './exam-page-schema';
 
 const slots = [
   { slot: 'ANTERIOR' as const, pageNumber: 4 },
@@ -215,5 +215,23 @@ describe('disciplina com nome único', () => {
   });
   it('disciplina fora da lista fica como veio', () => {
     expect(draftWith('Interpretação de Texto')).toBe('Interpretação de Texto');
+  });
+});
+
+describe('avisos que ainda valem', () => {
+  const figure = 'A questão depende de 2 imagem(ns). Recorte a figura da foto para ela aparecer na questão.';
+  const other = 'O reconhecimento não ficou seguro: compare o texto com a foto antes de salvar.';
+  it('o aviso da figura sai depois do recorte; os outros ficam', () => {
+    expect(pendingWarnings([figure], true)).toEqual([]);
+    expect(pendingWarnings([figure], false)).toEqual([figure]);
+    expect(pendingWarnings([figure, other], true)).toEqual([other]);
+  });
+});
+
+describe('marcador de figura sem figura registrada', () => {
+  it('acha o marcador que a leitura não registrou (texto de apoio repetido)', () => {
+    expect(orphanFigureMarkers(['A figura a seguir.\n\n[Figura 1]\n\nTexto.'], [])).toEqual([1]);
+    expect(orphanFigureMarkers(['[Figura 1] e [Figura 2]', 'alternativa [Figura 3]'], [1])).toEqual([2, 3]);
+    expect(orphanFigureMarkers(['![Figura](asset:abc)'], [])).toEqual([]);
   });
 });

@@ -406,3 +406,27 @@ export function questionTexts(question: ExamPageQuestion): string[] {
 export function coverageWarning(coverage: PageCoverage): string {
   return `${Math.round(coverage.ratio * 100)}% do texto desta página do PDF não está em nenhuma questão (por exemplo: ${coverage.sample.slice(0, 6).join(', ')}). Confira se faltou texto de apoio, tabela ou alternativa. Se o trecho estiver numa figura que será recortada, está tudo certo.`;
 }
+
+/** Aviso da leitura sobre figura por recortar (questions/capture/question-capture-schema.ts). */
+const FIGURE_WARNING = /^A questão depende de \d+ imagem/;
+
+/**
+ * Avisos que ainda valem: o de "recorte a figura" sai quando todas as figuras
+ * obrigatórias já estão recortadas. Sem aviso, a questão não precisa mais de
+ * conferência e pode ser publicada pela importação automática.
+ */
+export function pendingWarnings(warnings: string[], figuresDone: boolean): string[] {
+  return warnings.filter((w) => !(figuresDone && FIGURE_WARNING.test(w)));
+}
+
+/**
+ * Marcadores [Figura N] que sobraram no texto sem figura registrada na leitura
+ * (texto de apoio repetido em várias questões, por exemplo). Viram figura
+ * pendente, sem caixa, para a equipe recortar: senão a publicação barra sem
+ * a tela saber por quê.
+ */
+export function orphanFigureMarkers(texts: string[], known: number[]): number[] {
+  const found = new Set<number>();
+  for (const text of texts) for (const m of text.matchAll(/\[(?:figura|imagem|gráfico|grafico)\s*(\d+)\]/gi)) found.add(Number(m[1]));
+  return [...found].filter((n) => !known.includes(n)).sort((a, b) => a - b);
+}
