@@ -658,7 +658,7 @@
     -  Histórico de mudanças por questão
     -  Área da equipe em /app/banco-multibancas: painel, bancas e provas, questões e revisão, duplicatas, importação em JSON
     -  Listas, simulados e prova ENEM usam só múltipla escolha; nivelamento usa os formatos corrigidos automaticamente
-65. 65. Captura Inteligente de Questões [IMPLEMENTADO EM 08/12/2026 — VER docs/CAPTURA_INTELIGENTE.md; MIGRATION APLICADA, STORAGE E IA REAL TESTADOS; TESTE NO NAVEGADOR PENDENTE]
+65. 65. Captura Inteligente de Questões [IMPLEMENTADO EM 08/12/2026 — VER docs/CAPTURA_INTELIGENTE.md; MIGRATION APLICADA, STORAGE E IA REAL TESTADOS; FLUXO DO ALUNO TESTADO NO NAVEGADOR (PR #70)]
     -  Câmera, galeria ou arquivo (JPG, PNG, WEBP); várias páginas em ordem; recortar, girar, refazer e adicionar página
     -  Leitura multimodal em segundo plano: enunciado, alternativas, textos de apoio, subitens, fórmulas, tabelas e figuras; nada inventado, ilegível marcado, sugestões separadas do extraído
     -  Conferência ao lado da foto original; gabarito só se o aluno souber; figuras recortadas pelo aluno
@@ -667,3 +667,12 @@
     -  Duplicadas por texto, foto, alternativas e prova/ano/número, sem junção automática; sugestão de correção na existente
     -  Resoluções colaborativas com votos, denúncias (3 ocultam), histórico de edição, imagens e quadro; comentários da LuminIA sem certificar
     -  Moderação na área do Banco Multibancas
+66. 66. Importação de provas em PDF e questões geradas pela LuminIA [IMPLEMENTADO EM 08/12/2026 — VER docs/IMPORTACAO_PROVAS.md; MIGRATION APLICADA; IMPORTAÇÃO E GABARITO TESTADOS NO NAVEGADOR (ENEM 2024 D2 AZUL); GERAÇÃO AINDA SEM TESTE NO NAVEGADOR]
+    -  PDF oficial lido no navegador (página em imagem + texto); só as páginas vão para a API; retoma de onde parou
+    -  LuminIA lê cada página com a anterior e a seguinte: textos de apoio compartilhados e questões que continuam
+    -  Cada questão vira rascunho oficial ligado ao caderno (número e página); releitura só troca rascunho não editado
+    -  Figuras com a caixa sugerida pela leitura, recortadas e confirmadas pela equipe
+    -  Gabarito oficial colado ou lido de PDF/foto; preenche a resposta que falta e contesta a divergente
+    -  Assuntos mais cobrados por exame (3, 5 ou 10 anos)
+    -  Questões novas no estilo do exame, geradas pela LuminIA e publicadas direto só se passarem na segunda leitura e na conferência de semelhança; origem "Gerada pela LuminIA · estilo …", nunca previsão nem oficial
+    -  Professores parceiros ficam para depois

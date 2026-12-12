@@ -26,3 +26,28 @@ describe('QuestionAccessService: banco central em memória', () => {
     expect(await access.getBankWorkspace()).toEqual({ id: 'bank' });
   });
 });
+
+describe('QuestionAccessService: conta ADMIN no banco central', () => {
+  const repo = (isAdmin: boolean) => ({
+    findBankWorkspace: vi.fn(async () => ({ id: 'bank' })),
+    isAdminAccount: vi.fn(async () => isAdmin),
+    findMembership: vi.fn(async () => null),
+  }) as unknown as WorkspacesRepository;
+
+  it('admin gerencia o banco sem ser membro', async () => {
+    const access = new QuestionAccessService(repo(true));
+    await expect(access.assertCanManage('u', 'bank')).resolves.toBeUndefined();
+    expect(await access.hasManagePermission('u', 'bank')).toBe(true);
+  });
+
+  it('quem não é admin nem membro recebe 403 no banco', async () => {
+    const access = new QuestionAccessService(repo(false));
+    await expect(access.assertCanManage('u', 'bank')).rejects.toThrow('banco de questões');
+    expect(await access.hasManagePermission('u', 'bank')).toBe(false);
+  });
+
+  it('ser admin não abre outros espaços', async () => {
+    const access = new QuestionAccessService(repo(true));
+    await expect(access.assertCanManage('u', 'outro')).rejects.toThrow('Questão não encontrada');
+  });
+});

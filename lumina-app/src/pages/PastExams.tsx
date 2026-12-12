@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getAccessToken } from '@/lib/auth';
 import { useAuth } from '@/contexts/AuthContext';
 import {
+  apiQuestionAssetUrl,
   apiCompareExamPapers,
   apiExamPaper,
   apiExamPaperPages,
@@ -42,6 +43,36 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 type View = 'list' | 'paper' | 'page';
+
+
+/**
+ * Página da prova. As importadas de PDF ficam no armazenamento privado e
+ * vêm por rota autenticada (/exam-papers/…/image): o app busca com o token.
+ */
+function PaperPageImg({ src, alt, className, loading }: { src: string; alt: string; className?: string; loading?: 'lazy' }) {
+  const [url, setUrl] = useState(src.startsWith('/exam-papers/') ? '' : src);
+  useEffect(() => {
+    if (!src.startsWith('/exam-papers/')) {
+      setUrl(src);
+      return;
+    }
+    let alive = true;
+    let created = '';
+    apiQuestionAssetUrl(getAccessToken() ?? '', src)
+      .then((u) => {
+        created = u;
+        if (alive) setUrl(u);
+        else URL.revokeObjectURL(u);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [src]);
+  if (!url) return <div role="img" aria-label={alt} className={`${className ?? ''} animate-pulse bg-surface-card`} />;
+  return <img src={url} alt={alt} loading={loading} className={className} />;
+}
 
 export function PastExams() {
   const [papers, setPapers] = useState<ExamPaper[]>([]);
@@ -365,7 +396,7 @@ export function PastExams() {
                           onClick={() => openPage(page)}
                           className="rounded-lg border border-surface-line p-3 text-left hover:border-primary hover:bg-primary/5"
                         >
-                          <img
+                          <PaperPageImg
                             src={page.imageUrl}
                             alt={`Miniatura da página ${page.pageNumber}`}
                             loading="lazy"
@@ -530,7 +561,7 @@ export function PastExams() {
                   </div>
                 </div>
 
-                <img
+                <PaperPageImg
                   src={currentPage.imageUrl}
                   alt={`Página ${currentPage.pageNumber} da prova`}
                   className="mt-4 max-h-[70vh] w-full rounded-lg border object-contain"

@@ -43,6 +43,7 @@ import { UploadsModule } from './uploads/uploads.module';
 import { PrivacyModule } from './privacy/privacy.module';
 import { StorageModule } from './storage/storage.module';
 import { CaptureModule } from './questions/capture/capture.module';
+import { ExamImportModule } from './questions/exam-import/exam-import.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { CaptureModule } from './questions/capture/capture.module';
     InstitutionsModule,
     QuestionsModule,
     CaptureModule,
+    ExamImportModule,
     SchedulesModule,
     MentalMathModule,
     EssaysModule,

@@ -10,7 +10,7 @@ import { SourceForm } from '@/components/capture/SourceForm';
 import { QuestionResolution } from '@/components/QuestionResolution';
 import { QuestionProvenance } from '@/components/question/QuestionProvenance';
 import { QuestionSolutions } from '@/components/question/QuestionSolutions';
-import { QuestionStem } from '@/components/question/QuestionStem';
+import { AlternativeText, QuestionStem } from '@/components/question/QuestionStem';
 import { WhiteboardPanel } from '@/components/whiteboard/WhiteboardPanel';
 import {
   apiAddPrivateFigure,
@@ -349,7 +349,7 @@ function PrivateDetail({ id }: { id: string }) {
           <Card className="bg-white">
             <QuestionProvenance question={q} />
             {detail.sourceDescription && !q.provenance?.declared ? <p className="mt-2 text-xs text-graphite-500">{detail.sourceDescription}</p> : null}
-            <QuestionStem className="mt-4" questionId={q.id} stem={q.stem} assets={q.assets} />
+            <QuestionStem className="mt-4" questionId={q.id} stem={q.stem} assets={q.assets} alternatives={q.alternatives} />
             {q.type === 'COMPOSITE' ? (
               <ol className="mt-5 flex flex-col gap-5">
                 {(q.parts ?? []).map((part) => (
@@ -366,7 +366,7 @@ function PrivateDetail({ id }: { id: string }) {
               <>
                 {q.type === 'MULTIPLE_CHOICE' && q.alternatives.length ? (
                   <ol className="mt-4 flex flex-col gap-2">
-                    {q.alternatives.map((a, i) => <li key={a.id ?? i} className="rounded-xl border border-surface-line px-3 py-2 text-sm"><span className="mr-2 font-bold">{String.fromCharCode(65 + i)}</span>{a.text}</li>)}
+                    {q.alternatives.map((a, i) => <li key={a.id ?? i} className="rounded-xl border border-surface-line px-3 py-2 text-sm"><span className="mr-2 font-bold">{String.fromCharCode(65 + i)}</span><AlternativeText questionId={q.id} text={a.text} /></li>)}
                   </ol>
                 ) : null}
                 <p className="mt-3 rounded-xl bg-surface-card p-3 text-xs text-graphite-500">Sem gabarito: resolva no quadro. Para ter correção automática, edite e marque a resposta.{detail.missing.length ? ` (${detail.missing.join(' ')})` : ''}</p>

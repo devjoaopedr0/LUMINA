@@ -614,6 +614,8 @@ export interface QuestionProvenance {
   license: string | null;
   /** Origem declarada por estudante (não verificada). */
   declared?: string | null;
+  /** Questão gerada pela LuminIA: exame de referência de estilo ("estilo FUVEST"). */
+  style?: string | null;
 }
 
 export interface QuestionAsset {
@@ -3449,6 +3451,26 @@ export const apiExamBankAddAsset = (token: string, id: string, payload: { mimeTy
   request(`/exam-bank/questions/${id}/assets`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiExamBankRemoveAsset = (token: string, id: string, assetId: string): Promise<void> =>
   request(`/exam-bank/questions/${id}/assets/${assetId}`, { method: 'DELETE', headers: authHeaders(token) });
+
+// Importação de provas em PDF e questões geradas pela LuminIA (docs/IMPORTACAO_PROVAS.md)
+type ImportStatusT = import("@/lib/exam-import").ImportStatus;
+const paperPath = (paperId: string) => `/exam-bank/papers/${paperId}`;
+export const apiImportStatus = (token: string, paperId: string): Promise<ImportStatusT> => request(`${paperPath(paperId)}/import`, { headers: authHeaders(token) });
+export const apiStartImport = (token: string, paperId: string, payload: { totalPages: number; sourceUrl?: string; fileName?: string }): Promise<ImportStatusT> =>
+  request(`${paperPath(paperId)}/import`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiPutImportPage = (token: string, paperId: string, pageNumber: number, payload: { dataBase64: string; mimeType: 'image/jpeg'; text: string; width: number; height: number }): Promise<{ pageNumber: number }> =>
+  request(`${paperPath(paperId)}/pages/${pageNumber}`, { method: 'PUT', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const importPagePath = (paperId: string, pageNumber: number) => `${paperPath(paperId)}/pages/${pageNumber}/image`;
+export const apiReadImportPage = (token: string, paperId: string, pageNumber: number): Promise<import("@/lib/exam-import").PageReadResult> =>
+  request(`${paperPath(paperId)}/pages/${pageNumber}/read`, { method: 'POST', headers: authHeaders(token) });
+export const apiImportFigure = (token: string, paperId: string, number: number, payload: { index: number; dataBase64: string; mimeType: string; alt?: string }): Promise<{ assetId: string; stem: string }> =>
+  request(`${paperPath(paperId)}/questions/${number}/figures`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiReadAnswerKeyImages = (token: string, paperId: string, images: string[]): Promise<{ answers: Record<string, string>; notes: string | null }> =>
+  request(`${paperPath(paperId)}/answer-key/read`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ images }) });
+export const apiExamTrends = (token: string, seriesId: string, years = 5): Promise<import("@/lib/exam-import").Trends> =>
+  request(`/exam-bank/series/${seriesId}/trends?years=${years}`, { headers: authHeaders(token) });
+export const apiGenerateQuestions = (token: string, payload: { seriesId: string; subject: string; topic?: string; difficulty?: 'FACIL' | 'MEDIA' | 'DIFICIL'; count: number }): Promise<import("@/lib/exam-import").GenerationResult> =>
+  request('/exam-bank/generate', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 
 // ---------------------------------------------------------------------------
 // Captura Inteligente de Questões, acervo privado e resoluções colaborativas

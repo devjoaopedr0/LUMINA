@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, QuestionStatus } from '@prisma/client';
 import { formatView, typeLabel } from './question-view';
+import { StorageService } from '../storage/storage.service';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from './question-access.service';
 import { QuestionsRepository } from './questions.repository';
@@ -13,6 +14,9 @@ import {
   SubjectWithTopicsDto,
 } from './dto/catalog-response.dto';
 import { PaginatedQuestionsDto } from './dto/question-response.dto';
+
+/** Página da prova importada de PDF, no armazenamento privado (docs/IMPORTACAO_PROVAS.md). */
+const STORAGE_PREFIX = 'storage:';
 
 /**
  * Catálogo de classificação do banco de questões: disciplinas, assuntos e
@@ -28,6 +32,7 @@ export class QuestionCatalogService {
     private readonly subjectsRepository: SubjectsRepository,
     private readonly examsRepository: ExamsRepository,
     private readonly questionsRepository: QuestionsRepository,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   async listSubjects(userId: string): Promise<SubjectResponseDto[]> {
@@ -172,10 +177,25 @@ export class QuestionCatalogService {
   async getExamPaperPages(userId: string, paperId: string) {
     await this.questionAccessService.getPersonalWorkspaceOrThrow(userId);
     await this.assertPublishedExamPaper(paperId);
-    return this.prisma.examPaperPage.findMany({
+    const pages = await this.prisma.examPaperPage.findMany({
       where: { paperId },
       orderBy: { pageNumber: 'asc' },
+      // A leitura da importação (docs/IMPORTACAO_PROVAS.md) é da equipe.
+      omit: { readJson: true, readError: true, readStatus: true, readAt: true },
     });
+    // Página guardada no armazenamento privado: o app busca pela rota autenticada.
+    return pages.map((page) =>
+      page.imageUrl.startsWith(STORAGE_PREFIX) ? { ...page, imageUrl: `/exam-papers/${paperId}/pages/${page.pageNumber}/image` } : page,
+    );
+  }
+
+  /** Imagem de uma página importada de PDF (armazenamento privado), de prova publicada. */
+  async getExamPaperPageImage(userId: string, paperId: string, pageNumber: number): Promise<Buffer> {
+    await this.questionAccessService.getPersonalWorkspaceOrThrow(userId);
+    await this.assertPublishedExamPaper(paperId);
+    const page = await this.prisma.examPaperPage.findUnique({ where: { paperId_pageNumber: { paperId, pageNumber } }, select: { imageUrl: true } });
+    if (!page?.imageUrl.startsWith(STORAGE_PREFIX) || !this.storage) throw new NotFoundException('Página não encontrada.');
+    return this.storage.get(page.imageUrl.slice(STORAGE_PREFIX.length));
   }
 
   async getExamPaperQuestions(userId: string, paperId: string) {

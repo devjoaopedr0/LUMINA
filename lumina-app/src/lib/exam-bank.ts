@@ -67,6 +67,8 @@ export interface BankEdition {
 export interface AnswerKeyReport {
   saved: number;
   confirmed: number[];
+  /** Questões lidas do PDF que estavam sem resposta e receberam a do gabarito oficial. */
+  filled?: number[];
   disputed: number[];
   annulled: number[];
   withoutQuestion: number[];

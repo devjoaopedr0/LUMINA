@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { QuestionWhiteboardButton } from "@/components/whiteboard/QuestionWhiteboardButton";
 import { FormatAnswer } from "@/components/question/FormatAnswer";
+import { AlternativeText } from "@/components/question/QuestionStem";
 import type { QuestionFormat, QuestionType } from "@/lib/question-formats";
 import {
   apiAnswerQuestion,
@@ -250,7 +251,7 @@ export function QuestionResolution({
             <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-graphite/5 text-xs font-semibold text-graphite-600">
               {positionLetter(alternative.position)}
             </span>
-            <span className="text-sm leading-relaxed">{alternative.text}</span>
+            <AlternativeText questionId={questionId} text={alternative.text} />
             {result && alternative.position === result.correctPosition && (
               <CheckCircle2 className="ml-auto mt-0.5 h-5 w-5 shrink-0 text-success" />
             )}

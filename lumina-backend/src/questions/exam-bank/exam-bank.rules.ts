@@ -45,6 +45,25 @@ export interface PublishCandidate {
   parts?: PublishCandidate[];
 }
 
+/**
+ * Marcadores [Figura N] que a leitura do PDF deixou e ninguém trocou pela
+ * imagem recortada. Questão com marcador sobrando chega ao aluno sem a figura
+ * (e, na alternativa em imagem, sem a alternativa): não publica.
+ */
+export function figureMarkerProblems(question: { stem: string; alternatives: { text?: string }[]; partLabel?: string | null; parts?: { stem: string; alternatives: { text?: string }[]; partLabel?: string | null }[] }): string[] {
+  const marker = /\[(?:figura|imagem|gráfico|grafico)\s*(\d+)\]/i;
+  const problems: string[] = [];
+  const where = question.partLabel ? `Subitem ${question.partLabel}: ` : '';
+  const inStem = marker.exec(question.stem);
+  if (inStem) problems.push(`${where}falta recortar a figura ${inStem[1]} do enunciado.`);
+  question.alternatives.forEach((a, i) => {
+    const found = marker.exec(a.text ?? '');
+    if (found) problems.push(`${where}falta recortar a figura ${found[1]} da alternativa ${String.fromCharCode(65 + i)}.`);
+  });
+  for (const part of question.parts ?? []) problems.push(...figureMarkerProblems(part));
+  return problems;
+}
+
 /** Problemas que impedem publicar. Lista vazia = pode publicar. */
 export function publishProblems(question: PublishCandidate): string[] {
   const where = question.partLabel ? `Subitem ${question.partLabel}: ` : '';
