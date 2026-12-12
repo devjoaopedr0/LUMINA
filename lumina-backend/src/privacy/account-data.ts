@@ -31,6 +31,8 @@ export const USER_LINKS: UserLink[] = [
   // Simulado adaptativo: os passos antes das sessões.
   { model: 'AdaptiveSimulationStep', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'AdaptiveSimulationSession', field: 'userId', onDelete: 'delete', exported: true },
+  // Só contagens de tokens, sem texto: ficam com a conta anônima para a conta de custo da IA.
+  { model: 'AiUsageEvent', field: 'userId', onDelete: 'keep', exported: true },
   { model: 'AnswerKey', field: 'createdBy', onDelete: 'staff', exported: true },
   { model: 'AnswerKeyCheck', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'AnswerKeyVote', field: 'userId', onDelete: 'delete', exported: true },
@@ -48,6 +50,9 @@ export const USER_LINKS: UserLink[] = [
   { model: 'ClassSessionParticipant', field: 'userId', onDelete: 'keep', exported: true },
   { model: 'ClassStudySession', field: 'openedById', onDelete: 'staff', exported: false },
   { model: 'ClassTeacher', field: 'userId', onDelete: 'staff', exported: false },
+  // Captura Inteligente: denúncias feitas pela pessoa; a moderação é da equipe do banco.
+  { model: 'ContentReport', field: 'reporterId', onDelete: 'delete', exported: true },
+  { model: 'ContentReport', field: 'resolvedById', onDelete: 'staff', exported: false },
   { model: 'EmailMessage', field: 'userId', onDelete: 'delete', exported: false },
   { model: 'EmailPreference', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'EmailVerificationCode', field: 'userId', onDelete: 'delete', exported: false },
@@ -77,6 +82,8 @@ export const USER_LINKS: UserLink[] = [
   { model: 'GroupReport', field: 'targetUserId', onDelete: 'delete', exported: false },
   { model: 'GroupSessionParticipant', field: 'userId', onDelete: 'keep', exported: true },
   { model: 'GroupStudySession', field: 'openedById', onDelete: 'keep', exported: true },
+  { model: 'LevelingPlan', field: 'createdById', onDelete: 'staff', exported: false },
+  { model: 'LevelingPlan', field: 'studentId', onDelete: 'delete', exported: true },
   { model: 'Material', field: 'ownerId', onDelete: 'staff', exported: true },
   { model: 'MentalMathSession', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'NotebookCollection', field: 'userId', onDelete: 'delete', exported: true },
@@ -87,11 +94,19 @@ export const USER_LINKS: UserLink[] = [
   { model: 'PlanUsage', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'PersonalGoal', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'Question', field: 'createdBy', onDelete: 'keep', exported: true },
+  // Revisão do Banco Multibancas: só a equipe do banco revisa e edita.
+  { model: 'Question', field: 'reviewedById', onDelete: 'staff', exported: false },
   { model: 'QuestionAttempt', field: 'userId', onDelete: 'performance', exported: true },
+  // Pedido de publicação: some com a conta; a cópia já aprovada no banco fica (cedida à LUMINA).
+  { model: 'QuestionContribution', field: 'userId', onDelete: 'delete', exported: true },
+  { model: 'QuestionContribution', field: 'reviewerId', onDelete: 'staff', exported: false },
+  { model: 'QuestionRevision', field: 'authorId', onDelete: 'staff', exported: false },
   { model: 'QuestionScanResult', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'QuestionScanUpload', field: 'userId', onDelete: 'delete', exported: true },
-  { model: 'RecoveryPlan', field: 'createdById', onDelete: 'staff', exported: false },
-  { model: 'RecoveryPlan', field: 'studentId', onDelete: 'delete', exported: true },
+  // Resoluções escritas pela pessoa e os votos dela.
+  { model: 'QuestionSolution', field: 'userId', onDelete: 'delete', exported: true },
+  { model: 'QuestionSolution', field: 'moderatedById', onDelete: 'staff', exported: false },
+  { model: 'QuestionSolutionVote', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'StudentExam', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'Repertoire', field: 'userId', onDelete: 'delete', exported: true, where: { isPlatform: false } },
   { model: 'ReportSnapshot', field: 'requestedById', onDelete: 'delete', exported: true },
@@ -110,6 +125,7 @@ export const USER_LINKS: UserLink[] = [
   { model: 'UserProfile', field: 'userId', onDelete: 'custom', exported: true },
   { model: 'UserQuestionProgress', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'UserVestibular', field: 'userId', onDelete: 'delete', exported: true },
+  { model: 'WhiteboardNote', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'WorkspaceMember', field: 'userId', onDelete: 'keep', exported: true },
 ];
 

@@ -1,8 +1,8 @@
 import { NotificationBell } from "@/components/NotificationBell";
-import { cachedHasClasses, isNavItemVisible, navSectionTitle, storeHasClasses } from "@/lib/navigation";
+import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, storeHasClasses } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, Globe, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, Moon, NotebookPen, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -23,7 +23,6 @@ const NAV_ITEMS = [
   { to: "/app/dominio", label: "Mapa de domínio", icon: BrainCircuit },
   { to: "/app/questoes", label: "Banco de questões", icon: Database },
   { to: "/app/caderno-de-erros", label: "Caderno de erros", icon: NotebookPen },
-  { to: "/app/busca-web", label: "Buscar questões na web", icon: Globe },
   { to: "/app/simulados", label: "Simulados", icon: BookOpenCheck },
   { to: "/app/listas/gerar", label: "Gerador de listas", icon: ListChecks },
   { to: "/app/provas/gerar", label: "Gerador de provas", icon: FileText },
@@ -35,17 +34,21 @@ const NAV_ITEMS = [
   { to: "/app/revisoes", label: "Revisões humanas", icon: ClipboardCheck },
   { to: "/app/redacoes/scanner", label: "Corrigir redação por foto", icon: ScanLine },
   { to: "/app/redacoes/modelos", label: "Modelos nota mil", icon: Award },
-  { to: "/app/question-scanner", label: "Scanner de questões", icon: Sparkles },
+  { to: "/app/capturar-questao", label: "Capturar questão", icon: Sparkles },
+  { to: "/app/capturar-questao/acervo", label: "Minhas questões", icon: BookOpenCheck },
   { to: "/app/gabarito-inteligente", label: "Gabarito Inteligente", icon: ClipboardCheck },
   { to: "/app/gabarito-scanner", label: "Scanner de gabarito", icon: FileText },
   { to: "/app/provas-antigas", label: "Provas anteriores", icon: History },
   { to: "/app/caderno-formulas", label: "Caderno de fórmulas", icon: Lightbulb },
   { to: "/app/caderno-repertorio", label: "Caderno de repertórios", icon: BookOpenCheck },
+  { to: "/app/anotacoes", label: "Minhas anotações", icon: PenLine },
   { to: "/app/materiais", label: "Materiais da turma", icon: FileText, onlyWithClasses: true },
-  { to: "/app/recuperacao", label: "Planos de recuperação", icon: Target },
+  { to: "/app/nivelamento", label: "Nivelamento", icon: Target },
   { to: "/app/relatorios", label: "Relatórios", icon: FileText },
-  { to: "/app/comparar", label: "Comparar desempenho", icon: TrendingUp },
+  { to: "/app/comparar", label: "Evolução", icon: TrendingUp },
   { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
+  { to: "/app/custos-ia", label: "Custo da IA", icon: TrendingUp },
+  { to: "/app/banco-multibancas", label: "Banco Multibancas", icon: Database },
   { to: "/app/grupos/denuncias", label: "Denúncias de grupos", icon: AlertTriangle },
   { to: "/app/plano", label: "Meu plano", icon: Crown },
   { to: "/app/perfil", label: "Meu perfil", icon: UserRound },
@@ -68,10 +71,10 @@ function formatMinutes(minutes: number) {
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, logout } = useAuth();
-  // Aluno independente só vê o que é de turma se entrou em alguma pelo link
-  // de convite. Até saber (null), esses itens ficam escondidos: nada aparece
-  // e some depois. O resultado fica guardado na sessão para as outras telas.
-  const independent = user?.accountType === "STUDENT_INDEPENDENT";
+  // Aluno independente não vê itens de turma no menu (INDEPENDENT_SEES_CLASSES).
+  // Se a regra voltar, ele vê só se entrou em alguma pelo convite; até saber
+  // (null), os itens ficam escondidos. O resultado fica guardado na sessão.
+  const independent = user?.accountType === "STUDENT_INDEPENDENT" && INDEPENDENT_SEES_CLASSES;
   const [hasClasses, setHasClasses] = useState<boolean | null>(() => cachedHasClasses(user?.id));
   useEffect(() => {
     if (!independent || !user?.id) return;

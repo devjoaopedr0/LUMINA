@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { comparableAccuracy, delta, perActive, subjectEvolution, subjectMatrix, versusAverage } from './compare-rules';
+import {
+  accuracyBy,
+  comparableAccuracy,
+  competencyEvolution,
+  delta,
+  keyedEvolution,
+  overallTrend,
+  perActive,
+  simulationSequence,
+  subjectMatrix,
+  weeklySeries,
+} from './compare-rules';
+import * as rules from './compare-rules';
 
 describe('comparação: regras', () => {
   it('variação com tendência e tolerância', () => {
@@ -28,16 +40,59 @@ describe('comparação: regras', () => {
     expect(m[1].byClass).toEqual({ a: null, b: 55 });
   });
 
-  it('aluno × média da turma, sem ranking', () => {
-    expect(versusAverage(68, 61.5)).toEqual({ mine: 68, average: 61.5, difference: 6.5 });
-    expect(versusAverage(null, 61)).toMatchObject({ difference: null });
+  it('nenhuma regra compara o aluno com a turma', () => {
+    expect(Object.keys(rules)).not.toContain('versusAverage');
   });
 
-  it('matérias do aluno: atual × anterior, só com amostra nos dois', () => {
-    const rows = subjectEvolution(
-      [{ subject: 'Matemática', attempts: 20, accuracy: 70 }, { subject: 'Física', attempts: 8, accuracy: 50 }, { subject: 'Química', attempts: 2, accuracy: 100 }],
-      [{ subject: 'Matemática', attempts: 15, accuracy: 55 }, { subject: 'Física', attempts: 3, accuracy: 80 }],
+  it('evolução por recorte: atual × anterior, só com amostra nos dois', () => {
+    const rows = keyedEvolution(
+      [{ key: 'mat', label: 'Matemática', attempts: 20, accuracy: 70 }, { key: 'fis', label: 'Física', attempts: 8, accuracy: 50 }, { key: 'qui', label: 'Química', attempts: 2, accuracy: 100 }],
+      [{ key: 'mat', label: 'Matemática', attempts: 15, accuracy: 55 }, { key: 'fis', label: 'Física', attempts: 3, accuracy: 80 }],
     );
-    expect(rows.map((r) => [r.subject, r.change])).toEqual([['Matemática', 15], ['Física', null]]);
+    expect(rows.map((r) => [r.label, r.change, r.trend])).toEqual([['Matemática', 15, 'up'], ['Física', null, null]]);
+  });
+
+  it('acerto agrupado por assunto, ignorando quem não tem assunto', () => {
+    const rows = accuracyBy(
+      [{ t: 'a', isCorrect: true }, { t: 'a', isCorrect: false }, { t: '', isCorrect: true }],
+      (r) => (r.t ? { key: r.t, label: r.t.toUpperCase() } : null),
+    );
+    expect(rows).toEqual([{ key: 'a', label: 'A', attempts: 2, accuracy: 50 }]);
+  });
+
+  it('série semanal: 12 semanas, semana vazia sem acerto', () => {
+    const now = new Date('2026-12-07T15:00:00Z'); // segunda-feira
+    const series = weeklySeries([
+      { at: new Date('2026-12-07T12:00:00Z'), isCorrect: true },
+      { at: new Date('2026-12-06T12:00:00Z'), isCorrect: false }, // domingo: começa a semana atual
+      { at: new Date('2026-11-30T12:00:00Z'), isCorrect: true },
+      { at: new Date('2025-01-01T12:00:00Z'), isCorrect: true }, // fora da janela
+    ], 12, now);
+    expect(series).toHaveLength(12);
+    expect(series[11]).toMatchObject({ answered: 2, accuracy: 50 });
+    expect(series[10]).toMatchObject({ answered: 1, accuracy: 100 });
+    expect(series[0]).toMatchObject({ answered: 0, accuracy: null });
+  });
+
+  it('competências da redação: média por período, com tolerância de 10 pontos', () => {
+    const rows = competencyEvolution([{ C1: 160, C2: 120 }, { C1: 200, C2: 120 }], [{ C1: 140, C2: 125 }]);
+    expect(rows.find((r) => r.competency === 'C1')).toMatchObject({ current: 180, previous: 140, trend: 'up' });
+    expect(rows.find((r) => r.competency === 'C2')).toMatchObject({ trend: 'same' });
+    expect(rows.find((r) => r.competency === 'C5')).toMatchObject({ current: null, trend: null });
+  });
+
+  it('simulados em ordem, cada um contra o anterior do próprio aluno', () => {
+    const seq = simulationSequence([
+      { id: '2', title: 'B', submittedAt: new Date('2026-11-20'), correct: 30, total: 45 },
+      { id: '1', title: 'A', submittedAt: new Date('2026-11-01'), correct: 18, total: 45 },
+      { id: '3', title: 'C', submittedAt: new Date('2026-12-01'), correct: 31, total: 45 },
+    ]);
+    expect(seq.map((s) => [s.id, s.trend])).toEqual([['1', null], ['2', 'up'], ['3', 'same']]);
+  });
+
+  it('leitura geral: questões primeiro, simulados se faltar amostra', () => {
+    expect(overallTrend(delta(60, 70), delta(80, 60))).toBe('down');
+    expect(overallTrend(delta(null, 70), delta(80, 60))).toBe('up');
+    expect(overallTrend(delta(null, null), delta(null, 60))).toBeNull();
   });
 });

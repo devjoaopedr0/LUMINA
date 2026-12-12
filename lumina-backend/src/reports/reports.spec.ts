@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../database/prisma.service';
 import type { TeacherAnalyticsResult } from '../institutional-analytics/teacher-analytics';
 import { TeacherAnalyticsService } from '../institutional-analytics/teacher-analytics.service';
-import { SkillMasteryService } from '../questions/enem-skills/skill-mastery.service';
-import { bySubject, periodName, planCounts, previousMonthWindow, rollingWindow, strengths, subjectRows } from './report-build';
+import { periodName, planCounts, previousMonthWindow, rollingWindow, subjectRows } from './report-build';
 import { ReportsService } from './reports.service';
 
 describe('janelas de período', () => {
@@ -35,16 +34,6 @@ describe('montagem', () => {
     ]);
   });
 
-  it('matérias fortes e fracas só com amostra mínima', () => {
-    const rows = bySubject([
-      ...Array.from({ length: 6 }, (_, i) => ({ subject: 'Física', isCorrect: i < 5 })),
-      ...Array.from({ length: 6 }, (_, i) => ({ subject: 'Química', isCorrect: i < 2 })),
-      ...Array.from({ length: 2 }, () => ({ subject: 'História', isCorrect: false })),
-    ]);
-    expect(rows.map((r) => r.subject)).toEqual(['História', 'Química', 'Física']);
-    expect(strengths(rows)).toEqual({ strong: ['Física'], weak: ['Química'] });
-  });
-
   it('contagem de planos', () => {
     expect(planCounts([{ status: 'ACTIVE' }, { status: 'COMPLETED' }, { status: 'ACTIVE' }])).toEqual({ active: 2, completed: 1, cancelled: 0 });
   });
@@ -52,7 +41,7 @@ describe('montagem', () => {
 
 describe('permissões', () => {
   const service = (prisma: Record<string, unknown>) =>
-    new ReportsService(prisma as unknown as PrismaService, {} as TeacherAnalyticsService, {} as SkillMasteryService);
+    new ReportsService(prisma as unknown as PrismaService, {} as TeacherAnalyticsService);
   const base = (accountType: string, teaching: { id: string; name: string }[] = []) => ({
     user: { findUnique: vi.fn().mockResolvedValue({ accountType }) },
     class: { findMany: vi.fn().mockResolvedValue(teaching) },
@@ -69,12 +58,23 @@ describe('permissões', () => {
     await expect(service(base('TEACHER')).institutionReport('prof', w)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('aluno só vê o próprio relatório; professor, só alunos das suas turmas', async () => {
+  it('evolução: aluno só vê a própria; professor, só alunos das suas turmas', async () => {
     const prisma = base('STUDENT_INDEPENDENT');
-    await expect(service(prisma).studentReport('aluno', 'outro-aluno', w)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service(prisma).assertCanSeeStudent('aluno', 'outro-aluno')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service(prisma).assertCanSeeStudent('aluno', 'aluno')).resolves.toBeUndefined();
     const teacher = base('TEACHER', [{ id: 't1', name: 'A' }]);
-    await expect(service(teacher).studentReport('prof', 'aluno-de-fora', w)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service(teacher).assertCanSeeStudent('prof', 'aluno-de-fora')).rejects.toBeInstanceOf(NotFoundException);
     expect(teacher.classMember.count).toHaveBeenCalledWith({ where: { userId: 'aluno-de-fora', classId: { in: ['t1'] } } });
+  });
+
+  it('relatórios individuais antigos ficam guardados, mas fora da lista e da leitura', async () => {
+    const prisma = { ...base('TEACHER'), reportSnapshot: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) } };
+    const s = service(prisma);
+    vi.spyOn(s, 'ensureMonthly').mockResolvedValue(0);
+    await s.listSnapshots('prof');
+    expect(prisma.reportSnapshot.findMany.mock.calls[0][0].where).toEqual({ requestedById: 'prof', type: { not: 'STUDENT' } });
+    await expect(s.getSnapshot('prof', 'antigo')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.reportSnapshot.findFirst.mock.calls[0][0].where).toEqual({ id: 'antigo', requestedById: 'prof', type: { not: 'STUDENT' } });
   });
 
   it('matéria sem turma no escopo é recusada', async () => {

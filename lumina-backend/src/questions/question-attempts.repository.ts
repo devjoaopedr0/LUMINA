@@ -8,9 +8,12 @@ export interface CreateAttemptData {
   questionId: string;
   workspaceId: string;
   userId: string;
-  selectedPosition: number;
+  selectedPosition: number | null;
   isCorrect: boolean;
   timeSpent?: number | null;
+  /** Formatos sem alternativas: a resposta do aluno e a nota (0 a 1). */
+  response?: Prisma.InputJsonValue;
+  score?: number | null;
 }
 
 export type AttemptWithQuestion = QuestionAttempt & {
@@ -44,6 +47,8 @@ export class QuestionAttemptsRepository {
         selectedPosition: data.selectedPosition,
         isCorrect: data.isCorrect,
         timeSpent: data.timeSpent ?? null,
+        ...(data.response !== undefined ? { response: data.response } : {}),
+        ...(data.score !== undefined ? { score: data.score } : {}),
       },
     });
   }
@@ -81,6 +86,8 @@ export class QuestionAttemptsRepository {
         userId: true,
         selectedPosition: true,
         isCorrect: true,
+        response: true,
+        score: true,
         timeSpent: true,
         createdAt: true,
         question: {

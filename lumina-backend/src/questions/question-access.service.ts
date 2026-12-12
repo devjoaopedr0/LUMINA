@@ -20,7 +20,8 @@ export const QUESTION_BANK_INSTITUTION_EMAIL = 'banco@lumina.app';
  * O banco central ("Banco de Questões Lumina") é um Workspace INSTITUTION
  * público: QUALQUER usuário autenticado pode ler, responder e favoritar as
  * questões dele. Escrever (criar/editar/excluir/importar) exige ser membro
- * ativo com a permissão QUESTION_MANAGE — na prática, apenas o admin interno.
+ * ativo com a permissão QUESTION_MANAGE ou ter conta do tipo ADMIN (equipe
+ * interna, que é quem abre a tela do Banco Multibancas no app).
  *
  * Nos demais workspaces (pessoal e institucionais) o comportamento é o
  * anterior:
@@ -88,6 +89,7 @@ export class QuestionAccessService {
    * (senão, 403). Pessoal => o usuário é o dono. Institucional => precisa da
    * permissão QUESTION_MANAGE no cargo. */
   async assertCanManage(userId: string, workspaceId: string): Promise<void> {
+    if (await this.isBankAdmin(userId, workspaceId)) return;
     const membership = await this.workspacesRepository.findMembership(userId, workspaceId);
     if (!membership || membership.status !== WorkspaceMemberStatus.ACTIVE) {
       if (await this.isBankWorkspace(workspaceId)) {
@@ -115,6 +117,7 @@ export class QuestionAccessService {
   /** Versão booleana (não lança) da checagem de gerenciamento — usada para
    * expor a flag `canManage` nas respostas da API. */
   async hasManagePermission(userId: string, workspaceId: string): Promise<boolean> {
+    if (await this.isBankAdmin(userId, workspaceId)) return true;
     const membership = await this.workspacesRepository.findMembership(userId, workspaceId);
     if (!membership || membership.status !== WorkspaceMemberStatus.ACTIVE) {
       return false;
@@ -125,5 +128,13 @@ export class QuestionAccessService {
     return membership.role.rolePermissions.some(
       (rp) => rp.permission.code === QUESTION_PERMISSIONS.MANAGE,
     );
+  }
+
+  /** Conta ADMIN gerencia o banco central mesmo sem ser membro dele: o app
+   * libera a tela do Banco Multibancas pelo tipo de conta, e a API acompanha
+   * (decisão de 08/12/2026). Nos outros espaços, vale só o cargo. */
+  private async isBankAdmin(userId: string, workspaceId: string): Promise<boolean> {
+    if (!(await this.isBankWorkspace(workspaceId))) return false;
+    return this.workspacesRepository.isAdminAccount(userId);
   }
 }

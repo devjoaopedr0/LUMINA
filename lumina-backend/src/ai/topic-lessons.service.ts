@@ -1,4 +1,5 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { withAiUsage } from './ai-usage';
 import { PrismaService } from '../database/prisma.service';
 import { STUDY_SUBJECT_CODE_TO_SUBJECT_NAME } from '../schedules/study-subject-question-bank-map';
 import { topicLevel, type TopicLevel } from '../schedules/topic-sequence';
@@ -98,12 +99,12 @@ export class TopicLessonsService {
     level: TopicLevel | null;
   }): Promise<string | null> {
     try {
-      const raw = await this.ai.generateText({
+      const raw = await withAiUsage({ feature: 'TOPIC_LESSON' }, () => this.ai.generateText({
         system: LESSON_SYSTEM_PROMPT,
         prompt: lessonUserPrompt(params),
         maxTokens: LESSON_MAX_TOKENS,
         timeoutMs: LESSON_TIMEOUT_MS,
-      });
+      }));
       const content = raw ? parseLesson(raw) : null;
       if (raw && !content) {
         this.logger.warn(`Resumo de "${params.topicName}" veio fora da estrutura; descartado.`);

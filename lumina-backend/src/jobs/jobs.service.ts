@@ -11,6 +11,7 @@ import { EmailService } from '../mailer/email.service';
 import { NOTIFICATION_RULES } from '../notifications/notification-rules';
 import { NotificationSchedulerService } from '../notifications/notification-scheduler.service';
 import { UploadsService } from '../uploads/uploads.service';
+import { CaptureService } from '../questions/capture/capture.service';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -48,6 +49,7 @@ export class JobsService implements OnModuleInit {
     groupRooms: GroupRoomsService,
     classRooms: ClassRoomsService,
     uploads: UploadsService,
+    captures: CaptureService,
   ) {
     this.outboxJob = { name: 'emails', everyMs: EMAIL_RULES.pollSeconds * SECOND, run: () => outbox.run() };
     this.jobs = [
@@ -57,6 +59,8 @@ export class JobsService implements OnModuleInit {
       // Só põe na fila; as chaves únicas impedem repetição no mesmo dia.
       { name: 'email-lifecycle', everyMs: 60 * MINUTE, run: () => lifecycle.run() },
       { name: 'uploads', everyMs: 30 * MINUTE, run: () => uploads.cleanup() },
+      // Capturas não salvas há 30 dias somem com as fotos.
+      { name: 'captures', everyMs: 6 * 60 * MINUTE, run: () => captures.cleanup() },
       { name: 'counters', everyMs: 6 * 60 * MINUTE, run: () => this.limits.cleanup() },
       // Por último: já envia o que as outras puseram na fila.
       this.outboxJob,

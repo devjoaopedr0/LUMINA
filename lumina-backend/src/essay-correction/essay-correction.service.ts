@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { withAiUsage } from '../ai/ai-usage';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EssayCorrectionStatus, EssayLearningLevel, EssayScanStatus, Prisma } from '@prisma/client';
 import { EntitlementsService } from '../plans/entitlements.service';
@@ -100,7 +101,7 @@ export class EssayCorrectionService {
       },
       select: { id: true, status: true, createdAt: true },
     });
-    runInBackground(this.processScan(scan.id));
+    runInBackground(withAiUsage({ feature: 'ESSAY_OCR', userId }, () => this.processScan(scan.id)));
     return scan;
   }
 
@@ -109,7 +110,7 @@ export class EssayCorrectionService {
       const pages = await this.prisma.essayScanPage.findMany({ where: { scanId }, orderBy: { index: 'asc' } });
       const dataUrls = pages.map((p) => `data:${p.mimeType};base64,${Buffer.from(p.image).toString('base64')}`);
       const transcription = await transcribeEssayPages(
-        (args) => this.ai.generateStructured({ ...args, timeoutMs: 90_000 }),
+        (args) => withAiUsage({ feature: 'ESSAY_OCR' }, () => this.ai.generateStructured({ ...args, timeoutMs: 90_000 })),
         dataUrls,
       );
       if (!transcription) {
@@ -198,7 +199,7 @@ export class EssayCorrectionService {
     if (scan.status !== EssayScanStatus.FAILED) throw new ConflictException('Só dá para repetir uma leitura que falhou.');
     if (!scan.pages.length) throw new ConflictException('As fotos desta digitalização foram apagadas. Envie uma foto nova.');
     await this.prisma.essayScan.update({ where: { id }, data: { status: EssayScanStatus.PROCESSING, errorMessage: null } });
-    runInBackground(this.processScan(id));
+    runInBackground(withAiUsage({ feature: 'ESSAY_OCR', userId }, () => this.processScan(id)));
     return { id, status: EssayScanStatus.PROCESSING };
   }
 
@@ -292,7 +293,7 @@ export class EssayCorrectionService {
       });
       return usage.id;
     });
-    if (usageId) void this.runCorrection(essayId, essay.content, essay.theme, ocr, usageId);
+    if (usageId) void withAiUsage({ feature: 'ESSAY_GRADING', userId }, () => this.runCorrection(essayId, essay.content, essay.theme, ocr, usageId));
     return { ...(await this.getCorrection(userId, essayId)), quota: await this.getQuota(userId, period) };
   }
 
@@ -314,7 +315,7 @@ export class EssayCorrectionService {
         calibration,
         concurrency: Number(process.env.ESSAY_COMPETENCY_CONCURRENCY) || undefined,
         llm: ({ system, prompt, temperature, maxTokens }) =>
-          this.ai.generateStructured({ system, prompt, temperature, maxTokens, timeoutMs: CORRECTION_TIMEOUT_MS, models: essayModels() }),
+          withAiUsage({ feature: 'ESSAY_GRADING' }, () => this.ai.generateStructured({ system, prompt, temperature, maxTokens, timeoutMs: CORRECTION_TIMEOUT_MS, models: essayModels() })),
       });
       const result = await grader.grade({ ...input, learningExamples });
       const used =

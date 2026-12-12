@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { QuestionDifficulty, QuestionSourceType } from '@prisma/client';
+import { QuestionDifficulty, QuestionSourceType, QuestionStatus, QuestionType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
@@ -89,6 +89,26 @@ export class QueryQuestionsDto {
     message: 'sourceType deve ser OFFICIAL, PARTNER, GENERATED ou IMPORTED.',
   })
   sourceType?: QuestionSourceType;
+
+  @ApiPropertyOptional({ enum: QuestionType, description: 'Formato da questão.' })
+  @IsOptional()
+  @IsEnum(QuestionType, { message: 'type inválido.' })
+  type?: QuestionType;
+
+  @ApiPropertyOptional({ enum: QuestionStatus, description: 'Publicação. Só quem gerencia o banco vê outros além de PUBLISHED.' })
+  @IsOptional()
+  @IsEnum(QuestionStatus, { message: 'status inválido.' })
+  status?: QuestionStatus;
+
+  @ApiPropertyOptional({ description: 'Banca organizadora (GET /exam-bank/boards).' })
+  @IsOptional()
+  @IsUUID('4', { message: 'boardId deve ser um UUID válido.' })
+  boardId?: string;
+
+  @ApiPropertyOptional({ description: 'Exame (ENEM, FUVEST, UERJ…).' })
+  @IsOptional()
+  @IsUUID('4', { message: 'seriesId deve ser um UUID válido.' })
+  seriesId?: string;
 
   @ApiPropertyOptional({
     enum: QUESTION_SORTS,

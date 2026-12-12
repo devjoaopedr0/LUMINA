@@ -7,7 +7,13 @@
  * aluno responder — o contexto muda de instrução depois da tentativa.
  */
 
+import type { QuestionType } from '@prisma/client';
+import { QUESTION_TYPE_LABEL, describeAnswer, describeResponse, parseAnswerData, type AnswerData } from './question-formats';
+
 export interface TutorQuestion {
+  /** Formato (Banco Multibancas). Sem valor = múltipla escolha. */
+  type?: QuestionType;
+  answerData?: unknown;
   subject: string;
   topic: string;
   exam: string;
@@ -25,8 +31,30 @@ export interface TutorQuestion {
 }
 
 export interface TutorAttempt {
-  selectedPosition: number;
+  /** Nula nos formatos sem alternativas. */
+  selectedPosition: number | null;
   isCorrect: boolean;
+  response?: unknown;
+}
+
+/** Resposta cadastrada de um formato sem alternativas; null na múltipla escolha ou se estiver inválida. */
+function answerOf(question: TutorQuestion): AnswerData | null {
+  if (!question.type || question.type === 'MULTIPLE_CHOICE') return null;
+  try {
+    return parseAnswerData(question.type, question.answerData);
+  } catch {
+    return null;
+  }
+}
+
+/** Itens do formato sem a resposta (V/F e somatório), para o aluno que ainda não respondeu. */
+function formatItems(answer: AnswerData): string[] {
+  if (answer.kind === 'TRUE_FALSE') return ['Afirmações (o aluno marca V ou F em cada uma):', ...answer.statements.map((s) => `${s.label}) ${s.text}`)];
+  if (answer.kind === 'SUMMATION') return ['Proposições (o aluno soma os números das corretas):', ...answer.propositions.map((p) => `${String(p.value).padStart(2, '0')}) ${p.text}`)];
+  if (answer.kind === 'NUMERIC') return [`O aluno responde com um número${answer.unit ? ` (unidade: ${answer.unit})` : ''}.`];
+  if (answer.kind === 'SHORT_TEXT') return ['O aluno responde com uma palavra ou expressão curta.'];
+  if (answer.kind === 'DISCURSIVE') return ['Questão discursiva: o aluno escreve a resolução.'];
+  return ['Proposta de redação.'];
 }
 
 /** `DIRECT` explica; `SOCRATIC` conduz o aluno por perguntas e pistas. */
@@ -58,6 +86,7 @@ export function buildQuestionTutorContext(
   mode: TutorMode = 'DIRECT',
 ): string {
   const answered = attempt !== null;
+  const format = answerOf(question);
   const lines = [
     'CONTEXTO DA QUESTÃO (dados do sistema; use somente o que está aqui e não invente):',
     `Disciplina: ${question.subject}`,
@@ -66,9 +95,9 @@ export function buildQuestionTutorContext(
       ? `Prova: ${question.exam}${question.year ? ` (${question.year})` : ''}`
       : null,
     `Dificuldade: ${question.difficulty}`,
+    format && question.type ? `Formato: ${QUESTION_TYPE_LABEL[question.type]}` : null,
     `Enunciado:\n${question.stem}`,
-    'Alternativas:',
-    ...alternativesBlock(question, answered),
+    ...(format ? formatItems(format) : ['Alternativas:', ...alternativesBlock(question, answered)]),
   ].filter((line): line is string => line !== null);
 
   if (question.imageUrl) {
@@ -87,6 +116,20 @@ export function buildQuestionTutorContext(
           ].join('\n')
         : 'O aluno ainda não respondeu esta questão. NÃO diga qual alternativa é a correta, não confirme a escolha dele e não use o comentário do gabarito. Ajude com o raciocínio: destaque o que o enunciado pede, o conceito envolvido e como eliminar distratores.',
     );
+    return lines.join('\n');
+  }
+
+  if (format) {
+    lines.push(
+      '',
+      'O aluno já respondeu esta questão.',
+      `Resposta correta: ${describeAnswer(format)}`,
+      `Resposta do aluno: ${describeResponse(attempt.response)}`,
+      format.kind === 'DISCURSIVE'
+        ? 'Resultado: discursiva, avaliada pelo próprio aluno; compare a resolução dele com a resposta esperada.'
+        : `Resultado: ${attempt.isCorrect ? 'acertou' : 'errou'}.`,
+    );
+    if (question.explanation?.trim()) lines.push(`Comentário do gabarito: ${question.explanation.trim()}`);
     return lines.join('\n');
   }
 

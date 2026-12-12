@@ -11,6 +11,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { QuestionWhiteboardButton } from "@/components/whiteboard/QuestionWhiteboardButton";
+import { FormatAnswer } from "@/components/question/FormatAnswer";
+import { AlternativeText } from "@/components/question/QuestionStem";
+import type { QuestionFormat, QuestionType } from "@/lib/question-formats";
 import {
   apiAnswerQuestion,
   apiGenerateSimilarQuestion,
@@ -42,6 +46,9 @@ export interface QuestionResolutionProps {
   answerLabel?: string;
   /** A questão gerada pela LuminIA não oferece nova geração em cascata. */
   allowSimilarQuestion?: boolean;
+  /** Banco Multibancas: formatos sem alternativas usam outro cartão de resposta. */
+  type?: QuestionType;
+  format?: QuestionFormat | null;
 }
 
 /**
@@ -60,6 +67,8 @@ export function QuestionResolution({
   onAnswered,
   answerLabel = "Responder",
   allowSimilarQuestion = true,
+  type,
+  format,
 }: QuestionResolutionProps) {
   const [selectedPosition, setSelectedPosition] = useState<number | null>(null);
   const [result, setResult] = useState<AttemptResult | null>(null);
@@ -71,6 +80,8 @@ export function QuestionResolution({
   const [similar, setSimilar] = useState<Question | null>(null);
   const [similarLoading, setSimilarLoading] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
+  // Fica mesmo depois de "Responder novamente": o quadro guarda a última tentativa.
+  const [lastAttemptId, setLastAttemptId] = useState<string | undefined>(undefined);
 
   /** O servidor informa o teto de dicas. Chegou nele, não há o que pedir. */
   const semMaisDicas =
@@ -104,6 +115,7 @@ export function QuestionResolution({
     try {
       const attempt = await apiAnswerQuestion(token, questionId, selectedPosition);
       setResult(attempt);
+      if (attempt.attemptId) setLastAttemptId(attempt.attemptId);
       onAnswered?.(attempt);
     } catch (err) {
       setError(
@@ -187,6 +199,41 @@ export function QuestionResolution({
     return "border-surface-line bg-white text-graphite hover:border-graphite/30";
   }
 
+  if (type && type !== "MULTIPLE_CHOICE") {
+    return (
+      <div>
+        <FormatAnswer
+          questionId={questionId}
+          type={type}
+          format={format}
+          answerLabel={answerLabel}
+          onAnswered={(attempt) => {
+            if (attempt.attemptId) setLastAttemptId(attempt.attemptId);
+            setResult(attempt);
+            onAnswered?.(attempt);
+          }}
+        />
+        {result && !result.needsSelfAssessment && explanation && (
+          <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <p className="text-xs font-semibold text-primary-700">Gabarito comentado</p>
+            <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-graphite-600">{explanation}</p>
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <QuestionWhiteboardButton questionId={questionId} attemptId={lastAttemptId} />
+          <Button type="button" variant="outline" size="sm" onClick={askLuminia}>
+            <Sparkles className="h-4 w-4" />
+            Pedir ajuda à LuminIA
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={askLuminiaSocratic}>
+            <Brain className="h-4 w-4" />
+            Modo socrático
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="mt-5 flex flex-col gap-2.5">
@@ -204,7 +251,7 @@ export function QuestionResolution({
             <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-graphite/5 text-xs font-semibold text-graphite-600">
               {positionLetter(alternative.position)}
             </span>
-            <span className="text-sm leading-relaxed">{alternative.text}</span>
+            <AlternativeText questionId={questionId} text={alternative.text} />
             {result && alternative.position === result.correctPosition && (
               <CheckCircle2 className="ml-auto mt-0.5 h-5 w-5 shrink-0 text-success" />
             )}
@@ -264,7 +311,9 @@ export function QuestionResolution({
           <span>
             {result.isCorrect
               ? "Acertou!"
-              : `Errou — a alternativa correta é a ${positionLetter(result.correctPosition)}.`}
+              : result.correctPosition
+                ? `Errou — a alternativa correta é a ${positionLetter(result.correctPosition)}.`
+                : "Errou."}
           </span>
         </div>
       )}
@@ -297,6 +346,7 @@ export function QuestionResolution({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          <QuestionWhiteboardButton questionId={questionId} attemptId={lastAttemptId} />
           <Button type="button" variant="outline" size="sm" onClick={askLuminia}>
             <Sparkles className="h-4 w-4" />
             Pedir ajuda à LuminIA

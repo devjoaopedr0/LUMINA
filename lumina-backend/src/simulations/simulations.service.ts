@@ -1,4 +1,5 @@
 import { examStrategy } from './exam-strategy';
+import { PUBLISHED_ALTERNATIVE_QUESTION } from '../questions/question-visibility';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { newActivityNotice } from '../notifications/notification-rules';
@@ -474,7 +475,7 @@ export class SimulationsService {
     } else {
       workspaceId = (await this.access.getPersonalWorkspaceOrThrow(userId)).id;
     }
-    const questions = await this.prisma.question.findMany({ where: { id: { in: questionIds } }, include: { alternatives: { orderBy: { position: 'asc' } } } });
+    const questions = await this.prisma.question.findMany({ where: { id: { in: questionIds }, ...PUBLISHED_ALTERNATIVE_QUESTION }, include: { alternatives: { orderBy: { position: 'asc' } } } });
     if (questions.length !== questionIds.length) throw new BadRequestException('Uma ou mais questões não estão disponíveis.');
     for (const q of questions) {
       await this.access.assertCanUse(userId, q.workspaceId);
@@ -529,7 +530,7 @@ export class SimulationsService {
     } else {
       workspaceId = (await this.access.getPersonalWorkspaceOrThrow(userId)).id;
     }
-    const questions = await this.prisma.question.findMany({ where: { id: { in: questionIds } }, include: { alternatives: { orderBy: { position: 'asc' } } } });
+    const questions = await this.prisma.question.findMany({ where: { id: { in: questionIds }, ...PUBLISHED_ALTERNATIVE_QUESTION }, include: { alternatives: { orderBy: { position: 'asc' } } } });
     if (questions.length !== questionIds.length) throw new BadRequestException('Uma ou mais questões não estão disponíveis.');
     for (const q of questions) {
       await this.access.assertCanUse(userId, q.workspaceId);

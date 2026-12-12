@@ -1,3 +1,4 @@
+import { withAiUsage } from '../ai/ai-usage';
 import {
   BadGatewayException,
   BadRequestException,
@@ -533,7 +534,8 @@ export class NotebooksService {
 
   /** Cada pedido gasta uma mensagem da LuminIA; se falhar, a mensagem volta. */
   private withQuota<T>(userId: string, run: () => Promise<T>): Promise<T> {
-    return this.planUsage ? this.planUsage.withQuota(userId, 'LUMINIA_MESSAGE', run) : run();
+    const tracked = () => withAiUsage({ feature: 'NOTEBOOK', userId }, run);
+    return this.planUsage ? this.planUsage.withQuota(userId, 'LUMINIA_MESSAGE', tracked) : tracked();
   }
 
   async repertoireAi(userId: string, dto: RepertoireAiDto) {

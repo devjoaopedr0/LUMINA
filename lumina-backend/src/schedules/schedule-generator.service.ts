@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PUBLISHED_QUESTION } from '../questions/question-visibility';
 import { Prisma, StudyActivityType, StudyArea, StudyTaskStatus, TopicMasteryStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import type { ActivityDurations } from './activity-durations';
@@ -226,7 +227,7 @@ export class ScheduleGeneratorService {
       // findMany + select em vez de groupBy: mesma convenção do resto do
       // projeto (question-attempts.repository.ts), pra funcionar igual no
       // fake-prisma dos testes e2e.
-      db.question.findMany({ where: { subjectId: { in: qbSubjectIds } }, select: { subjectId: true, topicId: true } }),
+      db.question.findMany({ where: { subjectId: { in: qbSubjectIds }, ...PUBLISHED_QUESTION }, select: { subjectId: true, topicId: true } }),
       db.studyTask.findMany({
         where: {
           scheduleId: session.scheduleId,

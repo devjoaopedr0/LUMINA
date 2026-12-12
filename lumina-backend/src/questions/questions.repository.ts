@@ -10,10 +10,46 @@ import { PrismaService } from '../database/prisma.service';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
-/** Questão já com as alternativas em ordem de posição. */
+/** Imagem da questão sem os bytes (eles saem por GET /questions/:id/assets/:assetId). */
+export interface QuestionAssetInfo {
+  id: string;
+  alt: string;
+  mimeType: string;
+  /** FIGURE (figura do enunciado) ou ORIGINAL_PAGE (foto original da captura). */
+  kind?: string;
+}
+
+/** Origem dentro do Banco Multibancas: edição → exame → banca, e a prova (fase e caderno). */
+export interface QuestionProvenanceRelations {
+  examRef?: {
+    id: string;
+    name: string;
+    year: number | null;
+    series: { id: string; name: string; examName: string; board: { id: string; name: string; shortName: string } } | null;
+  } | null;
+  examPaperQuestions?: {
+    number: number;
+    pageNumber: number;
+    paper: {
+      id: string;
+      bookletName: string | null;
+      bookletColor: string | null;
+      language: string | null;
+      phase: { name: string; application: { name: string } } | null;
+    };
+  }[];
+}
+
+/**
+ * Questão com as alternativas em ordem de posição. Imagens, subitens e origem
+ * vêm quando a consulta os inclui (QUESTION_DETAIL_INCLUDE); quem monta uma
+ * questão à mão pode deixá-los de fora.
+ */
 export type QuestionWithAlternatives = Question & {
   alternatives: QuestionAlternative[];
-};
+  assets?: QuestionAssetInfo[];
+  parts?: (Question & { alternatives: QuestionAlternative[]; assets?: QuestionAssetInfo[] })[];
+} & QuestionProvenanceRelations;
 
 export interface CreateQuestionData {
   workspaceId: string;
@@ -44,8 +80,38 @@ export interface FindManyOptions {
   orderBy?: Prisma.QuestionOrderByWithRelationInput | Prisma.QuestionOrderByWithRelationInput[];
 }
 
+const ASSET_INFO = { select: { id: true, alt: true, mimeType: true, kind: true }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] } satisfies Prisma.QuestionAssetFindManyArgs;
+
 const WITH_ALTERNATIVES = {
   alternatives: { orderBy: { position: 'asc' as const } },
+} satisfies Prisma.QuestionInclude;
+
+/** Detalhe completo: imagens, subitens publicados e a origem no Banco Multibancas. */
+export const QUESTION_DETAIL_INCLUDE = {
+  alternatives: { orderBy: { position: 'asc' as const } },
+  assets: ASSET_INFO,
+  parts: {
+    where: { status: { notIn: ['ARCHIVED' as const, 'REJECTED' as const] } },
+    orderBy: { partLabel: 'asc' as const },
+    include: { alternatives: { orderBy: { position: 'asc' as const } }, assets: ASSET_INFO },
+  },
+  examRef: {
+    select: {
+      id: true,
+      name: true,
+      year: true,
+      series: { select: { id: true, name: true, examName: true, board: { select: { id: true, name: true, shortName: true } } } },
+    },
+  },
+  examPaperQuestions: {
+    take: 1,
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      number: true,
+      pageNumber: true,
+      paper: { select: { id: true, bookletName: true, bookletColor: true, language: true, phase: { select: { name: true, application: { select: { name: true } } } } } },
+    },
+  },
 } satisfies Prisma.QuestionInclude;
 
 /**
@@ -60,7 +126,7 @@ export class QuestionsRepository {
   findById(id: string, db: Db = this.prisma): Promise<QuestionWithAlternatives | null> {
     return db.question.findUnique({
       where: { id },
-      include: WITH_ALTERNATIVES,
+      include: QUESTION_DETAIL_INCLUDE,
     });
   }
 

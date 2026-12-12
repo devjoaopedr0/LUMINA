@@ -34,7 +34,7 @@ A **Fase 1** (produto principal para o aluno) foi encerrada em 17/11/2026; o que
 | Painéis do aluno, professor, coordenação e direção | Implementado | |
 | Instituições, convites institucionais e turmas | Implementado | Convite de turma por link para aluno independente entregue (commit `1231306`, rota `/app/turmas/convite/:token`) |
 | Painel analítico do professor (Fase 3) | Parcial | Primeira versão em 09/11/2026 (simulados e tempo de estudo, `/app/acompanhamento`); correções de métricas e exportação no PR #23 (aberto em 10/11); alertas pedagógicos calculados na leitura, ainda sem histórico; ver [ACOMPANHAMENTO_PEDAGOGICO.md](ACOMPANHAMENTO_PEDAGOGICO.md) |
-| Banco de questões, busca na web, resolução com dicas | Implementado | Busca na web real pela Tavily com classificação automática pelo catálogo (17/11/2026, PR #48; ver [BUSCA_WEB.md](BUSCA_WEB.md)). Dicas por regras; "Pedir ajuda à LuminIA" em 05/11/2026, modo socrático e "Criar questão parecida" em 06/11/2026, sempre com o contexto montado no servidor |
+| Banco de questões, resolução com dicas | Implementado | A busca de questões na web (Tavily, 17/11/2026) foi retirada em 12/2026: o banco recebe questões por cadastro, importação, scanner e geração com IA. Dicas por regras; "Pedir ajuda à LuminIA" em 05/11/2026, modo socrático e "Criar questão parecida" em 06/11/2026, sempre com o contexto montado no servidor |
 | Caderno de erros com motivo do erro | Implementado | Revisão espaçada automática integrada em 07/11/2026 |
 | Revisão espaçada unificada | Implementado | Fila única, recálculo automático e aviso in-app entregues em 07/11/2026 |
 | Flashcards (item 32) | Implementado | Entregue em 09/11/2026: criação manual, por IA e por PDF, com revisão espaçada; ver [FLASHCARDS.md](FLASHCARDS.md) |
@@ -178,9 +178,9 @@ Daqui em diante, o que sobrou da Fase 1 **não bloqueia** a Fase 2 e passa a ser
 - **Depois:** salas coletivas com presença, ranking opcional, metas, desafios, notificações e chat.
 
 ### Fase 3: fortalecimento institucional e ferramentas para professores
-Painel do professor mais completo, gestão de alunos e turmas, acompanhamento (alertas pedagógicos, plano de recuperação, relatórios: itens 40–42 e 59), central de materiais (48–50), integração com o ecossistema. Também prepara o terreno do Marketplace: professores ativos e conteúdo próprio.
+Painel do professor mais completo, gestão de alunos e turmas, acompanhamento (alertas pedagógicos, nivelamento, relatórios: itens 40–42 e 59), central de materiais (48–50), integração com o ecossistema. Também prepara o terreno do Marketplace: professores ativos e conteúdo próprio.
 
-**Estado em 16/11/2026:** alertas pedagógicos persistidos (item 41, `ACOMPANHAMENTO_PEDAGOGICO.md`), plano de recuperação (item 42, `PLANO_RECUPERACAO.md`), central de materiais com busca e LuminIA (itens 48–50, `CENTRAL_MATERIAIS.md`) e relatórios (item 59, `RELATORIOS.md`) entregues. Ficam para depois: notificações (item 51), comparação de desempenho entre turmas (item 43) e a sala de estudo da turma (item 47).
+**Estado em 16/11/2026:** alertas pedagógicos persistidos (item 41, `ACOMPANHAMENTO_PEDAGOGICO.md`), nivelamento (item 42, `PLANO_RECUPERACAO.md`), central de materiais com busca e LuminIA (itens 48–50, `CENTRAL_MATERIAIS.md`) e relatórios (item 59, `RELATORIOS.md`) entregues. Ficam para depois: notificações (item 51), comparação de desempenho entre turmas (item 43) e a sala de estudo da turma (item 47).
 
 **Fase 3 concluída em 19/11/2026** (branch `codex/fase3-institucional`):
 - **Notificações (item 51):** módulo genérico global com sino no app. Automáticas: nova atividade na turma, prazo em 24 h (só para quem não entregou, uma vez), revisão do dia (assuntos + flashcards, após 8h de Brasília, uma vez por dia), redação corrigida, revisão do professor e nota do cartão-resposta. Manuais: aviso do professor para a turma e da coordenação/direção para a instituição inteira, com filtro de conteúdo e até 20 por dia (`Gestão de turmas → Enviar aviso`). Fica para depois: recomendação da LuminIA e notificação por e-mail (domínio no Resend).

@@ -9,7 +9,7 @@ const LABELS = ['canto superior esquerdo', 'canto superior direito', 'canto infe
  * teclado). As coordenadas do quadrilátero são as da imagem original; a tela
  * só escala para exibir.
  */
-export function CornerEditor({ image, quad, onChange }: { image: RasterImage; quad: Quad; onChange: (quad: Quad) => void }) {
+export function CornerEditor({ image, quad, onChange, alt = 'Foto' }: { image: RasterImage; quad: Quad; onChange: (quad: Quad) => void; alt?: string }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const src = useMemo(() => rasterToCanvas(image).toDataURL('image/jpeg', 0.8), [image]);
@@ -46,7 +46,7 @@ export function CornerEditor({ image, quad, onChange }: { image: RasterImage; qu
   const points = quad.map((p: Point) => `${p.x},${p.y}`).join(' ');
   return (
     <div className="relative mx-auto w-full max-w-xl touch-none select-none">
-      <img src={src} alt="Foto da redação" className="block w-full rounded-xl" draggable={false} />
+      <img src={src} alt={alt} className="block w-full rounded-xl" draggable={false} />
       <svg ref={svgRef} viewBox={`0 0 ${image.width} ${image.height}`} className="absolute inset-0 h-full w-full" role="group" aria-label="Cantos da folha">
         <polygon points={points} fill="rgba(255,193,7,0.18)" stroke="#FFC107" strokeWidth={handle / 4} />
         {quad.map((p, i) => (

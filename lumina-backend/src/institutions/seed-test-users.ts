@@ -2,7 +2,7 @@
  * Contas de teste de telas e funcionalidades, por perfil (ambiente de
  * desenvolvimento). Idempotente: reexecutar não duplica nem troca senhas.
  *
- *   npm run build && npm run seed:test-users
+ *   npm run build && LUMINA_ALLOW_TEST_DATA=1 npm run seed:test-users
  *
  * Cria a instituição "Escola Teste Lumina" (pelo mesmo fluxo do cadastro de
  * instituição do app) com direção, coordenação, professor e aluno
@@ -12,6 +12,7 @@
  * A senha das contas novas vem de TEST_USERS_PASSWORD (só é preciso informar
  * quando alguma conta ainda não existe).
  */
+import { assertTestDataAllowed } from '../common/test-data';
 import { join } from 'node:path';
 import * as bcrypt from 'bcrypt';
 import { ConfigService } from '@nestjs/config';
@@ -77,6 +78,7 @@ async function ensureUser(prisma: PrismaService, u: TestUser) {
 
 async function main() {
   process.loadEnvFile(join(__dirname, '..', '..', '.env'));
+  assertTestDataAllowed('seed:test-users');
   const prisma = new PrismaService({ get: (k: string) => process.env[k] } as unknown as ConfigService);
   try {
     const director = await ensureUser(prisma, TEST_USERS.director);

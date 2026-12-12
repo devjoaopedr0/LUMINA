@@ -43,9 +43,13 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   [/^\/app\/turmas\/convite\//, ALL],
   [/^\/app\/turmas/, STM],
   [/^\/app\/materiais/, ST],
-  // Planos do próprio aluno. O professor cria e acompanha os da turma no Acompanhamento.
+  // Nivelamento do próprio aluno. O professor cria e acompanha os da turma no Acompanhamento.
+  [/^\/app\/nivelamento/, S],
   [/^\/app\/recuperacao/, S],
-  [/^\/app\/relatorios/, STM],
+  // Quadros do aluno (questões e videoaulas). Cada um só vê os seus.
+  [/^\/app\/anotacoes/, S],
+  // Relatórios de turma, matéria e instituição; o aluno acompanha a própria evolução em /app/comparar.
+  [/^\/app\/relatorios/, TM],
   [/^\/app\/comparar/, STM],
   [/^\/app\/acompanhamento/, TM],
   // Criar atividade é do professor. A gestão só acompanha o desenvolvimento e o desempenho.
@@ -61,8 +65,8 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   [/^\/app\/simulados/, ST],
   [/^\/app\/listas\/gerar/, ST],
   [/^\/app\/questoes/, STA],
-  [/^\/app\/busca-web/, ST],
   [/^\/app\/question-scanner/, ST],
+  [/^\/app\/capturar-questao/, ST],
   [/^\/app\/gabarito-inteligente/, STA],
   [/^\/app\/gabarito-scanner/, ST],
   [/^\/app\/provas-antigas/, STA],
@@ -71,6 +75,8 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   // Grupos de estudo são dos alunos; o admin entra para moderar denúncias.
   [/^\/app\/grupos/, ['student', 'admin']],
   [/^\/app\/testes/, A],
+  [/^\/app\/custos-ia/, A],
+  [/^\/app\/banco-multibancas/, A],
   [/^\/app\/(cronograma|revisao-espacada|flashcards|dominio|caderno-de-erros|calculo-mental|metas|vespera|conquistas|caderno-formulas|caderno-repertorio)/, S],
 ];
 
@@ -86,9 +92,16 @@ export function canAccessPath(path: string, accountType: AccountType | null | un
 
 export interface NavRule {
   to: string;
-  /** Aluno independente só vê se tiver entrado em alguma turma. */
+  /** Item de turma: o aluno independente não vê (veja INDEPENDENT_SEES_CLASSES). */
   onlyWithClasses?: boolean;
 }
+
+/**
+ * Por enquanto (decisão de 08/12/2026), o aluno independente não vê nada de
+ * turma no menu, nem se entrou em uma pelo convite. Para voltar a mostrar
+ * quando ele tiver turma, troque para true.
+ */
+export const INDEPENDENT_SEES_CLASSES = false;
 
 export interface NavContext {
   accountType: AccountType | null | undefined;
@@ -98,7 +111,7 @@ export interface NavContext {
 
 export function isNavItemVisible(rule: NavRule, ctx: NavContext): boolean {
   if (!canAccessPath(rule.to, ctx.accountType)) return false;
-  if (rule.onlyWithClasses && ctx.accountType === 'STUDENT_INDEPENDENT' && ctx.hasClasses !== true) return false;
+  if (rule.onlyWithClasses && ctx.accountType === 'STUDENT_INDEPENDENT' && (!INDEPENDENT_SEES_CLASSES || ctx.hasClasses !== true)) return false;
   return true;
 }
 

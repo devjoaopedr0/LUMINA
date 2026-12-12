@@ -8,6 +8,7 @@ function makeController() {
   const lessons = { lessonForTask: vi.fn() };
   const scoreEstimates = { forUser: vi.fn() };
   const questionsService = { tutorContext: vi.fn().mockResolvedValue(null) };
+  const usageReport = { report: vi.fn().mockResolvedValue({ days: 30 }) };
   const controller = new AiController(
     aiService as any,
     scheduleInsights as any,
@@ -16,8 +17,9 @@ function makeController() {
     questionsService as any,
     { withQuota: (_user: string, _feature: string, run: () => Promise<unknown>) => run() } as any,
     {} as any,
+    usageReport as any,
   );
-  return { controller, aiService, scheduleInsights, questionsService };
+  return { controller, aiService, scheduleInsights, questionsService, usageReport };
 }
 
 const user = { id: 'user-1', profile: { firstName: 'Maria' } } as any;
@@ -111,5 +113,16 @@ describe('AiController.chat', () => {
     expect(context).toContain('CONTEXTO DO MODO SOCRÁTICO');
     expect(context).toContain('não há questão vinculada');
     expect(context).toContain('ANDAMENTO DO MODO SOCRÁTICO');
+  });
+});
+
+describe('AiController.usage', () => {
+  it('só a administração vê o custo da IA; days fica entre 1 e 365', async () => {
+    const { controller, usageReport } = makeController();
+    expect(() => controller.usage({ id: 'u', accountType: 'STUDENT_INDEPENDENT' } as any, '30')).toThrow(/administração/);
+    expect(() => controller.usage({ id: 'u', accountType: 'TEACHER' } as any)).toThrow(/administração/);
+    await controller.usage({ id: 'admin', accountType: 'ADMIN' } as any, '9999');
+    await controller.usage({ id: 'admin', accountType: 'ADMIN' } as any, 'abc');
+    expect(usageReport.report.mock.calls).toEqual([[365], [30]]);
   });
 });

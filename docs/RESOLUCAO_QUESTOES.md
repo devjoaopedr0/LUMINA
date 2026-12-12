@@ -32,8 +32,7 @@ gabarito comentado da questão: o gabarito responde "qual é a resposta", a
 explicação da alternativa responde "por que essa distratora existe".
 
 O autor escreve pelo formulário do banco de questões
-(`/app/questoes` → **Editar questão**/**Nova questão**) ou pelo formulário de
-transcrição da busca web (`/app/busca-web` → **Salvar**), em um campo opcional
+(`/app/questoes` → **Editar questão**/**Nova questão**), em um campo opcional
 por alternativa ("Por que esta está errada (opcional)"; o rótulo vira "Por que
 esta é a correta" na alternativa marcada como gabarito).
 

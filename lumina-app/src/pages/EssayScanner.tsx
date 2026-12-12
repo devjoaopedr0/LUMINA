@@ -354,7 +354,7 @@ export function EssayScanner() {
             <p className="mb-3 text-sm text-graphite-600">
               {autoFound ? 'Encontramos a folha. Confira os cantos e arraste se precisar.' : 'Não deu para achar a folha com segurança. Arraste os quatro cantos até as pontas da folha.'}
             </p>
-            <CornerEditor image={photo} quad={quad} onChange={setQuad} />
+            <CornerEditor image={photo} quad={quad} onChange={setQuad} alt="Foto da redação" />
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <Button onClick={() => void digitize()} disabled={Boolean(working)}><Wand2 size={18} />Digitalizar</Button>
               <Button variant="outline" onClick={() => setQuad([{ x: 0, y: 0 }, { x: photo.width, y: 0 }, { x: photo.width, y: photo.height }, { x: 0, y: photo.height }])}>Usar foto inteira</Button>

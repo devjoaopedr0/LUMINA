@@ -73,6 +73,12 @@ export class WorkspacesRepository {
     return db.workspace.findUnique({ where: { id } });
   }
 
+  /** true quando a conta é do tipo ADMIN (equipe interna da Lumina). */
+  async isAdminAccount(userId: string, db: Db = this.prisma): Promise<boolean> {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { accountType: true } });
+    return user?.accountType === 'ADMIN';
+  }
+
   /** Workspace do banco central de questões: o workspace vinculado à
    * Institution identificada pelo e-mail informado (estável, criado pelo
    * seed). Retorna null quando o banco ainda não existe. */

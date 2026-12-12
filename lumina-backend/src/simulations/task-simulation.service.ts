@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { PUBLISHED_ALTERNATIVE_QUESTION } from '../questions/question-visibility';
 import { StudyActivityType, TopicMasteryStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionsService } from '../questions/questions.service';
@@ -99,7 +100,7 @@ export class TaskSimulationService {
 
     const candidateIds = [...fromTopic, ...fromSubject].map((q) => q.id);
     const withAlternatives = await this.prisma.question.findMany({
-      where: { id: { in: candidateIds } },
+      where: { id: { in: candidateIds }, ...PUBLISHED_ALTERNATIVE_QUESTION },
       select: { id: true, alternatives: { select: { position: true, isCorrect: true }, orderBy: { position: 'asc' } } },
     });
     const usable = new Set(

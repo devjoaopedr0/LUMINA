@@ -1,8 +1,9 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { AccountType, Prisma, SubscriptionSource, SubscriptionStatus, UserStatus, WorkspaceType } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { SharedLimitsService } from '../common/shared-limits.service';
 import { PrismaService } from '../database/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { DELETE_CONFIRMATION, USER_LINKS, delegateName } from './account-data';
 
 const STUDENTS: AccountType[] = [AccountType.STUDENT_INDEPENDENT, AccountType.STUDENT_INSTITUTION];
@@ -25,6 +26,8 @@ export class AccountDeletionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly limits: SharedLimitsService,
+    // Fotos das capturas e imagens das resoluções ficam fora do banco.
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   async delete(userId: string, input: { confirmation: string; password?: string }, now = new Date()): Promise<void> {
@@ -44,7 +47,23 @@ export class AccountDeletionService {
     }
     await this.assertNothingPending(userId);
 
+    // Arquivos que somem junto com as linhas apagadas (capturas e resoluções).
+    const files = await this.storedFiles(userId);
     await this.prisma.$transaction((tx) => this.run(tx, userId, now), { timeout: 60_000, maxWait: 10_000 });
+    await this.storage?.remove(files);
+  }
+
+  private async storedFiles(userId: string): Promise<string[]> {
+    if (!this.storage) return [];
+    const [captures, solutions] = await Promise.all([
+      this.prisma.questionScanImage.findMany({ where: { upload: { userId } }, select: { storageKey: true } }),
+      this.prisma.questionSolutionImage.findMany({ where: { solution: { userId } }, select: { storageKey: true } }),
+    ]);
+    // A foto que virou imagem de uma questão mantida (acervo) continua.
+    const kept = new Set(
+      (await this.prisma.questionAsset.findMany({ where: { storageKey: { in: captures.map((c) => c.storageKey) } }, select: { storageKey: true } })).map((a) => a.storageKey),
+    );
+    return [...captures.map((c) => c.storageKey).filter((k) => !kept.has(k)), ...solutions.map((s) => s.storageKey)];
   }
 
   /** O que impede a exclusão agora (e o que a pessoa precisa fazer antes). */

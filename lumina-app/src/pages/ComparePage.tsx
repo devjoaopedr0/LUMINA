@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, TrendingUp } from 'lucide-react';
 import { getAccessToken } from '@/lib/auth';
-import { ApiError, apiCompareClasses, apiCompareMe, apiReportScopeLite } from '@/lib/api';
+import { StudentEvolutionView } from '@/components/StudentEvolutionView';
+import { ApiError, apiClassReport, apiCompareClasses, apiReportScopeLite, apiStudentEvolution } from '@/lib/api';
 import {
   formatChange,
   pct,
   trendTone,
-  versusText,
   type ClassComparison,
   type Delta,
   type ReportScope,
-  type StudentComparison,
+  type StudentEvolution,
 } from '@/lib/institution';
 
 const TONE = { good: 'text-emerald-700', bad: 'text-red-700', neutral: 'text-graphite-500' } as const;
@@ -21,13 +21,21 @@ function Change({ d, unit, lowerIsBetter = false }: { d: Delta; unit: 'pp' | 'mi
   return <span className={`text-xs font-semibold ${TONE[trendTone(d.trend, lowerIsBetter)]}`}>{formatChange(d.change, unit)}</span>;
 }
 
-/** Comparação de desempenho (Fase 3, item 43). Só agregados: nunca a nota de um colega. */
+/**
+ * Evolução (Fase 3, item 43). O aluno só é comparado com o próprio
+ * histórico; professor e gestão veem a evolução de cada aluno, um por vez,
+ * e as turmas lado a lado (só agregados). Sem ranking nem média da turma.
+ */
 export function ComparePage() {
   const [days, setDays] = useState(30);
   const [scope, setScope] = useState<ReportScope | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [classes, setClasses] = useState<ClassComparison | null>(null);
-  const [me, setMe] = useState<StudentComparison | null>(null);
+  const [me, setMe] = useState<StudentEvolution | null>(null);
+  const [studentClass, setStudentClass] = useState('');
+  const [students, setStudents] = useState<{ id: string; name: string }[]>([]);
+  const [studentId, setStudentId] = useState('');
+  const [student, setStudent] = useState<StudentEvolution | null>(null);
   const [error, setError] = useState('');
   const token = () => getAccessToken() ?? '';
 
@@ -37,6 +45,7 @@ export function ComparePage() {
         setScope(s);
         const all = [...new Map([...s.teacherClasses, ...s.institutionClasses].map((c) => [c.id, c])).values()];
         setSelected(all.slice(0, 3).map((c) => c.id));
+        setStudentClass(all[0]?.id ?? '');
       })
       .catch(() => setScope({ teacherClasses: [], institution: null, institutionClasses: [] }));
   }, []);
@@ -51,9 +60,25 @@ export function ComparePage() {
       apiCompareClasses(token(), selected, days).then(setClasses).catch((e) => setError(errorText(e, 'Não foi possível comparar as turmas.')));
     }
     if (!isStaff) {
-      apiCompareMe(token(), days).then(setMe).catch((e) => setError(errorText(e, 'Não foi possível carregar sua comparação.')));
+      apiStudentEvolution(token(), 'me', days).then(setMe).catch((e) => setError(errorText(e, 'Não foi possível carregar sua evolução.')));
     }
   }, [scope, isStaff, selected, days]);
+
+  // Alunos da turma escolhida, em ordem alfabética: a lista não sugere posição.
+  useEffect(() => {
+    if (!studentClass) return;
+    setStudentId('');
+    setStudent(null);
+    apiClassReport(token(), studentClass, { days: 7 })
+      .then((r) => setStudents((r.class?.students ?? []).map((st) => ({ id: st.id, name: st.name })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))))
+      .catch(() => setStudents([]));
+  }, [studentClass]);
+
+  useEffect(() => {
+    if (!studentId) return;
+    setStudent(null);
+    apiStudentEvolution(token(), studentId, days).then(setStudent).catch((e) => setError(errorText(e, 'Não foi possível carregar a evolução do aluno.')));
+  }, [studentId, days]);
 
   function toggle(id: string) {
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= 6 ? cur : [...cur, id]));
@@ -63,9 +88,12 @@ export function ComparePage() {
     <main className="min-h-screen bg-surface-card px-4 py-8 text-graphite sm:px-8">
       <div className="mx-auto max-w-5xl">
         <Link to="/app" className="inline-flex items-center gap-1 text-sm font-semibold"><ArrowLeft size={15} />Visão geral</Link>
-        <h1 className="mt-6 flex items-center gap-2 text-3xl font-bold"><TrendingUp size={26} />Comparar desempenho</h1>
+        <h1 className="mt-6 flex items-center gap-2 text-3xl font-bold"><TrendingUp size={26} />{isStaff ? 'Evolução' : 'Minha evolução'}</h1>
         <p className="mt-1 text-sm text-graphite-500">
-          {isStaff ? 'Turmas lado a lado e cada uma com o período anterior.' : 'Você comparado com você mesmo e com a média das suas turmas.'} Nunca aparece a nota de um colega.
+          {isStaff
+            ? 'A evolução de cada aluno com o próprio histórico, e as turmas lado a lado.'
+            : 'Você comparado só com você mesmo: o período atual contra o anterior, por matéria, assunto, simulado e competência.'}{' '}
+          Nenhum aluno é comparado com os colegas.
         </p>
 
         <label className="mt-4 inline-flex items-center gap-2 text-sm">Período
@@ -81,6 +109,27 @@ export function ComparePage() {
 
         {isStaff && (
           <>
+            <section className="mt-6 rounded-2xl border bg-white p-5">
+              <h2 className="text-lg font-semibold">Evolução de um aluno</h2>
+              <p className="text-sm text-graphite-500">Cada aluno com o próprio histórico, um por vez.</p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <label className="text-sm">Turma
+                  <select value={studentClass} onChange={(e) => setStudentClass(e.target.value)} className="ml-2 rounded-lg border bg-white p-1.5">
+                    {allClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">Aluno
+                  <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="ml-2 rounded-lg border bg-white p-1.5" disabled={!students.length}>
+                    <option value="">{students.length ? 'Escolha um aluno' : 'Turma sem alunos'}</option>
+                    {students.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                  </select>
+                </label>
+              </div>
+              {studentId && !student && !error && <p role="status" className="mt-3 text-sm">Carregando…</p>}
+            </section>
+            {student && <><h2 className="mt-5 text-xl font-bold">{student.student.name}</h2><StudentEvolutionView data={student} own={false} /></>}
+
+            <h2 className="mt-10 text-lg font-semibold">Turmas lado a lado</h2>
             <fieldset className="mt-4 flex flex-wrap gap-2">
               <legend className="mb-2 text-sm font-semibold">Turmas (até 6)</legend>
               {allClasses.map((c) => (
@@ -128,41 +177,7 @@ export function ComparePage() {
           </>
         )}
 
-        {!isStaff && me && (
-          <>
-            <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { label: 'Acerto nas questões', d: me.self.questionAccuracy, value: pct(me.self.questionAccuracy.current), unit: 'pp' as const },
-                { label: 'Questões respondidas', d: me.self.questionsAnswered, value: String(me.self.questionsAnswered.current ?? 0), unit: 'count' as const },
-                { label: 'Tempo de estudo', d: me.self.studyMinutes, value: `${me.self.studyMinutes.current ?? 0} min`, unit: 'min' as const },
-                { label: 'Média nas redações', d: me.self.essayAverage, value: me.self.essayAverage.current === null ? '—' : String(Math.round(me.self.essayAverage.current)), unit: 'points' as const },
-              ].map((k) => (
-                <div key={k.label} className="rounded-2xl border bg-white p-4">
-                  <p className="text-xs text-graphite-500">{k.label}</p>
-                  <p className="mt-1 text-2xl font-bold">{k.value}</p>
-                  <Change d={k.d} unit={k.unit} /> <span className="text-xs text-graphite-400">vs. período anterior</span>
-                </div>
-              ))}
-            </section>
-            {me.self.subjects.length > 0 && (
-              <section className="mt-5 rounded-2xl border bg-white p-5">
-                <h2 className="font-semibold">Por matéria</h2>
-                <ul className="mt-2 divide-y text-sm">
-                  {me.self.subjects.map((s) => (
-                    <li key={s.subject} className="flex justify-between py-2"><span>{s.subject}</span><span>{pct(s.current)} <Change d={s} unit="pp" /></span></li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {me.classes.map((c) => (
-              <section key={c.id} className="mt-5 rounded-2xl border bg-white p-5 text-sm">
-                <h2 className="font-semibold">Você e a turma {c.name}</h2>
-                <p className="mt-2">Acerto: {versusText(c.accuracy, 'pp')}</p>
-                <p className="mt-1">Tempo de estudo: {versusText(c.studyMinutes, 'min')}</p>
-              </section>
-            ))}
-          </>
-        )}
+        {!isStaff && me && <StudentEvolutionView data={me} own />}
       </div>
     </main>
   );

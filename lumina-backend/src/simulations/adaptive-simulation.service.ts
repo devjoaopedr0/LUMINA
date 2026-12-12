@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PUBLISHED_ALTERNATIVE_QUESTION } from '../questions/question-visibility';
 import { Prisma, QuestionDifficulty } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from '../questions/question-access.service';
@@ -68,6 +69,7 @@ export class AdaptiveSimulationService {
     ]);
     const workspaceIds = [personal?.id, bank?.id].filter((id): id is string => Boolean(id));
     return {
+      ...PUBLISHED_ALTERNATIVE_QUESTION,
       workspaceId: { in: workspaceIds },
       id: { notIn: session.steps.map((step) => step.questionId) },
       alternatives: { some: { isCorrect: true } },

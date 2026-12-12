@@ -12,7 +12,6 @@ import {
   apiDeleteMaterial,
   apiListMaterials,
   apiListSubjects,
-  apiMaterialFileUrl,
   apiMaterialQuestions,
   apiSearchMaterials,
   apiSimulationClasses,
@@ -20,6 +19,7 @@ import {
   type Subject,
 } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
+import { openMaterial } from '@/lib/open-material';
 import {
   KIND_LABEL,
   fileToDataUrl,
@@ -36,22 +36,6 @@ import {
 
 const field = 'mt-1 w-full rounded-xl border border-surface-line bg-white px-3 py-2.5 text-sm';
 const token = () => getAccessToken() ?? '';
-
-async function openMaterial(m: { id: string; url?: string | null; hasFile?: boolean }, page?: number) {
-  if (m.url && !m.hasFile) {
-    window.open(m.url, '_blank', 'noopener,noreferrer');
-    return;
-  }
-  // Abre a aba antes do download para o navegador não bloquear o pop-up.
-  const tab = window.open('', '_blank');
-  try {
-    const url = await apiMaterialFileUrl(token(), m.id);
-    if (tab) tab.location.href = page ? `${url}#page=${page}` : url;
-  } catch {
-    tab?.close();
-    alert('Não foi possível abrir o arquivo do material.');
-  }
-}
 
 function UploadForm({ classes, subjects, onCreated }: { classes: SimulationClass[]; subjects: Subject[]; onCreated: (m: Material) => void }) {
   const [title, setTitle] = useState('');

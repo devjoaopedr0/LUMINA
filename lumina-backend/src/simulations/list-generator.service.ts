@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { PUBLISHED_ALTERNATIVE_QUESTION } from '../questions/question-visibility';
 import { Prisma, QuestionDifficulty } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from '../questions/question-access.service';
@@ -67,7 +68,7 @@ export class ListGeneratorService {
       ...(excluded.length ? { id: { notIn: excluded } } : {}),
     };
     const rows = await this.prisma.question.findMany({
-      where,
+      where: { ...where, ...PUBLISHED_ALTERNATIVE_QUESTION },
       take: LIST_RULES.candidatePool,
       select: {
         id: true, stem: true, subject: true, topic: true, topicId: true, difficulty: true, exam: true, year: true,
