@@ -53,6 +53,9 @@ export const USER_LINKS: UserLink[] = [
   // Captura Inteligente: denúncias feitas pela pessoa; a moderação é da equipe do banco.
   { model: 'ContentReport', field: 'reporterId', onDelete: 'delete', exported: true },
   { model: 'ContentReport', field: 'resolvedById', onDelete: 'staff', exported: false },
+  // Beta: feedback enviado pela pessoa; quem tratou é da equipe.
+  { model: 'Feedback', field: 'userId', onDelete: 'delete', exported: true },
+  { model: 'Feedback', field: 'handledById', onDelete: 'staff', exported: false },
   { model: 'EmailMessage', field: 'userId', onDelete: 'delete', exported: false },
   { model: 'EmailPreference', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'EmailVerificationCode', field: 'userId', onDelete: 'delete', exported: false },
@@ -89,6 +92,8 @@ export const USER_LINKS: UserLink[] = [
   { model: 'NotebookCollection', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'Notification', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'PasswordResetToken', field: 'userId', onDelete: 'delete', exported: false },
+  // Marcos de uso (sem texto livre): saem com a conta.
+  { model: 'ProductEvent', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'PedagogicalAlert', field: 'teacherId', onDelete: 'staff', exported: false },
   { model: 'PendingUpload', field: 'userId', onDelete: 'delete', exported: false },
   { model: 'PlanUsage', field: 'userId', onDelete: 'delete', exported: true },

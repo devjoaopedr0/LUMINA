@@ -3537,3 +3537,15 @@ export const apiListContentReports = (token: string, status = 'OPEN'): Promise<i
   request(`/exam-bank/reports?status=${encodeURIComponent(status)}`, { headers: authHeaders(token) });
 export const apiModerateReport = (token: string, id: string, payload: { status: 'RESOLVED' | 'DISMISSED'; solutionAction?: 'HIDE' | 'REMOVE' | 'RESTORE'; note?: string }): Promise<{ id: string; status: string }> =>
   request(`/exam-bank/reports/${id}`, send(token, 'PATCH', payload));
+
+// ---------------------------------------------------------------- Beta: eventos, feedback e métricas
+export const apiTrackEvent = (token: string, name: import("@/lib/beta").ProductEventName, props?: { step?: string; page?: string }): Promise<void> =>
+  request('/events', { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ name, ...(props ? { props } : {}) }) });
+export const apiSendFeedback = (token: string, body: { kind: import("@/lib/beta").FeedbackKind; message: string; page?: string }): Promise<{ id: string; createdAt: string }> =>
+  request('/feedback', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) });
+export const apiFeedbackList = (token: string, status?: import("@/lib/beta").FeedbackStatus): Promise<import("@/lib/beta").FeedbackList> =>
+  request(`/admin/feedback${status ? `?status=${status}` : ''}`, { headers: authHeaders(token) });
+export const apiSetFeedbackStatus = (token: string, id: string, status: import("@/lib/beta").FeedbackStatus): Promise<{ id: string; status: string }> =>
+  request(`/admin/feedback/${encodeURIComponent(id)}`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify({ status }) });
+export const apiBetaMetrics = (token: string, days: number): Promise<import("@/lib/beta").BetaMetrics> =>
+  request(`/admin/beta/metrics?days=${days}`, { headers: authHeaders(token) });
