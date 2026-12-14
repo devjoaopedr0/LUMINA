@@ -1,4 +1,6 @@
-1. 1. Autenticação e conta
+Situação dos itens levantada em 14/12/2026. EM PRODUÇÃO/IMPLEMENTADO = existe e está na main; PARCIAL = parte dos subitens; PENDENTE = não existe; FUTURO = fora do plano atual. "Subitens não conferidos um a um" = a funcionalidade existe, mas a lista de subitens não foi checada no código. Os itens 24a, 24b e 24c eram números repetidos (22, 23 e 24); os outros números não mudaram, porque são citados em código e documentos.
+
+1. 1. Autenticação e conta [EM PRODUÇÃO — E-MAIL E SENHA, GOOGLE, RECUPERAÇÃO, VERIFICAÇÃO, SAIR DE TODOS OS DISPOSITIVOS E SESSÕES; LOGIN REAL COM GOOGLE A CONFERIR; SUBITENS NÃO CONFERIDOS UM A UM]
    -  Cadastro de usuário
    -  Login com e-mail e senha
    -  Login com Google
@@ -19,14 +21,14 @@
      -  coordenador
      -  diretor
      -  administrador
-2. 2. Controle de acesso
+2. 2. Controle de acesso [EM PRODUÇÃO — PERFIS DO PR #60; TESTES DE ACESSO CRUZADO NA API; AUDITADO EM 06/12/2026]
    -  Permissões por cargo
    -  RBAC
    -  Controle de acesso por instituição
    -  Controle de acesso por turma
    -  Controle de acesso por aluno
    -  Painéis diferentes para cada perfil
-3. 3. Painel do aluno
+3. 3. Painel do aluno [EM PRODUÇÃO; PRIMEIRO ACESSO GUIADO E "PRÓXIMO PASSO" EM ANDAMENTO (BETA, FASE 2, BRANCH codex/beta-primeiro-acesso)]
    -  Visão geral de desempenho
    -  Notas recentes
    -  Progresso por matéria
@@ -43,7 +45,7 @@
    -  Histórico de redações
    -  Tempo de estudo
    -  Sequência de dias estudando
-4. 4. Painel do professor
+4. 4. Painel do professor [EM PRODUÇÃO — TURMAS, LISTAS, PROVAS, ALERTAS E ANALYTICS (ITENS 37, 38, 40, 41); SUBITENS NÃO CONFERIDOS UM A UM]
    -  Visualização das turmas
    -  Lista de alunos
    -  Desempenho individual
@@ -158,7 +160,7 @@
     -  Tempo insuficiente
     -  Confusão entre conceitos
     -  Classificação manual ou sugerida pela LuminIA  [HOJE MANUAL; A SUGESTÃO AUTOMÁTICA DEPENDE DO BACKEND DE IA]
-14. 14. Simulados
+14. 14. Simulados [EM PRODUÇÃO; SUBITENS NÃO CONFERIDOS UM A UM]
     -  Criar simulado
     -  Simulados completos
     -  Simulados por matéria
@@ -171,7 +173,7 @@
     -  Percentual de acerto
     -  Histórico
     -  Comparação entre simulados
-15. 15. Modo prova real
+15. 15. Modo prova real [EM PRODUÇÃO; RELATÓRIO DE ESTRATÉGIA NO ITEM 36; SUBITENS NÃO CONFERIDOS UM A UM]
     -  Interface sem dicas
     -  Tempo limitado
     -  Número de questões semelhante à prova
@@ -230,7 +232,7 @@
     -  Treino de desenvolvimento
     -  Treino de conclusão
     -  Treino de projeto de texto
-21. 21. Caderno de fórmulas
+21. 21. Caderno de fórmulas [IMPLEMENTADO — VER docs/CADERNOS.md; SUBITENS NÃO CONFERIDOS UM A UM]
     -  Fórmulas organizadas por disciplina (Matemática, Física, Química, Biologia)
     -  Fórmulas organizadas por assunto/tópico
     -  Busca por nome da fórmula ou palavra-chave
@@ -240,7 +242,7 @@
     -  Filtrar por disciplina/assunto
     -  Exportar para PDF para impressão
     -  Sincronização com caderno de erros (fórmulas relacionadas a erros)
-22. 22. Caderno de repertórios
+22. 22. Caderno de repertórios [IMPLEMENTADO EM 12/11/2026; ESPECIFICAÇÃO v2 (EIXOS, MAPA, APLICAR/ANALISAR) EM 13/11/2026 — VER docs/CADERNOS.md]
     -  Repertórios socioculturais organizados por tema (ex.: tecnologia, meio ambiente, saúde, política)
     -  Cada repertório com: título, resumo, palavras-chave, fonte, ano
     -  Busca por tema, palavra-chave ou ano
@@ -249,7 +251,7 @@
     -  Sugestão de repertórios baseada no tema da redação em escrita
     -  Contador de repertórios por tema
     -  Exportar para PDF
-23. 23. Modelos de redação nota mil para estudo
+23. 23. Modelos de redação nota mil para estudo [EM PRODUÇÃO — /app/redacoes/modelos; SUBITENS NÃO CONFERIDOS UM A UM]
     -  Redações oficiais nota 1000 do ENEM (2009-presente) com tema, texto e competências
     -  Redações nota 1000 de vestibulares (FUVEST, UNICAMP, etc.)
     -  Análise por competência (C1 a C5) com nota individual
@@ -258,7 +260,7 @@
     -  Comparação lado a lado: redação do aluno vs modelo nota mil
     -  Análise automática: "O que a nota mil tem que a sua não tem?" (por competência)
     -  Download do PDF original oficial
-24. 24. LuminIA — explicação de conteúdos
+24. 24. LuminIA — explicação de conteúdos [EM PRODUÇÃO PELO CHAT DA LUMINIA; SUBITENS NÃO CONFERIDOS UM A UM]
     -  Explicar qualquer conteúdo escolar
     -  Explicação resumida
     -  Explicação completa
@@ -269,7 +271,7 @@
     -  Analogias
     -  Exercícios após a explicação
     -  Ajustar nível da explicação ao aluno
-22. 22. LuminIA — explicação de questões [ENTREGUE EM 06/11/2026 - AJUDA CONTEXTUAL NA RESOLUÇÃO, CRIAÇÃO DE QUESTÃO PARECIDA COM VALIDAÇÃO E PERSISTÊNCIA NO BANCO PESSOAL]
+24a. 24a. LuminIA — explicação de questões [ENTREGUE EM 06/11/2026 - AJUDA CONTEXTUAL NA RESOLUÇÃO, CRIAÇÃO DE QUESTÃO PARECIDA COM VALIDAÇÃO E PERSISTÊNCIA NO BANCO PESSOAL]
     -  Identificar o que a questão cobra
     -  Identificar conteúdo necessário
     -  Explicar como pensar
@@ -278,13 +280,13 @@
     -  Explicar alternativas incorretas
     -  Dar dica antes da resposta
     -  Criar questão semelhante
-23. 23. LuminIA — modo socrático [ENTREGUE EM 06/11/2026 - CHAT FLUTUANTE E BOTÃO NA RESOLUÇÃO DE QUESTÕES; PROMPT VERSIONADO E FALLBACK SEM PROVEDOR]
+24b. 24b. LuminIA — modo socrático [ENTREGUE EM 06/11/2026 - CHAT FLUTUANTE E BOTÃO NA RESOLUÇÃO DE QUESTÕES; PROMPT VERSIONADO E FALLBACK SEM PROVEDOR]
     -  Não entregar imediatamente a resposta
     -  Fazer perguntas
     -  Dar pistas progressivas
     -  Identificar onde o aluno travou
     -  Conduzir até a solução
-24. 24. LuminIA — recomendação de videoaulas [ENTREGUE EM 13/11/2026 - YOUTUBE NO NÍVEL DO ALUNO, COM MOTIVO; ATIVA COM YOUTUBE_API_KEY]
+24c. 24c. LuminIA — recomendação de videoaulas [ENTREGUE EM 13/11/2026 - YOUTUBE NO NÍVEL DO ALUNO, COM MOTIVO; ATIVA COM YOUTUBE_API_KEY]
     -  Pesquisar vídeos no YouTube
     -  Identificar vídeos relacionados ao conteúdo perguntado
     -  Mostrar título
@@ -295,14 +297,14 @@
     -  Link do vídeo
     -  Explicar por que recomenda aquele vídeo
     -  Recomendar de acordo com dificuldade do aluno
-25. 25. LuminIA — busca na web
+25. 25. LuminIA — busca na web [PENDENTE — SEM PROVEDOR DE BUSCA; DECIDIR SE FICA OU SAI, COMO O ITEM 10]
     -  Pesquisar conteúdos educacionais
     -  Encontrar questões
     -  Encontrar materiais
     -  Encontrar fontes confiáveis
     -  Mostrar fonte original
     -  Fazer pesquisa contextual baseada na dúvida
-26. 26. LuminIA — assistente de estudos
+26. 26. LuminIA — assistente de estudos [PARCIAL — CHAT, FLASHCARDS, PLANO E REVISÕES EXISTEM; MAPAS MENTAIS NÃO EXISTEM]
     -  Tirar dúvidas
     -  Explicar conteúdos
     -  Gerar resumos
@@ -315,7 +317,7 @@
     -  Recomendar revisões
     -  Recomendar questões
     -  Recomendar videoaulas
-27. 27. LuminIA com contexto do aluno
+27. 27. LuminIA com contexto do aluno [A CONFERIR — CONTEXTO E MEMÓRIA DAS CONVERSAS (BETA, FASE 4)]
     -  Utilizar histórico de erros
     -  Utilizar progresso
     -  Utilizar simulados
@@ -324,14 +326,14 @@
     -  Identificar pré-requisitos ausentes
     -  Personalizar respostas
     -  Personalizar recomendações
-28. 28. Diagnóstico inicial
+28. 28. Diagnóstico inicial [PARCIAL — QUESTIONÁRIO DENTRO DA CRIAÇÃO DO CRONOGRAMA; PRIMEIRO ACESSO GUIADO EM ANDAMENTO (BETA, FASE 2)]
     -  Teste inicial
     -  Avaliação por matéria
     -  Avaliação por habilidade
     -  Identificação de pontos fortes
     -  Identificação de pontos fracos
     -  Geração automática do primeiro plano de estudo
-29. 29. Trilhas adaptativas
+29. 29. Trilhas adaptativas [PARCIAL — NIVELAMENTO (ITEM 42) E "PRÓXIMO PASSO" DO PAINEL (BETA, FASE 2)]
     -  Caminho de estudos personalizado
     -  Alteração automática conforme desempenho
     -  Reforço de pré-requisitos
@@ -363,7 +365,7 @@
     -  Criar a partir de erros [IMPLEMENTADO: botão no caderno usa gabarito e explicação do servidor]
     -  Revisão espaçada [IMPLEMENTADO: SM-2 simplificado, datas de Brasília e integração à fila unificada]
     -  Histórico de domínio [IMPLEMENTADO: FlashcardReview imutável, resumo e tabela por cartão]
-33. 33. Cronograma de estudos
+33. 33. Cronograma de estudos [EM PRODUÇÃO — GRADE SEMANAL EDITÁVEL (PR #66) E PRIORIDADE CALIBRADA PELO DESEMPENHO; SUBITENS NÃO CONFERIDOS UM A UM]
     -  Criar cronograma manual
     -  Cronograma automático
     -  Planejamento semanal
@@ -374,7 +376,7 @@
     -  Tarefas
     -  Reorganização automática
     -  Ajuste com IA
-34. 34. Agenda
+34. 34. Agenda [PARCIAL — CALENDÁRIO DO CRONOGRAMA COM AS PROVAS MARCADAS (PR #69); SUBITENS NÃO CONFERIDOS UM A UM]
     -  Provas
     -  Simulados
     -  Trabalhos
@@ -383,7 +385,7 @@
     -  Eventos
     -  Compromissos
     -  Lembretes
-35. 35. Modo revisão de véspera [PENDENTE]
+35. 35. Modo revisão de véspera [IMPLEMENTADO EM 05/12/2026 — /app/vespera; CALENDÁRIO DE PROVAS EM 06/12/2026 (PR #69)]
     -  Conteúdos prioritários
     -  Conteúdos não dominados
     -  Questões mais importantes
@@ -391,7 +393,7 @@
     -  Flashcards
     -  Revisões rápidas
     -  Recomendações automáticas
-36. 36. Estratégia de prova [PENDENTE — O SIMULADO JÁ GUARDA INÍCIO E ENTREGA, MAS NÃO O TEMPO POR QUESTÃO]
+36. 36. Estratégia de prova [IMPLEMENTADO EM 06/12/2026 (PR #68) — TEMPO POR QUESTÃO, RITMO, ORDEM SUGERIDA, ERROS DEMORADOS E APRESSADOS, CANSAÇO]
     -  Tempo médio por questão
     -  Tempo por matéria
     -  Questões demoradas
@@ -419,7 +421,7 @@
     -  Assuntos
     -  Gabarito
     -  Versões diferentes da mesma prova
-39. 39. Analytics do aluno
+39. 39. Analytics do aluno [EM PRODUÇÃO — PAINEL, MAPA DE DOMÍNIO (30) E EVOLUÇÃO INDIVIDUAL (43); SUBITENS NÃO CONFERIDOS UM A UM]
     -  Percentual de acertos
     -  Evolução
     -  Tempo de estudo
@@ -460,7 +462,7 @@
     -  Comparar turmas
     -  Comparação com média da turma
     -  Sem expor notas individuais de outros alunos
-44. 44. Gamificação [PARCIAL — PLACAR, METAS E CONQUISTAS SÓ DENTRO DO LUMINA GROUPS; XP, NÍVEIS E MISSÕES PESSOAIS PENDENTES]
+44. 44. Gamificação [IMPLEMENTADO EM 05/12/2026 (PR #65) — XP, NÍVEL, SEQUÊNCIA E MISSÕES SEMANAIS PESSOAIS, SEM RANKING; PLACAR DOS GRUPOS NO GROUPS]
     -  XP
     -  Níveis
     -  Sequência de estudos
@@ -469,7 +471,7 @@
     -  Desafios semanais
     -  Metas
     -  Medalhas
-45. 45. Conquistas [PARCIAL — 5 CONQUISTAS DE CONSTÂNCIA NO GROUPS; CONQUISTAS POR QUESTÕES, REDAÇÃO E SIMULADOS PENDENTES]
+45. 45. Conquistas [IMPLEMENTADO EM 05/12/2026 (PR #65) — 15 CONQUISTAS PESSOAIS EM /app/conquistas, ALÉM DAS DO GROUPS]
     -  Quantidade de questões
     -  Dias consecutivos
     -  Domínio de conteúdo
@@ -521,7 +523,7 @@
     -  Feedback de redação
     -  Nova nota
     -  Recomendação da LuminIA
-52. 52. Sistema de metas [PENDENTE — SÓ HÁ METAS COLETIVAS NO GROUPS; METAS PESSOAIS DO ALUNO NÃO EXISTEM]
+52. 52. Sistema de metas [IMPLEMENTADO EM 05/12/2026 (PR #61) — METAS PESSOAIS EM /app/metas; METAS COLETIVAS NO GROUPS]
     -  Meta de questões
     -  Meta de tempo
     -  Meta de nota
@@ -552,7 +554,7 @@
     -  Mercado Pago ou equivalente
     -  Histórico de pagamento
     -  Assinaturas
-56. 56. Administração da plataforma
+56. 56. Administração da plataforma [PARCIAL — TELAS POR ÁREA: CUSTOS DE IA, TESTE GRÁTIS, DENÚNCIAS DO GROUPS, BANCO MULTIBANCAS; SAÚDE DOS SERVIÇOS EM GET /health/details (14/12/2026, SÓ API)]
     -  Usuários
     -  Instituições
     -  Professores
@@ -563,7 +565,7 @@
     -  Relatórios
     -  Logs
     -  Moderação
-57. 57. Segurança
+57. 57. Segurança [AUDITADO EM 06/12/2026 (PR #67); MONITORAMENTO DE ERROS E BACKUPS AINDA NÃO CONFERIDOS; SUBITENS NÃO CONFERIDOS UM A UM]
     -  Autenticação segura
     -  Refresh token
     -  Controle de sessões
@@ -583,7 +585,7 @@
     -  Criptografia
     -  Proteção de dados pessoais
     -  LGPD
-58. 58. Auditoria
+58. 58. Auditoria [PARCIAL — REGISTRO DE ACESSOS (LGPD) E HISTÓRICO DAS QUESTÕES; SUBITENS NÃO CONFERIDOS UM A UM]
     -  Login
     -  Alteração de senha
     -  Alteração de cargo
@@ -600,7 +602,7 @@
     -  Exportação em PDF
     -  Exportação de dados
     -  Relatórios periódicos
-60. 60. Futuras integrações
+60. 60. Futuras integrações [FUTURO]
     -  Google Calendar
     -  Google Classroom
     -  YouTube
@@ -658,7 +660,7 @@
     -  Histórico de mudanças por questão
     -  Área da equipe em /app/banco-multibancas: painel, bancas e provas, questões e revisão, duplicatas, importação em JSON
     -  Listas, simulados e prova ENEM usam só múltipla escolha; nivelamento usa os formatos corrigidos automaticamente
-65. 65. Captura Inteligente de Questões [IMPLEMENTADO EM 08/12/2026 — VER docs/CAPTURA_INTELIGENTE.md; MIGRATION APLICADA, STORAGE E IA REAL TESTADOS; FLUXO DO ALUNO TESTADO NO NAVEGADOR (PR #70)]
+65. 65. Captura Inteligente de Questões [NA MAIN EM 12/12/2026 (PR #70) — VER docs/CAPTURA_INTELIGENTE.md; FLUXO DO ALUNO TESTADO NO NAVEGADOR; FALTAM A MODERAÇÃO NO ADMIN E AS CHAVES DO SUPABASE NO DEPLOY]
     -  Câmera, galeria ou arquivo (JPG, PNG, WEBP); várias páginas em ordem; recortar, girar, refazer e adicionar página
     -  Leitura multimodal em segundo plano: enunciado, alternativas, textos de apoio, subitens, fórmulas, tabelas e figuras; nada inventado, ilegível marcado, sugestões separadas do extraído
     -  Conferência ao lado da foto original; gabarito só se o aluno souber; figuras recortadas pelo aluno
@@ -667,7 +669,7 @@
     -  Duplicadas por texto, foto, alternativas e prova/ano/número, sem junção automática; sugestão de correção na existente
     -  Resoluções colaborativas com votos, denúncias (3 ocultam), histórico de edição, imagens e quadro; comentários da LuminIA sem certificar
     -  Moderação na área do Banco Multibancas
-66. 66. Importação de provas em PDF e questões geradas pela LuminIA [IMPLEMENTADO EM 08/12/2026 — VER docs/IMPORTACAO_PROVAS.md; MIGRATION APLICADA; IMPORTAÇÃO E GABARITO TESTADOS NO NAVEGADOR (ENEM 2024 D2 AZUL); GERAÇÃO AINDA SEM TESTE NO NAVEGADOR]
+66. 66. Importação de provas em PDF e questões geradas pela LuminIA [NA MAIN EM 12/12/2026 (PR #71) — VER docs/IMPORTACAO_PROVAS.md; TESTADA NO NAVEGADOR COM ENEM 2024 AZUL E FUVEST 2027; FALTA TESTAR A GERAÇÃO NO NAVEGADOR]
     -  PDF oficial lido no navegador (página em imagem + texto); só as páginas vão para a API; retoma de onde parou
     -  LuminIA lê cada página com a anterior e a seguinte: textos de apoio compartilhados e questões que continuam
     -  Cada questão vira rascunho oficial ligado ao caderno (número e página); releitura só troca rascunho não editado
