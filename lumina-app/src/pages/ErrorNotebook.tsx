@@ -554,7 +554,7 @@ export function ErrorNotebookPage() {
             </button>
             <Logo />
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 pr-11">
             <span className="hidden text-sm text-graphite-500 sm:inline">
               Olá, <span className="font-semibold text-graphite">{user?.firstName || user?.email}</span>
             </span>
