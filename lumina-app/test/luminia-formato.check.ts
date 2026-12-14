@@ -60,3 +60,31 @@ import { dataUrlBytes, fitSize } from '../src/lib/chat-image.ts';
   assert.equal(dataUrlBytes('data:image/jpeg;base64,AAAA'), 3);
   console.log('LuminIA (imagem no chat): ok');
 }
+
+// ---- Histórico e memória da conversa (B13).
+import { HISTORY_LIMIT } from '../src/lib/ai-chat-payload.ts';
+import { forgetChats, MEMORY_LIMIT, memoryKey, parseChat, serializeChat } from '../src/lib/luminia-memory.ts';
+{
+  const many = Array.from({ length: 30 }, (_, i) => ({ role: (i % 2 ? 'assistant' : 'user') as 'user' | 'assistant', content: `m${i}` }));
+  const body = JSON.parse(buildAiChatPayload('atual', many));
+  assert.equal(body.history.length, HISTORY_LIMIT);
+  assert.equal(body.history.at(-1).content, 'm29');
+  assert.ok(!body.history.some((m: { content: string }) => m.content === 'atual'));
+  // Mensagem recuperada da aba que tinha imagem: só a indicação.
+  assert.equal(JSON.parse(buildAiChatPayload('e agora?', [{ role: 'user', content: 'olha', hadImage: true }])).history[0].content, `olha\n\n${IMAGE_NOTE}`);
+
+  const stored = parseChat(serializeChat([
+    { id: '1', role: 'user', content: 'foto', image: 'data:image/jpeg;base64,AAAA' },
+    { id: '2', role: 'assistant', content: 'resposta' },
+  ]))!;
+  assert.deepEqual(stored[0], { id: '1', role: 'user', content: 'foto', hadImage: true });
+  assert.equal(parseChat('{quebrado'), null);
+  assert.equal(parseChat(JSON.stringify([{ role: 'sistema', content: 'x', id: '1' }])), null);
+  assert.equal(parseChat(serializeChat(Array.from({ length: 60 }, (_, i) => ({ id: String(i), role: 'user' as const, content: 'x' }))))!.length, MEMORY_LIMIT);
+
+  const data = new Map([[memoryKey('a'), '[]'], [memoryKey('b'), '[]'], ['outra.chave', '1']]);
+  const fake = { get length() { return data.size; }, key: (i: number) => [...data.keys()][i] ?? null, removeItem: (k: string) => void data.delete(k) };
+  forgetChats(fake);
+  assert.deepEqual([...data.keys()], ['outra.chave']);
+  console.log('LuminIA (histórico e memória da aba): ok');
+}

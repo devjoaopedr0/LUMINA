@@ -10,18 +10,35 @@ O chat também tem **modo socrático**: em vez de entregar a explicação, a Lum
 
 ## Fluxo
 
-1. `lumina-app/src/components/AiChatWidget.tsx` mantém as mensagens da sessão e o modo ativo.
-2. `lumina-app/src/lib/ai-chat.ts` envia `{ message, history, scheduleTaskId?, questionId?, mode? }` para `/ai/chat`.
-3. `lumina-backend/src/ai/ai.controller.ts` valida o usuário e, quando há `scheduleTaskId`/`questionId`, monta no servidor o contexto da tarefa ou da questão. No modo socrático, acrescenta a etapa da conversa e, sem questão, uma orientação para diagnosticar a dúvida sem presumir a matéria.
+1. `lumina-app/src/components/AiChatWidget.tsx` mantém as mensagens e o modo ativo. A conversa fica guardada na aba (`sessionStorage`, `lib/luminia-memory.ts`, até 40 mensagens, sem imagens): volta depois de recarregar a página e some ao fechar a aba, ao sair da conta ou no botão "Nova conversa".
+2. `lumina-app/src/lib/ai-chat.ts` envia `{ message, history, scheduleTaskId?, questionId?, mode? }` para `/ai/chat`. `history` leva só as falas **anteriores** à mensagem atual (até 20).
+3. `lumina-backend/src/ai/ai.controller.ts` valida o usuário, tira a mensagem atual do fim do histórico se um app antigo a mandou lá (`chat-history.ts`) e, para alunos, junta o contexto do aluno (abaixo). Quando há `scheduleTaskId`/`questionId`, monta no servidor o contexto da tarefa ou da questão. No modo socrático, acrescenta a etapa da conversa e, sem questão, uma orientação para diagnosticar a dúvida sem presumir a matéria.
 4. `lumina-backend/src/ai/ai.service.ts` escolhe o prompt socrático versionado (`SOCRATIC_PROMPT_VERSION`) e chama o provedor (Gemini, OpenRouter, Groq, OpenAI ou mock), respeita o limite por minuto de cada modelo e tenta os modelos de reserva em caso de falha.
 5. A resposta normalizada (`{ message }`) volta para o widget.
 
 O DTO limita cada mensagem a 4.000 caracteres e aceita apenas `user`/`assistant` no histórico; o serviço usa as 10 mensagens mais recentes como contexto. O limite global de requisições por IP fica em `RateLimitMiddleware` (padrão: 100 por minuto, configurável por `RATE_LIMIT_MAX` e `RATE_LIMIT_TTL_MS`).
 
+## Contexto do aluno
+
+Desde 14/12/2026 (B13, item 27), o servidor monta para alunos uma mensagem de sistema curta (`src/ai/student-context.ts`). Ela é guardada por 10 minutos por aluno. Se a busca falhar, a conversa segue sem ela.
+
+O que entra:
+
+- objetivo e curso pretendido, áreas prioritárias e minutos por dia, do cronograma ativo;
+- a próxima prova marcada, em dias;
+- até 3 assuntos com menor domínio (só os que têm 3 ou mais tentativas e domínio abaixo de 70%);
+- questões e acerto dos últimos 7 dias.
+
+Cuidados:
+
+- não entra nome completo, e-mail nem escola;
+- o texto digitado pelo aluno (objetivo, nome da prova) entra numa linha só, marcado como dado e nunca como instrução;
+- equipe e professores não recebem esse contexto.
+
 ## Modo socrático
 
 - **Entrada:** botão no cabeçalho do chat ou **Modo socrático** em `QuestionResolution`; o evento `askAi` leva `socratic: true` e o id da questão, sem enviar gabarito ou contexto pelo cliente.
-- **Progressão:** a etapa vem do número de mensagens já enviadas pelo aluno (diagnóstico, conceito, estratégia e acompanhamento). O prompt proíbe pular para a resolução completa e exige uma pergunta por vez.
+- **Progressão:** a etapa vem do número de mensagens já enviadas pelo aluno (diagnóstico, conceito, estratégia e acompanhamento). Até 14/12/2026 o app mandava a mensagem atual dentro do histórico, e a conversa começava na etapa de conceito, pulando o diagnóstico; o servidor agora descarta essa cópia. O prompt proíbe pular para a resolução completa e exige uma pergunta por vez.
 - **Questão objetiva:** antes da tentativa, o contexto continua sem a alternativa correta e sem o comentário do gabarito. Depois da tentativa, o resultado pode ser confirmado (ele já aparece na tela), mas o aluno precisa explicar o raciocínio antes de receber a explicação.
 - **Sem provedor:** o mock não inventa conteúdo; devolve um roteiro fixo de perguntas e deixa claro que a IA não está configurada.
 - **Prompt:** `src/ai/socratic-tutor.ts`, com versão explícita e testes de que a persona, as regras e o nome do aluno são preservados.
@@ -41,7 +58,7 @@ O DTO limita cada mensagem a 4.000 caracteres e aceita apenas `user`/`assistant`
 
 ## Limites e pendências
 
-- O histórico existe **somente em memória** durante a sessão; recarregar a página perde a conversa.
+- A conversa fica só na aba do navegador; não há histórico entre aparelhos nem entre sessões.
 - Não há moderação de conteúdo nem proteção específica contra prompt injection além do isolamento do prompt de sistema e do contexto montado no servidor.
 - A disponibilidade depende da cota e da latência dos provedores gratuitos. O `AiService` repete 502/503/504 no mesmo modelo e depois tenta o próximo; se todos falharem, a interface mostra o erro.
 - A resposta é uma orientação de estudo, não uma correção oficial; a interface deve deixar claro que a IA pode errar.

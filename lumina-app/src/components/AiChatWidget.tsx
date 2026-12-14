@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { Bot, Brain, ChevronDown, ImagePlus, MessageCircle, Send, Sparkles, X } from "lucide-react";
+import { Bot, Brain, ChevronDown, ImagePlus, MessageCircle, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { RichMessage } from "@/components/RichMessage";
 import { useAuth } from "@/contexts/AuthContext";
 import { ChatImageError, prepareChatImage } from "@/lib/chat-image";
+import { memoryKey, parseChat, serializeChat } from "@/lib/luminia-memory";
 import { ASK_AI_EVENT, AiChatNotConfiguredError, sendAiChatMessage, type AiChatMessage, type AiChatMode, type AskAiDetail } from "@/lib/ai-chat";
 
 const INITIAL_MESSAGE: AiChatMessage = {
@@ -27,6 +28,23 @@ export function AiChatWidget() {
   const [sending, setSending] = useState(false);
   const [socraticMode, setSocraticMode] = useState(false);
   const [messages, setMessages] = useState<AiChatMessage[]>([INITIAL_MESSAGE]);
+  // Conversa guardada na aba: volta depois de recarregar a página.
+  const loadedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const id = user?.id ?? null;
+    if (loadedFor.current === id) return;
+    loadedFor.current = id;
+    const stored = id ? parseChat(sessionStorage.getItem(memoryKey(id))) : null;
+    setMessages(stored ?? [INITIAL_MESSAGE]);
+  }, [user?.id]);
+  useEffect(() => {
+    if (!user?.id || loadedFor.current !== user.id) return;
+    try {
+      if (messages.length > 1) sessionStorage.setItem(memoryKey(user.id), serializeChat(messages));
+    } catch {
+      // Aba sem espaço: a conversa só não sobrevive ao recarregar.
+    }
+  }, [messages, user?.id]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -101,15 +119,23 @@ export function AiChatWidget() {
     return () => window.removeEventListener(ASK_AI_EVENT, onAsk);
   }, []);
 
+  function startOver() {
+    if (user?.id) sessionStorage.removeItem(memoryKey(user.id));
+    activeQuestionIdRef.current = undefined;
+    setSocraticMode(false);
+    setMessages([INITIAL_MESSAGE]);
+  }
+
   async function send(content: string, options: ChatContextOptions & { image?: string } = {}) {
     if (!content || sending) return;
     const userMessage: AiChatMessage = { id: crypto.randomUUID(), role: "user", content, ...(options.image ? { image: options.image } : {}) };
-    // O histórico inclui a mensagem atual, como sempre foi: o modo socrático conta as falas do aluno por ele.
-    const nextHistory = [...messages, userMessage];
-    setMessages(nextHistory);
+    // Vão só as falas anteriores: a mensagem atual segue à parte (o modo
+    // socrático conta as falas anteriores do aluno para saber a etapa).
+    const prior = messages;
+    setMessages([...prior, userMessage]);
     setSending(true);
     try {
-      const response = await sendAiChatMessage(content, nextHistory, {
+      const response = await sendAiChatMessage(content, prior, {
         ...options,
         questionId: options.questionId ?? activeQuestionIdRef.current,
         mode: options.mode ?? (socraticMode ? "SOCRATIC" : undefined),
@@ -156,6 +182,9 @@ export function AiChatWidget() {
           <header className="flex items-center gap-3 bg-graphite px-4 py-4 text-white">
             <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-graphite"><Bot className="h-5 w-5" /><span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-graphite bg-success" /></span>
             <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><h2 className="font-semibold">LuminIA</h2><Sparkles className="h-3.5 w-3.5 text-primary" /></div><p className="text-xs text-white/45">{socraticMode ? "Modo socrático · online" : "Assistente de estudos · online"}</p></div>
+            {messages.length > 1 ? (
+              <button type="button" onClick={startOver} disabled={sending} aria-label="Começar nova conversa" title="Nova conversa" className="rounded-lg p-2 text-white/55 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><RotateCcw className="h-4 w-4" /></button>
+            ) : null}
             <button type="button" onClick={() => setOpen(false)} aria-label="Minimizar conversa" className="rounded-lg p-2 text-white/55 transition hover:bg-white/10 hover:text-white"><ChevronDown className="h-5 w-5" /></button>
           </header>
 
@@ -165,6 +194,7 @@ export function AiChatWidget() {
               <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "rounded-br-md bg-graphite text-white" : "rounded-bl-md border border-surface-line bg-white text-graphite"}`}>
                   {message.image ? <img src={message.image} alt="Imagem enviada à LuminIA" className="mb-2 max-h-48 w-full rounded-lg object-contain bg-white" /> : null}
+                  {!message.image && message.hadImage ? <p className="mb-1 text-xs opacity-70">[imagem enviada]</p> : null}
                   {message.role === "assistant" ? <RichMessage text={message.content} /> : <span className="whitespace-pre-wrap">{message.content}</span>}
                 </div>
               </div>

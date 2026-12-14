@@ -9,6 +9,7 @@ function makeController() {
   const scoreEstimates = { forUser: vi.fn() };
   const questionsService = { tutorContext: vi.fn().mockResolvedValue(null) };
   const usageReport = { report: vi.fn().mockResolvedValue({ days: 30 }) };
+  const studentContext = { forUser: vi.fn().mockResolvedValue('SOBRE O ALUNO') };
   const controller = new AiController(
     aiService as any,
     scheduleInsights as any,
@@ -18,8 +19,9 @@ function makeController() {
     { withQuota: (_user: string, _feature: string, run: () => Promise<unknown>) => run() } as any,
     {} as any,
     usageReport as any,
+    studentContext as any,
   );
-  return { controller, aiService, scheduleInsights, questionsService, usageReport };
+  return { controller, aiService, scheduleInsights, questionsService, usageReport, studentContext };
 }
 
 const user = { id: 'user-1', profile: { firstName: 'Maria' } } as any;
@@ -124,5 +126,20 @@ describe('AiController.usage', () => {
     await controller.usage({ id: 'admin', accountType: 'ADMIN' } as any, '9999');
     await controller.usage({ id: 'admin', accountType: 'ADMIN' } as any, 'abc');
     expect(usageReport.report.mock.calls).toEqual([[365], [30]]);
+  });
+
+  it('aluno recebe o contexto dele antes do resto; equipe não', async () => {
+    const { controller, aiService, studentContext, questionsService } = makeController();
+    questionsService.tutorContext.mockResolvedValue('CONTEXTO DA QUESTÃO');
+    await controller.chat({ ...user, accountType: 'STUDENT_INDEPENDENT' }, { ...baseDto, questionId: 'q1' });
+    expect(aiService.sendMessage).toHaveBeenLastCalledWith(expect.any(Object), 'SOBRE O ALUNO\n\nCONTEXTO DA QUESTÃO', 'Maria');
+    await controller.chat({ ...user, accountType: 'TEACHER' }, baseDto);
+    expect(studentContext.forUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('a mensagem atual não vai duplicada no histórico', async () => {
+    const { controller, aiService } = makeController();
+    await controller.chat(user, { message: { role: 'user', content: 'Oi' }, history: [{ role: 'assistant', content: 'Olá!' }, { role: 'user', content: 'Oi' }] });
+    expect(aiService.sendMessage.mock.calls[0][0].history).toEqual([{ role: 'assistant', content: 'Olá!' }]);
   });
 });

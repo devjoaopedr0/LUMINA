@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, MaxLength, IsArray, ValidateNested, IsOptional, IsIn, IsUUID, Matches } from 'class-validator';
+import { ArrayMaxSize, IsString, IsNotEmpty, MaxLength, IsArray, ValidateNested, IsOptional, IsIn, IsUUID, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 
 /** Modos de tutoria aceitos pelo chat. O padrão (sem campo) é resposta direta. */
@@ -26,6 +26,7 @@ export class AiChatRequestDto {
 
   @ApiProperty({ type: [AiChatMessageDto] })
   @IsArray()
+  @ArrayMaxSize(100)
   @ValidateNested({ each: true })
   @Type(() => AiChatMessageDto)
   history!: AiChatMessageDto[];

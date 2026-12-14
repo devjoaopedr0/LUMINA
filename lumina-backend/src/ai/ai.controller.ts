@@ -16,6 +16,8 @@ import { TaskLesson, TopicLessonsService } from './topic-lessons.service';
 import { fallbackWeeklyComment, weeklySummaryContext } from '../schedules/schedule-weekly-summary';
 import { luminiaSystemPrompt } from './luminia-persona';
 import { SOCRATIC_GENERAL_CONTEXT, socraticTurnContext } from './socratic-tutor';
+import { priorHistory } from './chat-history';
+import { StudentContextService } from './student-context';
 
 @ApiTags('ai')
 @ApiBearerAuth()
@@ -31,6 +33,7 @@ export class AiController {
     private readonly planUsage: PlanUsageService,
     private readonly videoLessons: VideoLessonsService,
     private readonly usageReport: AiUsageReportService,
+    private readonly studentContext: StudentContextService,
   ) {}
 
   @Post('chat')
@@ -39,9 +42,12 @@ export class AiController {
     @Body() dto: AiChatRequestDto,
   ): Promise<AiChatResponseDto> {
     const socratic = dto.mode === 'SOCRATIC';
+    // Só as falas anteriores: a mensagem atual vai à parte (chat-history.ts).
+    const history = priorHistory(dto.history, dto.message);
+    const isStudent = user.accountType === 'STUDENT_INDEPENDENT' || user.accountType === 'STUDENT_INSTITUTION';
     // Tarefa de outro aluno (ou inexistente) e questão inacessível simplesmente
     // não viram contexto: a conversa continua, sem revelar que o item existe.
-    const [explanation, questionContext] = await Promise.all([
+    const [explanation, questionContext, aboutStudent] = await Promise.all([
       dto.scheduleTaskId
         ? this.scheduleInsights.explainTask(user.id, dto.scheduleTaskId)
         : Promise.resolve(null),
@@ -52,21 +58,23 @@ export class AiController {
             socratic ? 'SOCRATIC' : 'DIRECT',
           )
         : Promise.resolve(null),
+      isStudent ? this.studentContext.forUser(user.id) : Promise.resolve(null),
     ]);
     const context = [
+      aboutStudent,
       explanation?.context,
       questionContext,
       socratic && !questionContext && !explanation?.context
         ? SOCRATIC_GENERAL_CONTEXT
         : null,
-      socratic ? socraticTurnContext(dto.history) : null,
+      socratic ? socraticTurnContext(history) : null,
     ]
       .filter((part): part is string => Boolean(part))
       .join('\n\n');
     // Cada mensagem conta no limite diário do plano; se a IA falhar, a
     // mensagem volta para o aluno.
     return this.planUsage.withQuota(user.id, 'LUMINIA_MESSAGE', () =>
-      withAiUsage({ feature: 'LUMINIA_CHAT', userId: user.id }, () => this.aiService.sendMessage(dto, context || undefined, user.profile?.firstName)),
+      withAiUsage({ feature: 'LUMINIA_CHAT', userId: user.id }, () => this.aiService.sendMessage({ ...dto, history }, context || undefined, user.profile?.firstName)),
     );
   }
 

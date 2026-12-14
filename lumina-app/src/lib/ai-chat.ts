@@ -12,6 +12,8 @@ export interface AiChatMessage {
   content: string;
   /** Imagem anexada pelo aluno (data URL), para mostrar na conversa. */
   image?: string;
+  /** Recuperada da aba: havia imagem, mas ela não foi guardada. */
+  hadImage?: boolean;
 }
 
 /** Evento que qualquer tela dispara para abrir a LuminIA já com uma
