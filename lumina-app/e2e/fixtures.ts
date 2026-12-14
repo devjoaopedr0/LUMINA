@@ -71,3 +71,12 @@ export function questionBank(api: MockApi, items = [question()]) {
     .on('GET', '/questions', { items, total: items.length, page: 1, totalPages: 1, limit: 20 })
     .on('GET', /^\/questions\/[^/]+\/solutions$/, { items: [], total: 0 });
 }
+
+/** Cronograma ainda não criado: a tela mostra o formulário em três passos. */
+export function noSchedule(api: MockApi) {
+  shell(api);
+  api
+    .on('GET', '/study/schedule', null)
+    .on('GET', '/study/subjects', [{ id: SUBJECT.id, name: SUBJECT.name, area: 'MATEMATICA', topics: [] }])
+    .on('GET', '/user/vestibular', null);
+}
