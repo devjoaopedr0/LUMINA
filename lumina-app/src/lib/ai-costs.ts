@@ -8,6 +8,8 @@ export interface AiUsageReport {
   students: { active: number; costUsd: number; averageUsd: number; medianUsd: number; p90Usd: number; maxUsd: number; monthlyAverageBrl: number };
   otherCostUsd: number;
   unpricedModels: string[];
+  /** Uso sem preço conhecido: fora dos totais (servidor antigo não manda). */
+  unknownCost?: { calls: number; inputTokens: number; outputTokens: number };
 }
 
 /** Reais com centavos; abaixo de 10 centavos mostra 4 casas (custo de uma chamada). */

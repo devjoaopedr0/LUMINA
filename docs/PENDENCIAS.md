@@ -1,56 +1,87 @@
 # Pendências da Lumina
 
-Atualizado em 05/12/2026, em ordem de prioridade. Situação em produção: site, app e API no ar em `https://luminaeduapp.com.br`. `/api/health` responde 200. A Vercel direta recusa quem não passa pelo Worker. Já feitos: login com Google, DNS do Resend, teste grátis (PR #59) e acesso por perfil (PR #60).
+Atualizado em 14/12/2026, em ordem de prioridade. O site, o app e a API estão no ar em `https://luminaeduapp.com.br`, e `/api/health` responde 200. A Vercel direta recusa quem não passa pelo Worker. A `main` está em `af905f7`: Captura Inteligente (PR #70) e importação de provas (PR #71) mergeadas em 12/12.
 
-## P0 — Feito em 05/12/2026
+Situação de cada funcionalidade: `docs/FUNCIONALIDADES_GERAIS.txt`.
 
-Remetente dos e-mails, DMARC único (conferido no DNS: `p=reject; adkim=r; aspf=r; pct=100`) e senha do banco antigo.
+## P0 — Preparação para o beta fechado
+
+Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou decisão sua.
+
+| Fase | Item | Situação | Você |
+|---|---|---|---|
+| 1 | Conferir os backups do banco (plano e retenção no Supabase) | Pendente | Acesso ao painel do Supabase |
+| 1 | Monitoramento de erros no app e na API | Pendente | Conta no Sentry (ou similar) e a DSN |
+| 1 | Saúde separando o essencial do opcional | **Feito em 14/12**: `GET /health` continua público e só testa o banco; `GET /health/details` (só admin) mostra banco, IA, e-mail e armazenamento, cada um como essencial ou opcional | — |
+| 1 | Responsável e contato nos Termos; autorização dos pais para menores | Pendente | Decisão jurídica |
+| 2 | Primeiro acesso guiado e "Próximo passo" explicado no painel | Em andamento (`codex/beta-primeiro-acesso`); falta conferir no navegador com a conta de aluno | Entrar com a conta de aluno |
+| 3 | Eventos de uso e painel de ativação e retenção | Pendente | Aprovar a migration |
+| 3 | Feedback dentro do app, com lista no admin | Pendente | Aprovar a migration |
+| 3 | Custo de IA: custo desconhecido à parte; preço e câmbio gravados por chamada | Pendente | Aprovar a migration |
+| 4 | Testes no navegador das jornadas do aluno (Playwright) | Pendente | Autorizar o download (~150 MB) |
+| 4 | Revisão das telas principais no celular; contexto e memória da LuminIA | Pendente | — |
+| 5 | Documentação de liberação: variáveis, deploy, checklist | Pendente | — |
 
 ## P1 — Configuração
 
 | # | Item | Situação |
 |---|---|---|
-| 4 | ~~Limpar variáveis da Vercel~~ | Feito. |
-| 5 | ~~`VITE_SITE_URL` no build do site~~ | Feito. |
-| 6 | **Builds de branch na Cloudflare** | Pendente. Builds de branches que não são a `main` falham. Desligar ou trocar o comando. |
-| 7 | **Login real com Google** | Pendente. Entrar uma vez com uma conta Google de verdade para confirmar o fluxo completo. |
+| 1 | `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no deploy da API | Pendente. Sem elas, Captura e importação de provas não guardam imagens em produção (`/health/details` vai mostrar, depois do deploy). |
+| 2 | Builds de branch na Cloudflare | Pendente. Falham em todo PR desde o #57; desligar ou trocar o comando. |
+| 3 | Login real com Google | Pendente. Entrar uma vez com uma conta Google de verdade. |
+| 4 | Check da CI obrigatório na `main` | Pendente. A CI roda em todo PR (PR #67), mas não bloqueia o merge. |
+| 5 | E-mails de aviso | Na configuração local só saem verificação e senha (`EMAIL_ENABLED` diferente de `true`). Conferir a produção com `/health/details` depois do deploy e ligar quando os avisos forem para o beta. |
 
 ## P2 — Antes de abrir para o público
 
 | # | Item | Situação |
 |---|---|---|
-| 8 | Política de Privacidade e responsável nos Termos | Você resolve depois. O texto já cita a lista de interessados e o teste grátis; falta `LEGAL_ENTITY` em `lumina-app/src/content/legal.ts` e a revisão jurídica. |
-| 9 | **Caixa `contato@luminaeduapp.com.br`** | Pelo Cloudflare Email Routing (grátis): encaminha para o seu e-mail. Trocar o MX nulo pelos MX da Cloudflare e editar o SPF da raiz. |
-| 10 | ~~Endereço `.workers.dev`~~ | Desligado no `wrangler.jsonc` (`workers_dev: false`); vale no próximo deploy. |
+| 6 | Política de Privacidade e responsável nos Termos | Falta `LEGAL_ENTITY` em `lumina-app/src/content/legal.ts` e a revisão jurídica. |
+| 7 | Caixa `contato@luminaeduapp.com.br` | Pelo Cloudflare Email Routing: trocar o MX nulo pelos MX da Cloudflare e editar o SPF da raiz. |
 
 ## P3 — Antes de cobrar
 
 | # | Item | Depende de |
 |---|---|---|
-| 11 | Cobrança real (Asaas) | Conta, chaves, preços e teste no sandbox. A Vercel Hobby só permite uso não comercial: para cobrar, passar para o plano Pro ou mudar a API de lugar. |
+| 8 | Cobrança real (Asaas) | Conta, chaves, preços e teste no sandbox. A Vercel Hobby só permite uso não comercial: para cobrar, passar ao plano Pro ou mudar a API de lugar. |
 
-## P4 — Funcionalidades (desenvolvimento)
+## P4 — Conteúdo do Banco Multibancas
 
-Ordem sugerida: primeiro o que o aluno usa todo dia e não depende de decisão externa.
+Detalhes em `docs/IMPORTACAO_PROVAS.md` › Pendente.
 
-| Ordem | Item | Situação |
-|---|---|---|
-| 1 | ~~52. Metas pessoais do aluno~~ | **Feito em 05/12/2026** (PR #61). |
-| 2 | ~~35. Modo revisão de véspera~~ | **Feito em 05/12/2026** (`/app/vespera`). Em 06/12/2026 ganhou o calendário de provas: o aluno marca vestibulares do catálogo (`lumina-backend/src/exam-calendar/exam-catalog.ts`, data confirmada com link da fonte ou prevista pelo padrão dos anos anteriores) ou uma prova própria; a prova mais próxima escolhe o foco da véspera e as provas aparecem no calendário do cronograma. **Manutenção:** quando uma banca publicar o edital, acrescentar a data em `CONFIRMED`; a prova marcada pelo aluno acompanha sozinha. |
-| 3 | ~~36. Estratégia de prova~~ | **Feito em 06/12/2026**: tempo por questão medido no simulado (enunciado na tela, aba ativa) e, no resultado, ritmo, ordem sugerida por acertos por minuto, erros demorados e apressados e queda de acerto por cansaço. |
-| 4 | ~~44/45. Gamificação e conquistas~~ | **Feito em 05/12/2026** (`/app/conquistas`): XP, nível, sequência, missões semanais e 15 conquistas pessoais, sem ranking. |
-| 5 | 54. PWA e modo offline | Pendente |
-| 6 | 46. Desafios entre turmas | Planejado |
-| 7 | 53. Painel dos responsáveis | Depende da decisão jurídica sobre consentimento |
-| 8 | 62. Marketplace | Fase 4 |
+- **ENEM 2024, 2º dia, azul:**
+  - as 75 questões antigas estão sem imagem (33 citam figura);
+  - reenviar as páginas 11, 16, 20 e 25;
+  - conferir e publicar 121, 127 e 129;
+  - a 148 foi transcrita errado.
+- **ENEM 2024, caderno 5 (rascunho):** conferir os 4 pares duplicados com o PDF e importar as 11 que faltam.
+- **FUVEST 2027:** completar a tabela da 21 e decidir a resposta da 23.
+- **Auditar a numeração dos outros cadernos do ENEM:** a importação de 13/11 ligou o caderno 5 ao azul com o número errado.
+- **Testar no navegador:**
+  - a geração "Gerar com a LuminIA";
+  - "Importar tudo" numa prova nova;
+  - a moderação da Captura no admin.
 
 ## P5 — Validação com material real
 
 - Fotos reais de redação manuscrita, cartão-resposta impresso e marcado à mão e questões impressas, em 2–3 celulares.
-- Calibração da redação (atacar C4 e C2, dois avaliadores).
+- Calibração da redação (C4 e C2, dois avaliadores).
 - Validação docente das 416 habilidades do ENEM sugeridas pela IA.
 - Repetir a medição do gabarito sugerido com o modelo de produção.
 
-## P6 — Limpeza
+## P6 — Funcionalidades
 
-Branches locais antigas que não foram mescladas na `main`: `codex/luminia-chat-dashboard`, `codex/redacao-prompt-v2`, `feat/auth-backend`, `feat/forgot-password` e `refactor/decouple-lumina-app-from-landing`. Conferir e apagar as que não servem mais.
+| Item | Situação |
+|---|---|
+| ~~52. Metas pessoais~~, ~~35. Véspera~~, ~~36. Estratégia de prova~~, ~~44/45. Gamificação e conquistas~~ | Feitos em 05–06/12 (PRs #61, #65, #68, #69). |
+| 54. PWA e modo offline | Pendente |
+| 51. Notificações por e-mail e push | Pendente (hoje só dentro do app) |
+| 25. Busca na web e 26. mapas mentais da LuminIA | Decidir se ficam ou saem |
+| 46. Desafios entre turmas | Planejado |
+| 53. Painel dos responsáveis | Depende da decisão jurídica sobre consentimento |
+| Professores parceiros na geração de questões | Etapa seguinte da importação |
+| 62. Marketplace | Fase 4 |
+
+## P7 — Limpeza
+
+Branches locais que nunca entraram na `main`: `codex/luminia-chat-dashboard`, `codex/redacao-prompt-v2`, `feat/auth-backend`, `feat/forgot-password` e `refactor/decouple-lumina-app-from-landing`. Conferir e apagar as que não servem mais.

@@ -17,9 +17,9 @@ Implementado em 07/12/2026. Cada chamada de IA grava quantos tokens gastou, e a 
    - modelo e duração.
 
    Resposta vazia também é gravada, porque o provedor cobra. A gravação nunca derruba a chamada: um erro só vira aviso no log.
-3. **Preço** (`AI_MODEL_PRICES`). O custo não é gravado; sai dos tokens na hora do relatório, então uma mudança de preço não exige reescrever o histórico. Regras:
+3. **Preço** (`AI_MODEL_PRICES`). Desde 14/12/2026 cada chamada grava o custo em US$ (`cost_usd`) e a cotação (`usd_to_brl`) do momento; uma mudança de preço depois não reescreve o passado. As chamadas antigas, sem custo gravado, saem dos tokens pela tabela atual. Regras:
    - modelos do OpenRouter terminados em `:free` custam zero;
-   - um modelo sem preço aparece num aviso na tela e conta como zero.
+   - um modelo sem preço grava o custo vazio e fica **fora dos totais**: a tela mostra quantas chamadas e tokens ficaram sem custo, em vez de contar zero.
 4. **Relatório** (`GET /ai/usage?days=30`, só `ADMIN`; código em `src/ai/ai-usage-report.ts`). "Aluno" é a conta `STUDENT_INDEPENDENT` ou `STUDENT_INSTITUTION` com ao menos uma chamada no período. A média mensal é a média do período projetada para 30 dias.
 
 A tabela guarda só contagens. Nada do texto enviado ou recebido é gravado. Na exclusão de conta (LGPD), as linhas ficam com a conta anônima: regra `keep` em `privacy/account-data.ts`.

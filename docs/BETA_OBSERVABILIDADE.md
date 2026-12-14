@@ -1,0 +1,53 @@
+# Beta fechado: uso, feedback e custo
+
+Fase 3 do plano do beta (14/12/2026). Serve para responder três perguntas: os alunos estão usando e voltando? O que eles contam? Quanto custa a IA por aluno?
+
+Tela: **`/app/beta`** (só admin), no menu "Beta: uso e feedback". O custo continua em `/app/custos-ia`.
+
+## Ativação e retenção
+
+Calculadas a partir do que já existe no banco, sem rastrear cliques:
+
+- **Cadastros:** alunos (independentes e de instituição) criados no período. Contas de teste ficam de fora pelo domínio do e-mail (`BETA_METRICS_EXCLUDE_DOMAINS`; padrão `lumina.dev`, `lumina.app` e `lumina.internal`).
+- **Ativação:** respondeu uma questão, entregou um simulado ou enviou uma redação até 7 dias depois do cadastro. Montar o cronograma sozinho não conta.
+- **Primeira vez em cada parte:** cronograma, questão, simulado, redação e LuminIA, com a mediana do tempo até a primeira vez.
+- **Retenção:** o aluno voltou na semana 1 (do 7º ao 13º dia), 2 e 4, pelo registro de acessos (`access_logs`, guardado por 183 dias). Semana que ainda não terminou aparece como "—", não como zero.
+- **Ativos em 7 e 30 dias:** todos os alunos com algum acesso, não só os novos.
+
+## Marcos registrados pela tela
+
+`POST /events` com um nome da lista fechada (`lumina-backend/src/beta/beta-metrics.ts`):
+
+| Nome | Quando |
+|---|---|
+| `onboarding_started`, `onboarding_step`, `onboarding_completed`, `onboarding_skipped` | Primeiro acesso guiado (Fase 2) |
+| `next_step_shown`, `next_step_clicked` | Cartão "Próximo passo" do painel |
+| `feedback_opened` | Abriu o feedback |
+
+Regras:
+
+- sem texto livre;
+- `props` aceita só `step` (identificador curto) e `page` (caminho da tela, sem parâmetros e com ids trocados por `:id`);
+- limite de 300 por hora por conta;
+- erro na gravação nunca atrapalha a tela.
+
+No app, use `trackEvent(nome, { step, page })` de `lumina-app/src/lib/beta.ts`. Os marcos do primeiro acesso e do "Próximo passo" entram quando a branch da Fase 2 for juntada a esta.
+
+## Feedback
+
+- Botão "Feedback" no canto inferior esquerdo de todas as telas do app, depois do aceite dos Termos.
+- Tipos: algo deu errado, ideia, gostei e outro.
+- Até 2.000 caracteres e 10 envios por hora. A tela em que a pessoa estava vai junto, só o caminho.
+- Na `/app/beta`, a lista tem três situações: novos, lidos e resolvidos. Fica gravado quem tratou e quando.
+
+## Custo da IA por chamada
+
+Cada chamada grava o custo com o preço e a cotação do momento (`docs/CUSTO_IA.md`). Modelo sem preço fica fora dos totais e aparece à parte.
+
+## Banco e LGPD
+
+Migration `20261214120000_beta_observabilidade`, que só acrescenta. Para reverter, use `prisma/rollback/20261214120000_beta_observabilidade.down.sql`.
+
+- `product_events` e `feedbacks` ficam com RLS ligado.
+- **Exclusão da conta:** marcos e feedbacks da pessoa são apagados. Quem tratou o feedback (equipe) vira vazio.
+- **Cópia dos dados:** marcos e feedbacks entram na cópia.

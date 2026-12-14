@@ -39,6 +39,7 @@ import { HealthModule } from './health/health.module';
 import { InterestModule } from './interest/interest.module';
 import { JobsModule } from './jobs/jobs.module';
 import { TrialsModule } from './trials/trials.module';
+import { BetaModule } from './beta/beta.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { PrivacyModule } from './privacy/privacy.module';
 import { StorageModule } from './storage/storage.module';
@@ -95,6 +96,7 @@ import { ExamImportModule } from './questions/exam-import/exam-import.module';
     JobsModule,
     InterestModule,
     TrialsModule,
+    BetaModule,
   ],
   providers: [
     RateLimitMiddleware,
