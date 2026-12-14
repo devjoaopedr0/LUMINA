@@ -163,3 +163,19 @@ export function costUsd(usage: Pick<TokenUsage, 'inputTokens' | 'outputTokens' |
   const fresh = usage.inputTokens - cached;
   return (fresh * price.input + cached * (price.cachedInput ?? price.input) + usage.outputTokens * price.output) / 1_000_000;
 }
+
+/** Cotação US$→R$ da configuração (AI_USD_BRL); 5,5 quando falta ou é inválida. */
+export function usdToBrlRate(raw: string | undefined): number {
+  const rate = Number(raw);
+  return Number.isFinite(rate) && rate > 0 ? rate : 5.5;
+}
+
+/**
+ * Custo de uma chamada para gravar junto com os tokens: o preço vale o do
+ * momento da chamada, e uma mudança de preço depois não reescreve o passado.
+ * Modelo sem preço: null (o relatório mostra esse uso à parte, sem chutar).
+ */
+export function callCostUsd(model: string, usage: TokenUsage, prices: Record<string, ModelPrice>): number | null {
+  const price = priceFor(model, prices);
+  return price ? Number(costUsd(usage, price).toFixed(8)) : null;
+}

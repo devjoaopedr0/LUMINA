@@ -89,6 +89,10 @@ describe('contexto da chamada', () => {
     expect(create).toHaveBeenCalledTimes(2);
     expect(create.mock.calls[0][0].data).toMatchObject({ userId: 'aluno-1', feature: 'LUMINIA_CHAT', provider: 'gemini', model: 'gemini-3.5-flash-lite', inputTokens: 50, outputTokens: 800, empty: true });
     expect(create.mock.calls[1][0].data).toMatchObject({ model: 'gemini-3.5-flash', outputTokens: 10, empty: false });
+    // Custo gravado com o preço do momento; modelo sem preço grava vazio, sem chutar.
+    expect(create.mock.calls[0][0].data.costUsd).toBeCloseTo((50 * 0.3 + 800 * 2.5) / 1_000_000, 10);
+    expect(create.mock.calls[0][0].data.usdToBrl).toBe(5.5);
+    expect(create.mock.calls[1][0].data.costUsd).toBeNull();
   });
 
   it('falha ao gravar não derruba a resposta; AI_USAGE_LOG=off desliga', async () => {
@@ -146,6 +150,25 @@ describe('relatório de custo', () => {
     expect(report.unpricedModels).toEqual(['modelo-sem-preco']);
     expect(report.byFeature[0]).toMatchObject({ feature: 'LUMINIA_CHAT', label: 'LuminIA (chat)', users: 3 });
     expect(report.byFeature.find((f) => f.feature === 'ESSAY_GRADING')?.costPerCallUsd).toBeCloseTo(0.25, 6);
+  });
+
+  it('o custo gravado vale; o que não tem preço fica à parte, fora dos totais', () => {
+    const report = buildUsageReport({
+      rows: [
+        // 10 chamadas: 6 gravaram US$ 3,00 (cotação 5 → R$ 15); as 4 antigas saem pela tabela de hoje.
+        row({ userId: 'a', calls: 10, outputTokens: 2_000_000, storedCalls: 6, storedCostUsd: 3, storedCostBrl: 15, uncosted: { inputTokens: 0, outputTokens: 400_000, cachedTokens: 0 } }),
+        row({ userId: 'a', model: 'modelo-sem-preco', calls: 3, inputTokens: 900, outputTokens: 300 }),
+      ],
+      studentIds: new Set(['a']),
+      prices: parseModelPrices(undefined),
+      days: 30,
+      usdToBrl: 6,
+    });
+    expect(report.totals.costUsd).toBeCloseTo(3 + 1, 6);
+    // R$ 15 da cotação gravada + US$ 1 pela cotação de hoje.
+    expect(report.totals.costBrl).toBeCloseTo(15 + 6, 6);
+    expect(report.unknownCost).toEqual({ calls: 3, inputTokens: 900, outputTokens: 300 });
+    expect(report.unpricedModels).toEqual(['modelo-sem-preco']);
   });
 
   it('sem uso, tudo zero', () => {
