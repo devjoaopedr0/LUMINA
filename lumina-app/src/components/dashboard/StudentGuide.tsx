@@ -8,7 +8,7 @@ import type { FirstStep, NextStep } from '@/lib/next-step';
  * Próximo passo do aluno, dentro do topo do painel: uma atividade, o motivo
  * e o botão. Os outros passos aparecem como "depois".
  */
-export function NextStepPanel({ steps, loading, failed }: { steps: NextStep[]; loading: boolean; failed: boolean }) {
+export function NextStepPanel({ steps, loading, failed, onSelect }: { steps: NextStep[]; loading: boolean; failed: boolean; onSelect?: (step: NextStep) => void }) {
   if (loading) {
     return (
       <div role="status" aria-label="Carregando o próximo passo" className="mt-6 space-y-3">
@@ -32,7 +32,7 @@ export function NextStepPanel({ steps, loading, failed }: { steps: NextStep[]; l
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Próximo passo</p>
       <h2 id="next-step-title" className="mt-2 text-xl font-semibold sm:text-2xl">{main.title}</h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70 sm:text-base">{main.reason}</p>
-      <Link to={main.to} className="mt-5 inline-flex w-full sm:w-auto">
+      <Link to={main.to} onClick={() => onSelect?.(main)} className="mt-5 inline-flex w-full sm:w-auto">
         <Button className="w-full sm:w-auto">{main.action}<ArrowRight className="h-4 w-4" /></Button>
       </Link>
       {later.length > 0 && (
@@ -41,7 +41,7 @@ export function NextStepPanel({ steps, loading, failed }: { steps: NextStep[]; l
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {later.map((step) => (
               <li key={step.key}>
-                <Link to={step.to} className="group block rounded-xl border border-white/10 p-3 transition hover:border-primary/60">
+                <Link to={step.to} onClick={() => onSelect?.(step)} className="group block rounded-xl border border-white/10 p-3 transition hover:border-primary/60">
                   <span className="flex items-center justify-between gap-3 text-sm font-semibold">{step.title}<ArrowRight className="h-4 w-4 shrink-0 text-primary transition group-hover:translate-x-0.5" /></span>
                   <span className="mt-1 block text-xs leading-relaxed text-white/55">{step.reason}</span>
                 </Link>

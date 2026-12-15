@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { firstSteps, firstStepsDone, nextSteps, weakTopics, type NextStepInput, type NextStepTopic } from '../src/lib/next-step.ts';
+import { EMPTY_ONBOARDING, firstSteps, firstStepsDone, nextSteps, onboardingEvents, weakTopics, type NextStepInput, type NextStepTopic } from '../src/lib/next-step.ts';
 
 const base: NextStepInput = { hasSchedule: true, diagnosticPending: false, reviews: null, pendingTasks: [], topics: [], answeredQuestions: 40 };
 const topic = (over: Partial<NextStepTopic>): NextStepTopic => ({ topicId: 't1', topic: 'Funções do 1º grau', subjectId: 's1', subject: 'Matemática', attempts: 6, correctAttempts: 2, status: 'APRENDENDO', ...over });
@@ -71,6 +71,27 @@ assert.equal(nextSteps({ ...base, diagnosticPending: true, reviews: { due: 1, er
   assert.equal(firstStepsDone(fresh), false);
   assert.equal(firstStepsDone(firstSteps({ hasSchedule: true, examsMarked: 0, diagnosticPending: false, answeredQuestions: 3 })), true);
   assert.equal(firstStepsDone(firstSteps({ hasSchedule: true, examsMarked: 2, diagnosticPending: true, answeredQuestions: 3 })), false);
+}
+
+// Marcos do primeiro acesso: sem repetir e sem contar o que já estava feito.
+{
+  const fresh = firstSteps({ hasSchedule: false, examsMarked: 0, diagnosticPending: false, answeredQuestions: 0 });
+  const a = onboardingEvents(fresh, EMPTY_ONBOARDING);
+  assert.deepEqual(a.events, [{ name: 'onboarding_started' }]);
+  assert.deepEqual(onboardingEvents(fresh, a.memory).events, []);
+  const withSchedule = firstSteps({ hasSchedule: true, examsMarked: 0, diagnosticPending: true, answeredQuestions: 0 });
+  const b = onboardingEvents(withSchedule, a.memory);
+  assert.deepEqual(b.events, [{ name: 'onboarding_step', step: 'schedule' }]);
+  const all = firstSteps({ hasSchedule: true, examsMarked: 1, diagnosticPending: false, answeredQuestions: 2 });
+  const c = onboardingEvents(all, b.memory);
+  assert.deepEqual(c.events.map((e) => e.step ?? e.name), ['exams', 'diagnostic', 'first-activity', 'onboarding_completed']);
+  assert.deepEqual(onboardingEvents(all, c.memory).events, []);
+  // Aluno antigo, com tudo feito na primeira visita: nada.
+  assert.deepEqual(onboardingEvents(all, EMPTY_ONBOARDING).events, []);
+  // Começou já com o cronograma: ele não conta como avanço.
+  const d = onboardingEvents(withSchedule, EMPTY_ONBOARDING);
+  assert.deepEqual(d.memory.done, ['schedule']);
+  assert.deepEqual(onboardingEvents(withSchedule, d.memory).events, []);
 }
 
 console.log('proximo-passo: ok');

@@ -10,7 +10,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiSimulationClasses, apiEssays, apiGetDailySession, apiGetDiagnostic, apiGetErrorNotebookSummary, apiGetProgress, apiGetTopicMastery, apiMyExams, apiGetQuestionPerformance, apiGetQuestionProgress, apiGetReviewQuestions, apiGetReviewQueue, apiSimulations, apiTeacherDashboard, apiCoordinatorDashboard, apiDirectorDashboard, apiUpdateDirectorMember, apiCoordinatorPeriods, apiCreateCoordinatorPeriod, apiUpdateCoordinatorPeriod, apiPendingInvite, apiAcceptInvite, apiCreateInstitutionInvite, apiListInstitutionInvites, apiRevokeInstitutionInvite, type AcademicPeriod, type ApiUser, type ErrorNotebookSummary, type EssaySummary, type InstitutionInvite, type PendingInvite, type PerformanceBreakdown, type ProgressEvolutionPoint, type QuestionProgressItem, type ReviewQueueResponse, type SimulationSummary, type StudyProgressSummary, type StudySchedule, type StudySession, type TeacherDashboard, type TopicMasteryEntry, type CoordinatorDashboard, type DirectorDashboard } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
 import { FirstStepsCard, NextStepPanel } from "@/components/dashboard/StudentGuide";
-import { diagnosticDismissed, firstSteps, firstStepsDone, nextSteps } from "@/lib/next-step";
+import { diagnosticDismissed, EMPTY_ONBOARDING, firstSteps, firstStepsDone, nextSteps, onboardingEvents, type NextStep, type OnboardingMemory } from "@/lib/next-step";
+import { trackEvent } from "@/lib/beta";
 import { formatCalendarDate, localDateKey } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -313,8 +314,39 @@ export function Dashboard() {
   const isBeginner = !loading && answeredQuestions === 0 && !simulations.some((item) => item.result) && !essays.length && !evolution.some((item) => item.studyMinutes > 0);
   function hideFirstSteps() {
     setFirstStepsHidden(true);
+    trackEvent('onboarding_skipped');
     try { window.localStorage.setItem('lumina:primeiros-passos-ocultos', '1'); } catch { /* vale só nesta visita */ }
   }
+  function selectNextStep(step: NextStep) {
+    trackEvent('next_step_clicked', { step: step.key, page: '/app' });
+  }
+  const mainStepKey = isStudent && !loading && !guideFailed ? steps[0]?.key : undefined;
+  const firstStepsKey = beginnerSteps.map((s) => `${s.key}:${s.done ? 1 : 0}`).join(',');
+
+  // Marcos do beta (docs/BETA_OBSERVABILIDADE.md): o próximo passo visto, uma vez por aba,
+  // e os primeiros passos sem repetir (guardados por aluno neste navegador).
+  useEffect(() => {
+    if (!mainStepKey) return;
+    const seen = `lumina:proximo-passo-visto:${mainStepKey}`;
+    try {
+      if (window.sessionStorage.getItem(seen)) return;
+      window.sessionStorage.setItem(seen, '1');
+    } catch { /* sem armazenamento: registra assim mesmo */ }
+    trackEvent('next_step_shown', { step: mainStepKey, page: '/app' });
+  }, [mainStepKey]);
+
+  useEffect(() => {
+    if (!isStudent || loading || !scheduleKnown || !user?.id) return;
+    const key = `lumina:primeiros-passos:${user.id}`;
+    let memory: OnboardingMemory = EMPTY_ONBOARDING;
+    try { memory = { ...EMPTY_ONBOARDING, ...JSON.parse(window.localStorage.getItem(key) ?? '{}') }; } catch { /* começa do zero */ }
+    const result = onboardingEvents(beginnerSteps, memory);
+    if (!result.events.length && result.memory === memory) return;
+    try { window.localStorage.setItem(key, JSON.stringify(result.memory)); } catch { /* vale só nesta visita */ }
+    for (const event of result.events) trackEvent(event.name, event.step ? { step: event.step, page: '/app' } : { page: '/app' });
+    // beginnerSteps muda a cada render; firstStepsKey resume o que importa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStudent, loading, scheduleKnown, user?.id, firstStepsKey]);
   const maxStudyMinutes = Math.max(1, ...evolution.map((item) => item.studyMinutes));
   const directorWeakestSubject = directorDashboard?.bySubject[0];
   const directorWeakestClass = directorDashboard?.classes.filter(item => item.submissionCount > 0).sort((a, b) => a.accuracy - b.accuracy)[0];
@@ -453,7 +485,7 @@ export function Dashboard() {
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-primary"><Sparkles className="h-3.5 w-3.5" />{panel?.title ?? 'Foco de hoje'}</span>
                 <h1 className="mt-5 max-w-2xl text-3xl font-semibold leading-tight sm:text-4xl">Olá, {user?.firstName || "estudante"}. {panel?.headline ?? ''}</h1>
                 {panel ? <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/55 sm:text-base">Seu acesso respeita o cargo e as permissões atribuídas em cada instituição e turma.</p> : null}
-                {isStudent ? <NextStepPanel steps={steps} loading={loading} failed={guideFailed} /> : null}
+                {isStudent ? <NextStepPanel steps={steps} loading={loading} failed={guideFailed} onSelect={selectNextStep} /> : null}
               </div>
               {panel ? <Link to={panel.to}><Button className="w-full sm:w-auto"><BookOpenCheck className="h-4 w-4" />{panel.action}<ArrowRight className="h-4 w-4" /></Button></Link> : null}
             </div>

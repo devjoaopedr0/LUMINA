@@ -177,6 +177,44 @@ export function firstStepsDone(steps: FirstStep[]): boolean {
   return steps.every((s) => s.done || s.optional);
 }
 
+/** O que já foi registrado dos primeiros passos deste aluno (guardado no navegador). */
+export interface OnboardingMemory {
+  started: boolean;
+  done: string[];
+  completed: boolean;
+}
+
+export const EMPTY_ONBOARDING: OnboardingMemory = { started: false, done: [], completed: false };
+
+/**
+ * Marcos do primeiro acesso a registrar agora, sem repetir: começou (a lista
+ * apareceu pela primeira vez), cada passo que ficou feito e a conclusão.
+ * Quem já tinha tudo feito na primeira visita não gera marco nenhum.
+ */
+export function onboardingEvents(steps: FirstStep[], memory: OnboardingMemory): { events: { name: 'onboarding_started' | 'onboarding_step' | 'onboarding_completed'; step?: string }[]; memory: OnboardingMemory } {
+  const allDone = firstStepsDone(steps);
+  if (!memory.started && allDone) return { events: [], memory };
+  const events: { name: 'onboarding_started' | 'onboarding_step' | 'onboarding_completed'; step?: string }[] = [];
+  const next: OnboardingMemory = { started: true, done: [...memory.done], completed: memory.completed };
+  if (!memory.started) {
+    events.push({ name: 'onboarding_started' });
+    // O que já estava feito ao começar não é avanço.
+    next.done = steps.filter((s) => s.done).map((s) => s.key);
+    return { events, memory: next };
+  }
+  for (const step of steps) {
+    if (step.done && !next.done.includes(step.key)) {
+      events.push({ name: 'onboarding_step', step: step.key });
+      next.done.push(step.key);
+    }
+  }
+  if (allDone && !memory.completed) {
+    events.push({ name: 'onboarding_completed' });
+    next.completed = true;
+  }
+  return { events, memory: next };
+}
+
 // O aluno que disse "agora não" ao diagnóstico não é perguntado de novo
 // para o mesmo cronograma neste navegador.
 const DIAGNOSTIC_DISMISSED_PREFIX = 'lumina:diagnostic-dismissed:';

@@ -57,7 +57,28 @@ export function newStudent(api: MockApi) {
     .on('GET', '/users/me/questions/progress', emptyPage)
     .on('GET', '/users/me/questions/review', emptyPage)
     .on('GET', '/users/me/error-notebook/summary', { total: 0, open: 0, mastered: 0, dueToday: 0, withoutReason: 0, bySubject: [], byTopic: [], byReason: [] })
-    .on('GET', '/users/me/review-queue', { generatedAt: now, due: { total: 0, topics: 0, errorNotebook: 0, flashcards: 0, items: [], truncated: false }, manual: { total: 0, items: [], truncated: false }, nextReviewAt: null });
+    .on('GET', '/users/me/review-queue', { generatedAt: now, due: { total: 0, topics: 0, errorNotebook: 0, flashcards: 0, items: [], truncated: false }, manual: { total: 0, items: [], truncated: false }, nextReviewAt: null })
+    .on('GET', '/users/me/topic-mastery', [])
+    .on('GET', '/exam-calendar/mine', [])
+    .on('POST', '/events', { ok: true });
+}
+
+/** Cronograma ativo, sem tarefa pendente hoje (o painel do aluno que já começou). */
+export function activeSchedule(over: Record<string, unknown> = {}) {
+  return {
+    id: '40000000-0000-4000-8000-000000000001',
+    userId: '00000000-0000-4000-8000-000000000001',
+    startDate: '2026-12-01T00:00:00.000Z',
+    endDate: '2027-11-01T00:00:00.000Z',
+    studyDays: [1, 2, 3, 4, 5],
+    dailyMinutes: 90,
+    objective: 'ENEM',
+    status: 'ACTIVE',
+    createdAt: now,
+    updatedAt: now,
+    scheduleSubjects: [],
+    ...over,
+  };
 }
 
 /** Banco de questões com uma questão de múltipla escolha (a correta é a B). */
