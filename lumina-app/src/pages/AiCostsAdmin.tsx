@@ -42,7 +42,7 @@ export function AiCostsAdmin() {
       <div className="mx-auto max-w-5xl">
         <Link to="/app" className="inline-flex items-center gap-1 text-sm font-semibold text-graphite-500 hover:text-graphite"><ArrowLeft className="h-4 w-4" />Voltar ao painel</Link>
         <h1 className="mt-4 text-2xl font-bold">Custo da IA</h1>
-        <p className="mt-1 text-sm text-graphite-500">Medido pelos tokens de cada chamada. Os preços e a cotação vêm da configuração do servidor.</p>
+        <p className="mt-1 text-sm text-graphite-500">Cada chamada grava o custo com o preço e a cotação do momento. As chamadas antigas são calculadas pela tabela atual (AI_MODEL_PRICES e AI_USD_BRL).</p>
 
         <div className="mt-5 flex gap-2" role="group" aria-label="Período">
           {PERIODS.map((d) => (
@@ -66,7 +66,9 @@ export function AiCostsAdmin() {
 
             {report.unpricedModels.length ? (
               <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                Sem preço cadastrado (contam como zero): {report.unpricedModels.join(', ')}. Acrescente em AI_MODEL_PRICES.
+                Sem preço cadastrado: {report.unpricedModels.join(', ')}.
+                {report.unknownCost?.calls ? ` ${report.unknownCost.calls.toLocaleString('pt-BR')} chamada(s), ${tokens(report.unknownCost.inputTokens)} de entrada e ${tokens(report.unknownCost.outputTokens)} de saída, ficaram fora dos totais.` : ' Esse uso fica fora dos totais.'}
+                {' '}Acrescente o preço em AI_MODEL_PRICES; as próximas chamadas gravam o custo.
               </p>
             ) : null}
 

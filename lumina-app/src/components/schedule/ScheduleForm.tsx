@@ -292,7 +292,7 @@ export function ScheduleForm({ subjects, existingSchedule, onCancel, onSuccess }
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {!editing && (
-        <ol className="flex items-center gap-2 text-xs font-semibold">
+        <ol className="flex flex-wrap items-center gap-2 text-xs font-semibold">
           {STEPS.map((label, index) => (
             <li key={label} className="flex items-center gap-2">
               <span
@@ -302,7 +302,7 @@ export function ScheduleForm({ subjects, existingSchedule, onCancel, onSuccess }
               >
                 {index + 1}
               </span>
-              <span className={index === step ? "text-graphite" : "text-graphite-400"}>{label}</span>
+              <span className={index === step ? "text-graphite" : "hidden text-graphite-400 sm:inline"}>{label}</span>
               {index < STEPS.length - 1 && <span className="mx-1 h-px w-6 bg-surface-line" />}
             </li>
           ))}

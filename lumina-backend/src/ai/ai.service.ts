@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
-import { currentAiUsage, readAnthropicUsage, readOpenAiUsage, type TokenUsage } from './ai-usage';
+import { callCostUsd, currentAiUsage, parseModelPrices, readAnthropicUsage, readOpenAiUsage, usdToBrlRate, type ModelPrice, type TokenUsage } from './ai-usage';
 import { ConfigService } from '@nestjs/config';
 import { SharedLimitsService } from '../common/shared-limits.service';
 import { AiChatMessageDto, AiChatRequestDto, AiChatResponseDto } from './ai.dto';
@@ -105,6 +105,8 @@ export class AiService {
   private readonly logger = new Logger(AiService.name);
   /** Instantes das chamadas do último minuto, por provedor:modelo. */
   private readonly recentCalls = new Map<string, number[]>();
+  /** Tabela de preços lida uma vez (AI_MODEL_PRICES só muda num novo deploy). */
+  private prices?: Record<string, ModelPrice>;
 
   constructor(
     private readonly config: ConfigService,
@@ -121,6 +123,7 @@ export class AiService {
   private recordUsage(provider: string, model: string, usage: TokenUsage | null, startedAt: number, empty = false): void {
     if (!this.prisma || !usage || this.config.get<string>('AI_USAGE_LOG') === 'off') return;
     const context = currentAiUsage();
+    this.prices ??= parseModelPrices(this.config.get<string>('AI_MODEL_PRICES'));
     void this.prisma.aiUsageEvent
       .create({
         data: {
@@ -131,6 +134,8 @@ export class AiService {
           ...usage,
           empty,
           durationMs: Math.max(0, Math.round(Date.now() - startedAt)),
+          costUsd: callCostUsd(model, usage, this.prices),
+          usdToBrl: usdToBrlRate(this.config.get<string>('AI_USD_BRL')),
         },
       })
       .catch((error: unknown) => this.logger.warn(`Nao foi possivel registrar o uso de IA: ${error instanceof Error ? error.message : String(error)}`));

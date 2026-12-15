@@ -25,6 +25,8 @@ const Interest = lazy(() => import("@/pages/Interest").then((m) => ({ default: m
 const TrialSignup = lazy(() => import("@/pages/TrialSignup").then((m) => ({ default: m.TrialSignup })));
 const TrialRequestsAdmin = lazy(() => import("@/pages/TrialRequestsAdmin").then((m) => ({ default: m.TrialRequestsAdmin })));
 const AiCostsAdmin = lazy(() => import("@/pages/AiCostsAdmin").then((m) => ({ default: m.AiCostsAdmin })));
+const BetaAdmin = lazy(() => import("@/pages/BetaAdmin").then((m) => ({ default: m.BetaAdmin })));
+const FeedbackButton = lazy(() => import("@/components/FeedbackButton").then((m) => ({ default: m.FeedbackButton })));
 const ExamBankAdmin = lazy(() => import("@/pages/ExamBankAdmin").then((m) => ({ default: m.ExamBankAdmin })));
 const ExamImport = lazy(() => import("@/pages/ExamImport").then((m) => ({ default: m.ExamImport })));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword").then((m) => ({ default: m.ResetPassword })));
@@ -83,6 +85,7 @@ function App() {
         <Route path="/app/grupos/denuncias" element={<ProtectedRoute><GroupReportsAdmin /></ProtectedRoute>} />
         <Route path="/app/testes" element={<ProtectedRoute><TrialRequestsAdmin /></ProtectedRoute>} />
         <Route path="/app/custos-ia" element={<ProtectedRoute><AiCostsAdmin /></ProtectedRoute>} />
+        <Route path="/app/beta" element={<ProtectedRoute><BetaAdmin /></ProtectedRoute>} />
         <Route path="/app/banco-multibancas" element={<ProtectedRoute><ExamBankAdmin /></ProtectedRoute>} />
         <Route path="/app/banco-multibancas/provas/:paperId" element={<ProtectedRoute><ExamImport /></ProtectedRoute>} />
         <Route path="/app/grupos/:id" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
@@ -224,6 +227,7 @@ function App() {
       </Suspense>
       <Suspense fallback={null}>
         <AiChatWidget />
+        <FeedbackButton />
       </Suspense>
       <GlobalNotificationBell />
       <RoomPresenceBar />

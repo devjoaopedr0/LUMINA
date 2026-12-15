@@ -15,6 +15,13 @@ export interface UsageRow {
   inputTokens: number;
   outputTokens: number;
   cachedTokens: number;
+  /** Chamadas que já gravaram o custo (preço e cotação do momento). */
+  storedCalls?: number;
+  /** Tokens só das chamadas sem custo gravado (as antigas); sem o campo, valem todos. */
+  uncosted?: { inputTokens: number; outputTokens: number; cachedTokens: number };
+  /** Soma do custo gravado nessas chamadas, em US$ e em R$. */
+  storedCostUsd?: number;
+  storedCostBrl?: number;
 }
 
 export interface UsageReport {
@@ -36,6 +43,8 @@ export interface UsageReport {
   /** Chamadas sem aluno: equipe, tarefas da plataforma e resumos em cache. */
   otherCostUsd: number;
   unpricedModels: string[];
+  /** Uso sem preço conhecido: fica fora dos totais, sem chutar um valor. */
+  unknownCost: { calls: number; inputTokens: number; outputTokens: number };
 }
 
 const round = (value: number, digits = 6) => Number(value.toFixed(digits));
@@ -64,10 +73,26 @@ export function buildUsageReport(input: {
   const totals = { calls: 0, emptyCalls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, costBrl: 0 };
   let otherCostUsd = 0;
 
+  const unknownCost = { calls: 0, inputTokens: 0, outputTokens: 0 };
+  let storedBrl = 0;
+  let storedUsd = 0;
+
   for (const row of rows) {
     const price = priceFor(row.model, prices);
-    if (!price) unpriced.add(row.model);
-    const cost = price ? costUsd(row, price) : 0;
+    // O custo gravado na chamada vale; as chamadas antigas (sem custo gravado)
+    // são calculadas pela tabela de hoje. Sem preço nenhum: fica à parte.
+    const rest = row.calls - Math.min(row.storedCalls ?? 0, row.calls);
+    const restTokens = row.uncosted ?? row;
+    const restCost = price && rest > 0 ? costUsd(restTokens, price) : 0;
+    if (!price && rest > 0) {
+      unpriced.add(row.model);
+      unknownCost.calls += rest;
+      unknownCost.inputTokens += restTokens.inputTokens;
+      unknownCost.outputTokens += restTokens.outputTokens;
+    }
+    const cost = (row.storedCostUsd ?? 0) + restCost;
+    storedUsd += row.storedCostUsd ?? 0;
+    storedBrl += row.storedCostBrl ?? 0;
 
     totals.calls += row.calls;
     totals.emptyCalls += row.emptyCalls;
@@ -100,8 +125,9 @@ export function buildUsageReport(input: {
   const average = costs.length ? studentCost / costs.length : 0;
   const median = costs.length ? (costs.length % 2 ? costs[(costs.length - 1) / 2] : (costs[costs.length / 2 - 1] + costs[costs.length / 2]) / 2) : 0;
 
+  // Em R$: o custo gravado usa a cotação de cada chamada; o resto, a de hoje.
+  totals.costBrl = round(storedBrl + (totals.costUsd - storedUsd) * usdToBrl);
   totals.costUsd = round(totals.costUsd);
-  totals.costBrl = round(totals.costUsd * usdToBrl);
 
   return {
     days,
@@ -122,5 +148,6 @@ export function buildUsageReport(input: {
     },
     otherCostUsd: round(otherCostUsd),
     unpricedModels: [...unpriced].sort(),
+    unknownCost,
   };
 }

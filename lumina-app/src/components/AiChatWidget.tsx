@@ -212,9 +212,9 @@ export function AiChatWidget() {
           </form>
         </section>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} aria-label="Abrir conversa com a LuminIA" className="group flex items-center gap-3 rounded-full bg-graphite p-2.5 pr-4 text-white shadow-xl shadow-graphite/25 transition hover:-translate-y-0.5 hover:shadow-2xl">
+        <button type="button" onClick={() => setOpen(true)} aria-label="Abrir conversa com a LuminIA" className="group flex items-center gap-3 rounded-full bg-graphite p-2 text-white sm:p-2.5 sm:pr-4 shadow-xl shadow-graphite/25 transition hover:-translate-y-0.5 hover:shadow-2xl">
           <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-primary text-graphite"><MessageCircle className="h-5 w-5" /><span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-graphite bg-success" /></span>
-          <span className="text-left"><span className="block text-sm font-semibold">Fale com a LuminIA</span><span className="block text-[10px] text-white/45">Assistente de estudos</span></span>
+          <span className="hidden text-left sm:block"><span className="block text-sm font-semibold">Fale com a LuminIA</span><span className="block text-[10px] text-white/45">Assistente de estudos</span></span>
         </button>
       )}
     </div>

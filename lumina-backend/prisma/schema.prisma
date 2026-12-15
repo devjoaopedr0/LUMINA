@@ -102,6 +102,9 @@ model User {
   levelingPlansCreated       LevelingPlan[]              @relation("LevelingPlanCreatedBy")
   whiteboardNotes            WhiteboardNote[]
   aiUsageEvents              AiUsageEvent[]
+  productEvents              ProductEvent[]
+  feedbacks                  Feedback[]                  @relation("FeedbackAuthor")
+  feedbacksHandled           Feedback[]                  @relation("FeedbackHandler")
   questionRevisions          QuestionRevision[]          @relation("QuestionRevisionAuthor")
   questionsReviewed          Question[]                  @relation("QuestionReviewedBy")
   questionContributions      QuestionContribution[]      @relation("QuestionContributionAuthor")
@@ -3623,6 +3626,10 @@ model AiUsageEvent {
   /// O provedor respondeu sem texto (os tokens foram cobrados mesmo assim).
   empty           Boolean  @default(false)
   durationMs      Int      @map("duration_ms")
+  /// Custo em US$ pela tabela de preços do momento da chamada; vazio quando o modelo não tinha preço.
+  costUsd         Float?   @map("cost_usd")
+  /// Cotação US$→R$ usada na hora da chamada.
+  usdToBrl        Float?   @map("usd_to_brl")
 
   @@index([createdAt])
   @@index([feature, createdAt])
@@ -3936,4 +3943,44 @@ enum QuestionRevisionAction {
   IMPORTED
 
   @@map("question_revision_action")
+}
+
+// ------------------------------------------------------------ Beta: eventos e feedback
+
+/// Marcos de uso do produto (docs/BETA_OBSERVABILIDADE.md). Só nomes da lista
+/// em product-events.ts, sem texto livre: servem ao funil de ativação.
+model ProductEvent {
+  id        BigInt   @id @default(autoincrement())
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId    String?  @map("user_id") @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(40)
+  /// Detalhe curto e sem dado pessoal (ex.: a tela de onde veio).
+  props     Json?
+
+  @@index([name, createdAt])
+  @@index([userId, createdAt])
+  @@map("product_events")
+}
+
+/// Opinião ou problema enviado pelo botão "Enviar feedback" do app.
+model Feedback {
+  id          String    @id @default(uuid()) @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId      String?   @map("user_id") @db.Uuid
+  user        User?     @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  /// BUG, IDEA, PRAISE ou OTHER.
+  kind        String    @db.VarChar(10)
+  message     String    @db.VarChar(2000)
+  /// Caminho da tela em que a pessoa estava (sem parâmetros).
+  page        String?   @db.VarChar(200)
+  /// NEW, READ ou DONE.
+  status      String    @default("NEW") @db.VarChar(10)
+  handledAt   DateTime? @map("handled_at") @db.Timestamptz(3)
+  handledById String?   @map("handled_by_id") @db.Uuid
+  handledBy   User?     @relation("FeedbackHandler", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("feedbacks")
 }
