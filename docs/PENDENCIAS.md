@@ -14,9 +14,9 @@ Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou
 | 1 | Monitoramento de erros no app e na API | Pendente | Conta no Sentry (ou similar) e a DSN |
 | 1 | Saúde separando o essencial do opcional | **Feito em 14/12**: `GET /health` continua público e só testa o banco; `GET /health/details` (só admin) mostra banco, IA, e-mail e armazenamento, cada um como essencial ou opcional | — |
 | 1 | Responsável e contato nos Termos; autorização dos pais para menores | Pendente | Decisão jurídica |
-| 2 | Primeiro acesso guiado e "Próximo passo" explicado no painel | **PR #77 aberto em 15/12**, com os marcos de uso e 4 jornadas no Playwright (28/28 ok); falta conferir no navegador com a conta de aluno | Entrar com a conta de aluno; aprovar o merge |
+| 2 | Primeiro acesso guiado e "Próximo passo" explicado no painel | **PR #77 aberto em 15/12**, conferido no navegador com a conta de aluno em 15/12; inclui feedback por e-mail e link do Discord (`VITE_DISCORD_INVITE_URL`) | Aprovar o merge; criar o convite do Discord |
 | 3 | Eventos de uso e painel de ativação e retenção | **Feito (PR #74)**, migration aplicada; tela `/app/beta` | Conferir com a conta de admin |
-| 3 | Feedback dentro do app, com lista no admin | **Feito (PR #74)** | Conferir com a conta de admin |
+| 3 | Feedback dentro do app | **Feito (PR #74)**; desde 15/12 vai por e-mail (`FEEDBACK_EMAIL_TO`) e não fica no banco (PR #77) | `FEEDBACK_EMAIL_TO` no deploy; ligar a caixa `contato@` (P2 item 7); aplicar a migration `20261215120000_feedback_por_email` depois do deploy |
 | 3 | Custo de IA: custo desconhecido à parte; preço e câmbio gravados por chamada | **Feito (PR #74)** | Preço do `gemini-3.5-flash` em `AI_MODEL_PRICES` |
 | 4 | Testes no navegador das jornadas do aluno (Playwright) | **Feito (PR #72)**; job `app-e2e` na CI | — |
 | 4 | Revisão das telas principais no celular; contexto e memória da LuminIA | Celular **feito (PR #76)**; LuminIA no PR #75 (aberto, CI verde, falta testar no navegador) | Testar a LuminIA logado; aprovar o merge do #75 |

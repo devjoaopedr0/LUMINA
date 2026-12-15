@@ -38,6 +38,27 @@ export class MailerService {
     });
   }
 
+  /**
+   * Feedback do botão "Enviar feedback", para a caixa da equipe (FEEDBACK_EMAIL_TO).
+   * Não fica no banco: responder o e-mail responde direto a quem mandou.
+   */
+  sendFeedbackEmail(to: string, input: { kind: string; message: string; page: string | null; author: { name: string | null; email: string; accountType: string } }): Promise<void> {
+    const who = input.author.name ? `${input.author.name} (${input.author.email})` : input.author.email;
+    const firstLine = input.message.split('\n')[0].slice(0, 80);
+    return this.emails.sendDirect('feedback', to, {
+      subject: `[Feedback · ${input.kind}] ${firstLine}`,
+      preheader: `De ${who}`,
+      title: `Feedback: ${input.kind}`,
+      paragraphs: input.message.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean),
+      facts: [
+        { label: 'De', value: who },
+        { label: 'Perfil', value: input.author.accountType },
+        { label: 'Tela', value: input.page ?? '—' },
+      ],
+      note: 'Responda este e-mail para falar direto com quem mandou.',
+    }, input.author.email);
+  }
+
   sendVerificationCodeEmail(to: string, code: string): Promise<void> {
     return this.emails.sendDirect('email_verification', to, {
       subject: 'Confirme seu e-mail na Lumina',

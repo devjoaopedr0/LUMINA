@@ -53,9 +53,6 @@ export const USER_LINKS: UserLink[] = [
   // Captura Inteligente: denúncias feitas pela pessoa; a moderação é da equipe do banco.
   { model: 'ContentReport', field: 'reporterId', onDelete: 'delete', exported: true },
   { model: 'ContentReport', field: 'resolvedById', onDelete: 'staff', exported: false },
-  // Beta: feedback enviado pela pessoa; quem tratou é da equipe.
-  { model: 'Feedback', field: 'userId', onDelete: 'delete', exported: true },
-  { model: 'Feedback', field: 'handledById', onDelete: 'staff', exported: false },
   { model: 'EmailMessage', field: 'userId', onDelete: 'delete', exported: false },
   { model: 'EmailPreference', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'EmailVerificationCode', field: 'userId', onDelete: 'delete', exported: false },

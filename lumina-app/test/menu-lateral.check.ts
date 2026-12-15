@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { discordInvite } from '../src/lib/discord.ts';
 import { canAccessPath, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle } from '../src/lib/navigation.ts';
 
 const turma = { to: '/app/turmas', onlyWithClasses: true };
@@ -85,4 +86,13 @@ assert.equal(can('/login', null), true);
 assert.equal(navSectionTitle('TEACHER'), 'Ensino');
 assert.equal(navSectionTitle('COORDINATOR'), 'Gestão');
 assert.equal(navSectionTitle('STUDENT_INSTITUTION'), 'Estudos');
+
+// Comunidade no Discord: só convite https do Discord aparece no menu.
+assert.equal(discordInvite('https://discord.gg/lumina'), 'https://discord.gg/lumina');
+assert.equal(discordInvite(' https://discord.com/invite/abc '), 'https://discord.com/invite/abc');
+assert.equal(discordInvite('http://discord.gg/lumina'), null);
+assert.equal(discordInvite('https://discord.gg.golpe.com/x'), null);
+assert.equal(discordInvite('javascript:alert(1)'), null);
+assert.equal(discordInvite(''), null);
+assert.equal(discordInvite(undefined), null);
 console.log('menu lateral: ok');

@@ -2,7 +2,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, storeHasClasses } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, MessagesSquare, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -12,6 +12,7 @@ import { getAccessToken } from "@/lib/auth";
 import { FirstStepsCard, NextStepPanel } from "@/components/dashboard/StudentGuide";
 import { diagnosticDismissed, EMPTY_ONBOARDING, firstSteps, firstStepsDone, nextSteps, onboardingEvents, type NextStep, type OnboardingMemory } from "@/lib/next-step";
 import { trackEvent } from "@/lib/beta";
+import { DISCORD_URL } from "@/lib/config";
 import { formatCalendarDate, localDateKey } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -50,7 +51,7 @@ const NAV_ITEMS = [
   { to: "/app/comparar", label: "Evolução", icon: TrendingUp },
   { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
   { to: "/app/custos-ia", label: "Custo da IA", icon: TrendingUp },
-  { to: "/app/beta", label: "Beta: uso e feedback", icon: ClipboardCheck },
+  { to: "/app/beta", label: "Beta: uso", icon: ClipboardCheck },
   { to: "/app/banco-multibancas", label: "Banco Multibancas", icon: Database },
   { to: "/app/grupos/denuncias", label: "Denúncias de grupos", icon: AlertTriangle },
   { to: "/app/plano", label: "Meu plano", icon: Crown },
@@ -116,6 +117,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-graphite">{initials.toUpperCase()}</span>
             <div className="min-w-0"><p className="truncate text-sm font-semibold">{user?.firstName || "Estudante"}</p><p className="truncate text-xs text-white/40">{user?.email}</p></div>
           </div>
+          {DISCORD_URL ? <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm text-white/55 transition hover:bg-white/10 hover:text-white"><MessagesSquare className="h-[18px] w-[18px]" />Comunidade no Discord</a> : null}
           <button type="button" onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm text-white/55 transition hover:bg-white/10 hover:text-white"><LogOut className="h-[18px] w-[18px]" />Sair da conta</button>
         </div>
       </aside>

@@ -1,4 +1,4 @@
-import { ForbiddenException, HttpException } from '@nestjs/common';
+import { ForbiddenException, HttpException, ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { activeInWeek, buildBetaMetrics, cleanEventProps, excludedDomains, FUNNEL_STEPS, type FunnelStep, isExcludedEmail, weekStartOf } from './beta-metrics';
 import { BetaController, FeedbackService, ProductEventsService } from './beta.module';
@@ -89,19 +89,31 @@ describe('eventos, feedback e acesso', () => {
     expect(blocked).not.toHaveBeenCalled();
   });
 
-  it('feedback tem limite por hora e guarda a tela sem parâmetros', async () => {
-    const create = vi.fn().mockResolvedValue({ id: 'f1' });
-    await new FeedbackService({ feedback: { create } } as never, allow()).create('u1', { kind: 'BUG', message: 'O botão não abre', page: '/app/simulados?id=9' });
-    expect(create.mock.calls[0][0].data).toEqual({ userId: 'u1', kind: 'BUG', message: 'O botão não abre', page: '/app/simulados' });
-    await expect(new FeedbackService({ feedback: { create } } as never, allow(false)).create('u1', { kind: 'IDEA', message: 'abc' })).rejects.toBeInstanceOf(HttpException);
+  const config = (to?: string) => ({ get: vi.fn(() => to) }) as never;
+  const student = { id: 'u1', email: 'aluna@gmail.com', accountType: 'STUDENT_INDEPENDENT', profile: { firstName: 'Ana', lastName: 'Souza' } } as never;
+
+  it('feedback vai por e-mail com a tela sem parâmetros e resposta para quem mandou', async () => {
+    const sendFeedbackEmail = vi.fn().mockResolvedValue(undefined);
+    const service = new FeedbackService({ sendFeedbackEmail } as never, config('equipe@lumina.com.br'), allow());
+    await expect(service.send(student, { kind: 'BUG', message: 'O botão não abre', page: '/app/simulados?id=9' })).resolves.toEqual({ sent: true });
+    expect(sendFeedbackEmail).toHaveBeenCalledWith('equipe@lumina.com.br', {
+      kind: 'Algo deu errado',
+      message: 'O botão não abre',
+      page: '/app/simulados',
+      author: { name: 'Ana Souza', email: 'aluna@gmail.com', accountType: 'STUDENT_INDEPENDENT' },
+    });
   });
 
-  it('lista de feedback e métricas só para ADMIN', () => {
-    const controller = new BetaController({} as never, { list: vi.fn() } as never, { metrics: vi.fn() } as never);
-    const student = { id: 'u1', accountType: 'STUDENT_INDEPENDENT' } as never;
-    expect(() => controller.listFeedback(student)).toThrow(ForbiddenException);
+  it('feedback sem caixa configurada, acima do limite ou com falha no envio avisa a pessoa', async () => {
+    const sendFeedbackEmail = vi.fn().mockRejectedValue(new Error('provedor fora'));
+    await expect(new FeedbackService({ sendFeedbackEmail } as never, config(''), allow()).send(student, { kind: 'IDEA', message: 'abc' })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(new FeedbackService({ sendFeedbackEmail } as never, config('x@y.com'), allow(false)).send(student, { kind: 'IDEA', message: 'abc' })).rejects.toBeInstanceOf(HttpException);
+    await expect(new FeedbackService({ sendFeedbackEmail } as never, config('x@y.com'), allow()).send(student, { kind: 'IDEA', message: 'abc' })).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('métricas só para ADMIN', () => {
+    const controller = new BetaController({} as never, {} as never, { metrics: vi.fn() } as never);
     expect(() => controller.betaMetrics(student)).toThrow(ForbiddenException);
-    expect(() => controller.setFeedbackStatus(student, 'x', { status: 'DONE' })).toThrow(ForbiddenException);
-    expect(() => controller.listFeedback({ id: 'adm', accountType: 'ADMIN' } as never)).not.toThrow();
+    expect(() => controller.betaMetrics({ id: 'adm', accountType: 'ADMIN' } as never)).not.toThrow();
   });
 });

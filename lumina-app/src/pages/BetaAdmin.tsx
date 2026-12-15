@@ -1,21 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
-import { ApiError, apiBetaMetrics, apiFeedbackList, apiSetFeedbackStatus } from '@/lib/api';
+import { ApiError, apiBetaMetrics } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
-import {
-  FEEDBACK_KIND_LABEL,
-  FEEDBACK_STATUS_LABEL,
-  hoursLabel,
-  percent,
-  type BetaMetrics,
-  type FeedbackList,
-  type FeedbackStatus,
-} from '@/lib/beta';
+import { hoursLabel, percent, type BetaMetrics } from '@/lib/beta';
 
 const PERIODS = [14, 30, 90];
-const STATUSES = Object.keys(FEEDBACK_STATUS_LABEL) as FeedbackStatus[];
 const WEEK_LABEL: Record<string, string> = { w1: 'Semana 1', w2: 'Semana 2', w4: 'Semana 4' };
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -124,85 +115,15 @@ function Metrics() {
   );
 }
 
-function Feedbacks() {
-  const [status, setStatus] = useState<FeedbackStatus>('NEW');
-  const [data, setData] = useState<FeedbackList | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    setError('');
-    apiFeedbackList(getAccessToken() ?? '', status)
-      .then(setData)
-      .catch((e) => setError(e instanceof ApiError ? e.message : 'Não foi possível carregar os feedbacks.'));
-  }, [status]);
-
-  useEffect(() => {
-    setData(null);
-    load();
-  }, [load]);
-
-  async function move(id: string, next: FeedbackStatus) {
-    setBusy(id);
-    try {
-      await apiSetFeedbackStatus(getAccessToken() ?? '', id, next);
-      load();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Não foi possível atualizar.');
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <section aria-labelledby="feedbacks" className="mt-10">
-      <h2 id="feedbacks" className="text-lg font-semibold">Feedbacks</h2>
-      <div className="mt-3 flex gap-2" role="group" aria-label="Situação">
-        {STATUSES.map((s) => (
-          <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)} className={`rounded-full px-3 py-1 text-sm font-semibold ${status === s ? 'bg-graphite text-white' : 'bg-white text-graphite-600 hover:bg-surface-line'}`}>
-            {FEEDBACK_STATUS_LABEL[s]}{data ? ` (${data.counts[s]})` : ''}
-          </button>
-        ))}
-      </div>
-
-      {error ? <p role="alert" className="mt-4 text-sm text-red-700">{error}</p> : null}
-      {!data && !error ? <p role="status" className="mt-4 flex items-center gap-2 text-sm text-graphite-500"><LoaderCircle className="h-4 w-4 animate-spin" />Carregando…</p> : null}
-      {data && !data.items.length ? <Card className="mt-4 bg-white text-sm text-graphite-500">Nenhum feedback aqui.</Card> : null}
-
-      <ul className="mt-4 space-y-3">
-        {data?.items.map((f) => (
-          <li key={f.id} className="rounded-xl bg-white p-4">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-graphite-500">
-              <span className="rounded-full bg-surface-card px-2 py-0.5 font-semibold text-graphite">{FEEDBACK_KIND_LABEL[f.kind]}</span>
-              <span>{new Date(f.createdAt).toLocaleString('pt-BR')}</span>
-              {f.page ? <span>em <code>{f.page}</code></span> : null}
-              <span>· {f.author ? `${f.author.name ?? 'Sem nome'} (${f.author.email})` : 'conta excluída'}</span>
-            </div>
-            <p className="mt-2 whitespace-pre-wrap text-sm">{f.message}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {STATUSES.filter((s) => s !== f.status).map((s) => (
-                <button key={s} type="button" disabled={busy === f.id} onClick={() => void move(f.id, s)} className="rounded-lg border border-surface-line px-2.5 py-1 text-xs font-semibold text-graphite-600 hover:bg-surface-card disabled:opacity-40">
-                  {s === 'NEW' ? 'Voltar para novos' : s === 'READ' ? 'Marcar como lido' : 'Marcar como resolvido'}
-                </button>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** (Admin) Beta fechado: ativação, retenção, marcos de uso e feedbacks dos alunos. */
+/** (Admin) Beta fechado: ativação, retenção e marcos de uso. O feedback chega por e-mail. */
 export function BetaAdmin() {
   return (
     <main className="min-h-screen bg-surface-card px-5 py-8 text-graphite sm:px-8">
       <div className="mx-auto max-w-5xl">
         <Link to="/app" className="inline-flex items-center gap-1 text-sm font-semibold text-graphite-500 hover:text-graphite"><ArrowLeft className="h-4 w-4" />Voltar ao painel</Link>
-        <h1 className="mt-4 text-2xl font-bold">Beta: uso e feedback</h1>
-        <p className="mt-1 text-sm text-graphite-500">Se os alunos estão usando, voltando e o que eles contam.</p>
+        <h1 className="mt-4 text-2xl font-bold">Beta: uso</h1>
+        <p className="mt-1 text-sm text-graphite-500">Se os alunos estão usando e voltando. O feedback deles chega por e-mail.</p>
         <div className="mt-6"><Metrics /></div>
-        <Feedbacks />
       </div>
     </main>
   );
