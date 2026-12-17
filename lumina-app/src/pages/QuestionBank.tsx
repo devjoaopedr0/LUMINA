@@ -33,6 +33,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
+import { studyTrackOption } from "@/lib/study-tracks";
 import {
   apiCreateQuestion,
   apiDeleteQuestion,
@@ -806,12 +807,17 @@ export function QuestionBank() {
   });
   const bankMatrix = useEnemMatrix();
   const skillInfo = skillFromMatrix(bankMatrix, skillFilter);
+  // Sem filtro vindo de link, o banco abre na prova da trilha do aluno (ENEM ou Fuvest).
+  const trackExam = !linkedSubjectId && !linkedTopicId && !linkedQuestionId && !searchParams.get("enemSkill")
+    ? studyTrackOption(user?.studyTrack)?.bankExam ?? ""
+    : "";
   const [filters, setFilters] = useState<QuestionFilters>({
     page: 1,
     limit: 10,
     sort: "newest",
     subjectId: linkedSubjectId || undefined,
     topicId: linkedTopicId || undefined,
+    exam: trackExam || undefined,
   });
   const [draft, setDraft] = useState({
     search: "",
@@ -819,7 +825,7 @@ export function QuestionBank() {
     subjectId: linkedSubjectId,
     topicId: linkedTopicId,
     difficulty: "",
-    examName: "",
+    examName: trackExam,
     year: "",
     type: "",
     boardId: "",

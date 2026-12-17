@@ -24,6 +24,7 @@ import {
   type Question,
 } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
+import { stemPreview } from "@/lib/question-text";
 import {
   paperLabel,
   parseAnswerKeyText,
@@ -430,7 +431,7 @@ function Duplicates({ onChanged }: { onChanged: () => void }) {
               <li key={q.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-surface-line p-2 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-graphite-500">{q.exam} {q.year ?? ''}{q.examNumber ? ` · nº ${q.examNumber}` : ''} · {STATUS_LABEL[q.status]} · {q._count.attempts} respostas · {new Date(q.createdAt).toLocaleDateString('pt-BR')}</p>
-                  <p className="line-clamp-2">{q.stem}</p>
+                  <p className="line-clamp-2">{stemPreview(q.stem)}</p>
                 </div>
                 <Button type="button" size="sm" variant="outline" onClick={() => keep(g, q.id)}>Manter esta</Button>
               </li>

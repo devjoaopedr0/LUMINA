@@ -35,6 +35,7 @@ import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { PasswordResetTokenRepository } from './password-reset-tokens.repository';
 import { CURRENT_TERMS_VERSION } from '../common/legal';
 
+import { normalizeStudyTrack } from '../users/study-tracks';
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -96,6 +97,8 @@ export class AuthService {
     if (accountType !== 'TEACHER' && dto.teacherSubject) {
       throw new BadRequestException('A matéria só pode ser informada em contas de professor.');
     }
+    // A trilha é do aluno: professor e instituição não escolhem.
+    const track = accountType === 'STUDENT_INDEPENDENT' && !dto.institution ? normalizeStudyTrack(dto.studyTrack, dto.studyTrackOther) : { studyTrack: null, studyTrackOther: null };
     if (isReservedTestEmail(dto.email) && !testAccountsAllowed({ NODE_ENV: this.configService.get<string>('NODE_ENV'), LUMINA_ALLOW_TEST_DATA: this.configService.get<string>('LUMINA_ALLOW_TEST_DATA') })) {
       throw new BadRequestException('Use um e-mail real para criar a conta.');
     }
@@ -122,6 +125,7 @@ export class AuthService {
           teacherSubject: dto.teacherSubject,
           accountType: dto.institution ? 'DIRECTOR' : accountType,
           termsVersion: CURRENT_TERMS_VERSION,
+          ...track,
         },
         tx,
       );

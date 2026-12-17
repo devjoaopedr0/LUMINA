@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 
 import { SISU_MODALITIES } from '../../cutoffs/sisu-modality';
+import { STUDY_TRACKS, type StudyTrack } from '../study-tracks';
 
 const emptyToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' && value.trim() === '' ? null : value;
@@ -86,6 +87,18 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(120)
   desiredCourse?: string | null;
+
+  /** Trilha de estudo (ENEM, FUVEST…, OUTRO). Vazio apaga. */
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsIn([...STUDY_TRACKS, null], { message: 'Escolha uma trilha da lista.' })
+  studyTrack?: StudyTrack | null;
+
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(80)
+  studyTrackOther?: string | null;
 
   @IsOptional()
   @Transform(emptyToNull)

@@ -64,6 +64,8 @@ export class UsersRepository {
       teacherSubject?: string;
       accountType: AccountType;
       termsVersion?: string;
+      studyTrack?: string | null;
+      studyTrackOther?: string | null;
     },
     db: Db = this.prisma,
   ): Promise<UserWithProfile> {
@@ -79,6 +81,7 @@ export class UsersRepository {
             firstName: data.firstName,
             lastName: data.lastName,
             username: data.username,
+            ...(data.studyTrack ? { studyTrack: data.studyTrack, studyTrackOther: data.studyTrackOther ?? null } : {}),
           },
         },
       },

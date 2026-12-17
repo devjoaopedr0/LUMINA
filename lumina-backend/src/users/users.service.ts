@@ -7,6 +7,7 @@ import { assertBirthDate } from '../common/date-rules';
 import { CURRENT_TERMS_VERSION } from '../common/legal';
 import { goalFromProfile } from '../schedules/schedule-goal';
 
+import { normalizeStudyTrack } from './study-tracks';
 @Injectable()
 export class UsersService {
   constructor(private readonly usersRepository: UsersRepository) {}
@@ -33,6 +34,10 @@ export class UsersService {
     if (dto.desiredCourse) data.desiredCourse = dto.desiredCourse.trim();
     if (dto.targetUniversity) data.targetUniversity = dto.targetUniversity.trim();
     if (dto.birthDate) data.birthDate = assertBirthDate(dto.birthDate);
+    if (dto.studyTrack !== undefined || dto.studyTrackOther !== undefined) {
+      const current = await this.usersRepository.findById(userId);
+      Object.assign(data, normalizeStudyTrack(dto.studyTrack !== undefined ? dto.studyTrack : current?.profile?.studyTrack, dto.studyTrackOther !== undefined ? dto.studyTrackOther : current?.profile?.studyTrackOther));
+    }
 
     try {
       const updated = await this.usersRepository.updateProfile(userId, data);
@@ -91,6 +96,8 @@ export class UsersService {
       preferredStudyPeriod: user.profile?.preferredStudyPeriod ?? null,
       studySessionMinutes: user.profile?.studySessionMinutes ?? null,
       weeklyStudyDays: user.profile?.weeklyStudyDays ?? null,
+      studyTrack: user.profile?.studyTrack ?? null,
+      studyTrackOther: user.profile?.studyTrackOther ?? null,
     });
   }
 }

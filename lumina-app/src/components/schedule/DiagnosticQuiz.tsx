@@ -10,6 +10,7 @@ import {
 } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
 
+import { AlternativeText, QuestionStem } from "@/components/question/QuestionStem";
 interface DiagnosticQuizProps {
   areas: StudyDiagnosticArea[];
   onClose: () => void;
@@ -95,7 +96,7 @@ export function DiagnosticQuiz({ areas, onClose, onFinished }: DiagnosticQuizPro
         {current ? (
           <>
             <p className="text-xs text-graphite-400">{current.question.subject} · {current.question.topic}</p>
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-graphite">{current.question.stem}</p>
+            <QuestionStem className="mt-2 text-sm" questionId={current.question.id} stem={current.question.stem} assets={current.question.assets} alternatives={current.question.alternatives} />
 
             <div className="mt-4 flex flex-col gap-2">
               {[...current.question.alternatives]
@@ -124,7 +125,7 @@ export function DiagnosticQuiz({ areas, onClose, onFinished }: DiagnosticQuizPro
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-graphite/5 text-xs font-semibold">
                         {String.fromCharCode(64 + alternative.position)}
                       </span>
-                      <span className="flex-1">{alternative.text}</span>
+                      <AlternativeText questionId={current.question.id} text={alternative.text} className="flex-1 text-sm leading-relaxed" />
                       {isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />}
                     </button>
                   );

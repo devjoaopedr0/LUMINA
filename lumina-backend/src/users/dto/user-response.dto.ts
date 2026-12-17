@@ -93,6 +93,14 @@ export class UserResponseDto {
   desiredCourse: string | null;
 
   @Expose()
+  @ApiProperty({ nullable: true, description: 'Trilha de estudo: ENEM, FUVEST, UNICAMP, UNESP, UERJ ou OUTRO.' })
+  studyTrack: string | null;
+
+  @Expose()
+  @ApiProperty({ nullable: true })
+  studyTrackOther: string | null;
+
+  @Expose()
   @ApiProperty({ nullable: true })
   targetUniversity: string | null;
 

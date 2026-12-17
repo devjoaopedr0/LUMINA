@@ -37,6 +37,9 @@ export interface ApiUser {
   preferredStudyPeriod: string | null;
   studySessionMinutes: number | null;
   weeklyStudyDays: number | null;
+  /** Trilha escolhida no cadastro (lib/study-tracks.ts). */
+  studyTrack?: import("@/lib/study-tracks").StudyTrack | null;
+  studyTrackOther?: string | null;
   teacherSubject: string | null;
   /** Versão dos Termos aceita; null = nunca aceitou (ex.: cadastro pelo Google). */
   termsVersion: string | null;
@@ -462,6 +465,8 @@ export function apiRegister(payload: {
   email: string;
   password: string;
   teacherSubject?: string;
+  studyTrack?: import("@/lib/study-tracks").StudyTrack;
+  studyTrackOther?: string;
   acceptTerms: true;
 }): Promise<AuthResponse> {
   return request("/auth/register", { method: "POST", body: JSON.stringify(payload) });
@@ -552,6 +557,8 @@ export interface UpdateProfilePayload {
   preferredStudyPeriod?: string | null;
   studySessionMinutes?: number | null;
   weeklyStudyDays?: number | null;
+  studyTrack?: import("@/lib/study-tracks").StudyTrack | null;
+  studyTrackOther?: string | null;
 }
 
 export function apiUpdateProfile(
@@ -903,7 +910,7 @@ export const apiSetWorkspaceRolePermissions = (token: string, workspaceId: strin
 export interface SimulationClass { id: string; name: string; joinCode: string | null; isTeacher: boolean }
 export type AssessmentType = 'ACTIVITY' | 'LIST' | 'TEST' | 'SIMULATION' | 'ADAPTIVE';
 export interface SimulationSummary { id: string; title: string; createdAt: string; assessmentType: AssessmentType; dueAt: string | null; durationMinutes: number | null; isRealExam: boolean; enemDay?: number | null; className: string | null; questionCount: number; result: { correct: number; total: number; submittedAt: string } | null }
-export interface SimulationItem { id: string; position: number; stem: string; subject: string; area: string | null; alternatives: { position: number; text: string }[]; correctPosition?: number }
+export interface SimulationItem { id: string; questionId?: string | null; position: number; stem: string; subject: string; area: string | null; alternatives: { position: number; text: string }[]; correctPosition?: number }
 export interface Simulation { id: string; title: string; createdAt: string; assessmentType: AssessmentType; dueAt: string | null; durationMinutes: number | null; isRealExam: boolean; enemDay?: number | null; className: string | null; sheetVersion: number; answerSheetTemplateId: string | null; items: SimulationItem[] }
 /** Nota estilo TRI de um simulado, por área do ENEM. É uma aproximação: o
  *  modelo é o da prova, mas os parâmetros das questões vêm da dificuldade

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, FileText, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { getAccessToken } from '@/lib/auth';
 import { useAuth } from '@/contexts/AuthContext';
+import { stemPreview } from "@/lib/question-text";
 import {
   ApiError,
   apiCreateExamVersions,
@@ -191,7 +192,7 @@ export function ExamGeneratorPage() {
                 <li key={q.id} className="flex items-start gap-3 py-2">
                   <span className="w-6 shrink-0 text-right tabular-nums text-graphite-500">{i + 1}.</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block">{q.stem}</span>
+                    <span className="block">{stemPreview(q.stem)}</span>
                     <span className="block text-xs text-graphite-500">{q.subject} · {q.topic} · {DIFF_LABEL[q.difficulty]}{q.enemSkill ? ` · ${q.enemSkill}` : ''} · {q.exam}{q.year ? ` ${q.year}` : ''}</span>
                   </span>
                   <button type="button" aria-label={`Tirar a questão ${i + 1}`} onClick={() => setPreview({ ...preview, questions: preview.questions.filter((x) => x.id !== q.id) })} className="rounded-full p-1 text-graphite-400 hover:text-red-700"><Trash2 size={14} /></button>

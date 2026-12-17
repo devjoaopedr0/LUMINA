@@ -4,6 +4,8 @@ import { getAccessToken } from '@/lib/auth';
 import { addTime, clearTimes, loadTimes, mostVisible, saveTimes, withTimes, type QuestionTimes } from '@/lib/question-timer';
 import { ExamStrategyCard } from '@/components/simulations/ExamStrategyCard';
 import { useAuth } from '@/contexts/AuthContext';
+import { AlternativeText, QuestionStem } from "@/components/question/QuestionStem";
+import { stemPreview } from "@/lib/question-text";
 import {
   apiCreateQuestion,
   apiCreateSimulation,
@@ -421,11 +423,12 @@ export function Simulations() {
         {/* Print version: questions grouped by area if available */}
         {simulation.items.map(item => <section key={item.id} data-question-position={item.position} className="mb-7 break-inside-avoid rounded-xl border bg-white p-5">
           <div className="flex items-baseline justify-between mb-2">
-            <h3 className="font-semibold">{item.position}. {item.stem}</h3>
+            <h3 className="font-semibold">Questão {item.position}</h3>
             {item.area && <span className="px-2 py-0.5 rounded bg-surface-card text-xs text-graphite-500">{item.area}</span>}
           </div>
           <p className="mb-3 text-xs text-graphite-400">{item.subject}</p>
-          {item.alternatives.map(a => <p key={a.position} className="py-1">{String.fromCharCode(64 + a.position)}) {a.text}</p>)}
+          <QuestionStem className="mb-2" questionId={item.questionId ?? item.id} stem={item.stem} alternatives={item.alternatives} />
+          {item.alternatives.map(a => <p key={a.position} className="flex gap-1 py-1"><span>{String.fromCharCode(64 + a.position)})</span><AlternativeText questionId={item.questionId ?? item.id} text={a.text} /></p>)}
         </section>)}
 
         {/* Answering interface */}
@@ -709,7 +712,7 @@ export function Simulations() {
                       <button type="button" disabled={busy} onClick={() => void selectAutomatically()} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50">Selecionar automaticamente</button>
                       <span className="text-xs text-graphite-400">Escolhe as {desiredCount} primeiras questões do filtro atual — dá pra ajustar marcando/desmarcando abaixo.</span>
                     </div>
-                    <div className="space-y-2">{questions.map(q => <label key={q.id} className="flex cursor-pointer gap-3 rounded-lg border p-3"><input type="checkbox" checked={selected.includes(q.id)} onChange={() => toggle(q.id)} /><span><strong>{q.subject}</strong>{q.topic ? ` · ${q.topic}` : ''}{q.exam ? ` · ${q.exam}` : ''}{q.year ? ` (${q.year})` : ''} · {q.stem.slice(0, 240)}</span></label>)}</div>
+                    <div className="space-y-2">{questions.map(q => <label key={q.id} className="flex cursor-pointer gap-3 rounded-lg border p-3"><input type="checkbox" checked={selected.includes(q.id)} onChange={() => toggle(q.id)} /><span><strong>{q.subject}</strong>{q.topic ? ` · ${q.topic}` : ''}{q.exam ? ` · ${q.exam}` : ''}{q.year ? ` (${q.year})` : ''} · {stemPreview(q.stem, 240)}</span></label>)}</div>
                     {questions.length === 0 && <p className="my-3 text-sm text-graphite-400">Nenhuma questão disponível para esse filtro ainda.</p>}
                     <div className="my-4 flex items-center gap-3"><button disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded border px-3 py-1">Anterior</button><span>Página {page} de {totalPages}</span><button disabled={page >= totalPages} onClick={() => setPage(page + 1)} className="rounded border px-3 py-1">Próxima</button></div>
 

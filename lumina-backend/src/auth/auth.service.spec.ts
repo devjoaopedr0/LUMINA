@@ -172,6 +172,22 @@ describe('AuthService', () => {
       expect(storedHash).not.toBe(sentCode);
     });
 
+    it('guarda a trilha do aluno; o texto de "outro" só vale em OUTRO; professor não tem trilha', async () => {
+      usersRepository.findByEmail.mockResolvedValue(null);
+      usersRepository.findByUsername.mockResolvedValue(null);
+      usersRepository.createWithProfile.mockResolvedValue(baseUser);
+      usersRepository.findById.mockResolvedValue(baseUser);
+
+      await service.register({ ...registerDto, studyTrack: 'FUVEST', studyTrackOther: 'ignorado' });
+      expect(usersRepository.createWithProfile).toHaveBeenLastCalledWith(expect.objectContaining({ studyTrack: 'FUVEST', studyTrackOther: null }), expect.anything());
+
+      await service.register({ ...registerDto, studyTrack: 'OUTRO', studyTrackOther: '  ESA \n 2027 ' });
+      expect(usersRepository.createWithProfile).toHaveBeenLastCalledWith(expect.objectContaining({ studyTrack: 'OUTRO', studyTrackOther: 'ESA 2027' }), expect.anything());
+
+      await service.register({ ...registerDto, accountType: 'TEACHER', teacherSubject: 'Física', studyTrack: 'ENEM' });
+      expect(usersRepository.createWithProfile).toHaveBeenLastCalledWith(expect.objectContaining({ studyTrack: null }), expect.anything());
+    });
+
     it('lança ConflictException se o e-mail já está cadastrado', async () => {
       usersRepository.findByEmail.mockResolvedValue(baseUser);
 

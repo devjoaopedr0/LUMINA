@@ -422,6 +422,10 @@ model UserProfile {
   preferredStudyPeriod String?   @map("preferred_study_period") @db.VarChar(20)
   studySessionMinutes  Int?      @map("study_session_minutes")
   weeklyStudyDays      Int?      @map("weekly_study_days")
+  /// Trilha escolhida no cadastro (ENEM, FUVEST, UNICAMP, UNESP, UERJ ou OUTRO; src/users/study-tracks.ts).
+  studyTrack           String?   @map("study_track") @db.VarChar(20)
+  /// Nome digitado quando a trilha é OUTRO (vestibular ou concurso que a Lumina ainda não atende).
+  studyTrackOther      String?   @map("study_track_other") @db.VarChar(80)
   createdAt            DateTime  @default(now()) @map("created_at")
   updatedAt            DateTime  @updatedAt @map("updated_at")
   user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)

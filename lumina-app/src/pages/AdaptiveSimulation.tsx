@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getAccessToken } from '@/lib/auth';
 import { useAuth } from '@/contexts/AuthContext';
+import { AlternativeText, QuestionStem } from "@/components/question/QuestionStem";
 import {
   apiAdaptiveAbandon,
   apiAdaptiveAnswer,
@@ -187,13 +188,13 @@ export function AdaptiveSimulation() {
                 <span className="px-2 py-0.5 rounded bg-surface-card text-xs text-graphite-500">{question.skill}</span>
                 {question.subSkill && <span className="px-2 py-0.5 rounded bg-surface-card text-xs text-graphite-500">{question.subSkill}</span>}
               </div>
-              <p className="mb-4 text-lg">{question.stem}</p>
+              <QuestionStem className="mb-4 text-lg" questionId={question.questionId} stem={question.stem} alternatives={question.alternatives} />
               <div className="space-y-2">
                 {question.alternatives.map(a => (
                   <label key={a.position} className="flex cursor-pointer gap-3 rounded-lg border p-3 hover:bg-surface-card">
                     <input type="radio" name={`answer-${question.questionId}`} checked={answers[question.questionId] === a.position} onChange={() => setAnswers({ ...answers, [question.questionId]: a.position })} />
                     <span className="font-medium">{String.fromCharCode(64 + a.position)}</span>
-                    <span>{a.text}</span>
+                    <AlternativeText questionId={question.questionId} text={a.text} />
                   </label>
                 ))}
               </div>

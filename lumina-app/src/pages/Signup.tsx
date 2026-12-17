@@ -20,6 +20,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/api";
 import { EMAIL_PATTERN } from "@/lib/utils";
 
+import { StudyTrackPicker } from "@/components/StudyTrackPicker";
+import type { StudyTrack } from "@/lib/study-tracks";
 type AccountType = "aluno" | "professor" | "instituicao";
 
 const ACCOUNT_TYPES: {
@@ -56,6 +58,8 @@ export function Signup() {
 
   const [firstName, setFirstName] = useState("");
   const [teacherSubject, setTeacherSubject] = useState("");
+  const [studyTrack, setStudyTrack] = useState<StudyTrack | null>(null);
+  const [studyTrackOther, setStudyTrackOther] = useState("");
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -105,6 +109,9 @@ export function Signup() {
     if (accountType === 'professor' && !TEACHER_SUBJECTS.includes(teacherSubject)) {
       setError('Escolha sua matéria antes de criar a conta.'); return;
     }
+    if (accountType === 'aluno' && !studyTrack) {
+      setError('Escolha o vestibular que você quer trilhar agora.'); return;
+    }
 
     if (!acceptTerms) {
       setError('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.'); return;
@@ -135,6 +142,7 @@ export function Signup() {
             acceptTerms: true,
             accountType: accountType === 'professor' ? 'TEACHER' : 'STUDENT_INDEPENDENT',
             ...(accountType === 'professor' ? { teacherSubject } : {}),
+            ...(accountType === 'aluno' && studyTrack ? { studyTrack, ...(studyTrack === 'OUTRO' && studyTrackOther.trim() ? { studyTrackOther: studyTrackOther.trim() } : {}) } : {}),
           });
       // Conta recém-criada nasce com e-mail não verificado: segue para a tela
       // de confirmação (código de 6 dígitos). Quem já tem e-mail verificado
@@ -210,6 +218,7 @@ export function Signup() {
       {accountType === 'aluno' ? <GoogleSignIn label="Criar conta com Google" /> : null}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {accountType === 'aluno' ? <StudyTrackPicker idPrefix="cadastro" value={studyTrack} other={studyTrackOther} onChange={setStudyTrack} onOtherChange={setStudyTrackOther} /> : null}
         {accountType === 'professor' ? <div><label htmlFor="teacher-subject" className="mb-1.5 block text-sm font-medium text-graphite">Matéria que você leciona</label><select id="teacher-subject" required value={teacherSubject} onChange={event => setTeacherSubject(event.target.value)} className="w-full rounded-xl border border-surface-line bg-white p-3"><option value="">Escolha sua matéria</option>{TEACHER_SUBJECTS.map(subject => <option key={subject} value={subject}>{subject}</option>)}</select><p className="mt-2 text-xs text-graphite-500">Suas questões ficarão no seu espaço pessoal até serem revisadas para publicação.</p></div> : null}
         {isInstitution ? (
           <section aria-label="Dados da instituição" className="space-y-4 rounded-2xl border border-surface-line bg-surface-card p-4">

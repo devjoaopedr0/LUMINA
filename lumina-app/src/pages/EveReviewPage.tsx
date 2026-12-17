@@ -12,6 +12,7 @@ import { countdownLabel, isOngoing, nextExam, type StudentExam } from '@/lib/exa
 import type { Formula, Repertoire } from '@/lib/notebooks';
 import { localDateKey } from '@/lib/utils';
 
+import { stemPreview } from "@/lib/question-text";
 const token = () => getAccessToken() ?? '';
 const EXAM_KEY = 'lumina:vespera:prova';
 
@@ -158,7 +159,7 @@ export function EveReviewPage() {
                     {picked.errors.map((e) => (
                       <li key={e.questionId} className="py-3">
                         <p className="text-xs font-semibold uppercase tracking-wide text-graphite-500">{e.subject} · {e.topic}{e.wrongAttempts > 1 ? ` · errou ${e.wrongAttempts} vezes` : ''}</p>
-                        <p className="mt-1 line-clamp-3 text-sm">{e.stem}</p>
+                        <p className="mt-1 line-clamp-3 text-sm">{stemPreview(e.stem)}</p>
                         <p className="mt-1 text-xs text-graphite-500">Motivo: {rotuloMotivo(e.reason)}{e.notes ? ` · Sua anotação: ${e.notes}` : ''}</p>
                       </li>
                     ))}

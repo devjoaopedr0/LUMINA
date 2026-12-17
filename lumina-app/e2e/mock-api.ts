@@ -57,6 +57,9 @@ export function makeUser(over: Partial<ApiUserLike> = {}): ApiUserLike {
     preferredStudyPeriod: null,
     studySessionMinutes: null,
     weeklyStudyDays: null,
+    // Trilha já escolhida: o cartão "Escolha sua trilha" só aparece no teste dele.
+    studyTrack: 'ENEM',
+    studyTrackOther: null,
     teacherSubject: null,
     termsVersion: '2026-12',
     termsAcceptedAt: '2026-12-01T12:00:00.000Z',

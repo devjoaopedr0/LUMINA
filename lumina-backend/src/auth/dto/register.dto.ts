@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { STUDY_TRACKS, type StudyTrack } from '../../users/study-tracks';
 import {
   Equals,
   IsEmail,
@@ -36,6 +37,17 @@ export class RegisterDto {
   @IsString()
   @IsIn(['Língua Portuguesa', 'Literatura', 'Redação', 'Matemática', 'Física', 'Química', 'Biologia', 'História', 'Geografia', 'Filosofia', 'Sociologia', 'Inglês', 'Espanhol'])
   teacherSubject?: string;
+  @ApiProperty({ required: false, enum: STUDY_TRACKS, description: 'Trilha de estudo (só aluno): o vestibular que quer trilhar agora.' })
+  @IsOptional()
+  @IsIn(STUDY_TRACKS, { message: 'Escolha uma trilha da lista.' })
+  studyTrack?: StudyTrack;
+
+  @ApiProperty({ required: false, description: 'Nome do vestibular ou concurso quando a trilha é OUTRO.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80, { message: 'Use até 80 caracteres.' })
+  studyTrackOther?: string;
+
   @ApiProperty({ example: 'Maria Silva', description: 'Nome do usuário' })
   @IsString({ message: 'first_name deve ser um texto.' })
   @MinLength(2, { message: 'first_name deve ter pelo menos 2 caracteres.' })

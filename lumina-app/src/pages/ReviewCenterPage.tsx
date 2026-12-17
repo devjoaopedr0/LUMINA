@@ -31,6 +31,8 @@ import {
   type ReviewQueueResponse,
 } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
+import { QuestionStem } from "@/components/question/QuestionStem";
+import { stemPreview } from "@/lib/question-text";
 import {
   CLASSE_DIFICULDADE,
   ROTULO_DIFICULDADE,
@@ -171,8 +173,8 @@ function ReviewItemCard({ item, agora, aoResponder, aoAtualizar }: ReviewItemCar
 
       <p className="mt-3 text-sm text-graphite-500">{detalheDoItem(item)}</p>
       {item.stem && (
-        <p className="mt-4 line-clamp-2 whitespace-pre-line text-[15px] leading-relaxed text-graphite">
-          {item.stem}
+        <p className="mt-4 line-clamp-2 text-[15px] leading-relaxed text-graphite">
+          {stemPreview(item.stem)}
         </p>
       )}
 
@@ -239,9 +241,7 @@ function ReviewItemCard({ item, agora, aoResponder, aoAtualizar }: ReviewItemCar
         <div className="mt-5 border-t border-surface-line pt-5">
           {questao ? (
             <>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-graphite">
-                {questao.stem}
-              </p>
+              <QuestionStem className="text-sm" questionId={questao.id} stem={questao.stem} assets={questao.assets} alternatives={questao.alternatives} />
               <QuestionResolution
                 questionId={questao.id}
                 alternatives={questao.alternatives}

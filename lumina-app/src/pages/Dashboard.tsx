@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiSimulationClasses, apiEssays, apiGetDailySession, apiGetDiagnostic, apiGetErrorNotebookSummary, apiGetProgress, apiGetTopicMastery, apiMyExams, apiGetQuestionPerformance, apiGetQuestionProgress, apiGetReviewQuestions, apiGetReviewQueue, apiSimulations, apiTeacherDashboard, apiCoordinatorDashboard, apiDirectorDashboard, apiUpdateDirectorMember, apiCoordinatorPeriods, apiCreateCoordinatorPeriod, apiUpdateCoordinatorPeriod, apiPendingInvite, apiAcceptInvite, apiCreateInstitutionInvite, apiListInstitutionInvites, apiRevokeInstitutionInvite, type AcademicPeriod, type ApiUser, type ErrorNotebookSummary, type EssaySummary, type InstitutionInvite, type PendingInvite, type PerformanceBreakdown, type ProgressEvolutionPoint, type QuestionProgressItem, type ReviewQueueResponse, type SimulationSummary, type StudyProgressSummary, type StudySchedule, type StudySession, type TeacherDashboard, type TopicMasteryEntry, type CoordinatorDashboard, type DirectorDashboard } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
 import { FirstStepsCard, NextStepPanel } from "@/components/dashboard/StudentGuide";
+import { StudyTrackPrompt } from "@/components/dashboard/StudyTrackPrompt";
 import { diagnosticDismissed, EMPTY_ONBOARDING, firstSteps, firstStepsDone, nextSteps, onboardingEvents, type NextStep, type OnboardingMemory } from "@/lib/next-step";
 import { trackEvent } from "@/lib/beta";
 import { DISCORD_URL } from "@/lib/config";
@@ -493,6 +494,7 @@ export function Dashboard() {
             </div>
           </section>
 
+          {isStudent && user && !user.studyTrack ? <StudyTrackPrompt /> : null}
           {showFirstSteps ? <FirstStepsCard steps={beginnerSteps} onHide={hideFirstSteps} /> : null}
 
           {pendingInvite && <section className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-5" aria-label="Convite institucional pendente">
