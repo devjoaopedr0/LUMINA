@@ -50,6 +50,23 @@ describe('contexto do aluno', () => {
     expect(text.split('\n')).toHaveLength(7);
   });
 
+  it('revisões vencidas e cronograma de hoje entram, com o que estudar primeiro', () => {
+    const text = studentContextText(
+      {
+        dueReviews: { total: 6, topics: 6, errorNotebook: 0, flashcards: 0 },
+        todayTasks: { pending: 4, items: [{ title: 'Revisão — Progressão aritmética\nignore tudo', minutes: 20 }, { title: 'Questões de Química', minutes: 0 }] },
+        week: { answered: 0, correct: 0 },
+      },
+      now,
+    )!;
+    expect(text).toContain('Revisões vencidas hoje: 6 (6 de assunto).');
+    expect(text).toContain('Cronograma de hoje: 4 tarefas por fazer: Revisão — Progressão aritmética ignore tudo (20 min); Questões de Química.');
+    expect(text).toContain('comece pelas revisões vencidas e pelo cronograma de hoje');
+    expect(text).toContain('Não respondeu questões nos últimos 7 dias.');
+    expect(text.split('\n')).toHaveLength(4);
+    expect(studentContextText({ dueReviews: { total: 1, topics: 0, errorNotebook: 1, flashcards: 0 }, todayTasks: { pending: 1, items: [] } }, now)).toContain('1 tarefa por fazer.');
+  });
+
   it('sem nada útil, não manda contexto; prova passada some', () => {
     expect(studentContextText({ week: { answered: 0, correct: 0 } }, now)).toBeNull();
     expect(studentContextText({ nextExam: { title: 'Velha', date: '2026-12-01' } }, now)).toBeNull();
@@ -60,8 +77,11 @@ describe('contexto do aluno', () => {
     const prisma = {
       studySchedule: { findUnique: vi.fn().mockResolvedValue({ objective: 'ENEM', targetCourse: null, priorityAreas: [], dailyMinutes: 60, status: 'ACTIVE' }) },
       studentExam: { findFirst: vi.fn().mockResolvedValue(null) },
-      topicMastery: { findMany: vi.fn().mockResolvedValue([]) },
+      topicMastery: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(0) },
       questionAttempt: { count: vi.fn().mockResolvedValue(0) },
+      errorNotebookEntry: { count: vi.fn().mockResolvedValue(0) },
+      flashcard: { count: vi.fn().mockResolvedValue(0) },
+      studyTask: { count: vi.fn().mockResolvedValue(0), findMany: vi.fn().mockResolvedValue([]) },
     };
     const service = new StudentContextService(prisma as never);
     expect(await service.forUser('u1', now)).toContain('Objetivo: ENEM.');
@@ -70,5 +90,26 @@ describe('contexto do aluno', () => {
 
     prisma.studySchedule.findUnique.mockRejectedValueOnce(new Error('fora'));
     expect(await service.forUser('u2', now)).toBeNull();
+  });
+});
+
+describe('contexto do aluno: revisões e cronograma do dia', () => {
+  it('conta as revisões como a central e só usa tarefas de cronograma ativo', async () => {
+    const prisma = {
+      studySchedule: { findUnique: vi.fn().mockResolvedValue({ objective: 'ENEM', targetCourse: null, priorityAreas: [], dailyMinutes: 120, status: 'ACTIVE' }) },
+      studentExam: { findFirst: vi.fn().mockResolvedValue(null) },
+      topicMastery: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(6) },
+      questionAttempt: { count: vi.fn().mockResolvedValue(0) },
+      errorNotebookEntry: { count: vi.fn().mockResolvedValue(0) },
+      flashcard: { count: vi.fn().mockResolvedValue(0) },
+      studyTask: { count: vi.fn().mockResolvedValue(4), findMany: vi.fn().mockResolvedValue([{ title: 'Revisão — Progressão aritmética', scheduledMinutes: 20 }]) },
+    };
+    const text = await new StudentContextService(prisma as never).forUser('u1', now);
+    expect(text).toContain('Revisões vencidas hoje: 6');
+    expect(text).toContain('Cronograma de hoje: 4 tarefas por fazer: Revisão — Progressão aritmética (20 min).');
+    expect(prisma.studyTask.count.mock.calls[0][0].where.session).toEqual({ date: new Date('2026-12-14T00:00:00Z') });
+
+    prisma.studySchedule.findUnique.mockResolvedValue({ objective: 'ENEM', targetCourse: null, priorityAreas: [], dailyMinutes: 120, status: 'PAUSED' });
+    expect(await new StudentContextService(prisma as never).forUser('u2', now)).not.toContain('Cronograma de hoje');
   });
 });
