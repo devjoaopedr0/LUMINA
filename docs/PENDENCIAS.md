@@ -19,7 +19,7 @@ Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou
 | 3 | Feedback dentro do app | **Feito (PR #74)**; desde 15/12 vai por e-mail (`FEEDBACK_EMAIL_TO`) e não fica no banco (PR #77) | `FEEDBACK_EMAIL_TO` no deploy; ligar a caixa `contato@` (P2 item 7); aplicar a migration `20261215120000_feedback_por_email` depois do deploy |
 | 3 | Custo de IA: custo desconhecido à parte; preço e câmbio gravados por chamada | **Feito (PR #74)** | Preço do `gemini-3.5-flash` em `AI_MODEL_PRICES` |
 | 4 | Testes no navegador das jornadas do aluno (Playwright) | **Feito (PR #72)**; job `app-e2e` na CI | — |
-| 4 | Revisão das telas principais no celular; contexto e memória da LuminIA | Celular **feito (PR #76)**; LuminIA no PR #75, testada no navegador em 16/12 (histórico, memória da aba e contexto com revisões vencidas e cronograma do dia) | Aprovar o merge do #75 |
+| 4 | Revisão das telas principais no celular; contexto e memória da LuminIA | Celular **feito (PR #76)**; LuminIA **mergeada na `main` em 16/12 (PR #75)**: histórico, memória da aba e contexto com revisões vencidas e cronograma do dia | — |
 | 5 | Documentação de liberação: variáveis, deploy, checklist | **Feito (PR #76)**: `docs/BETA_LIBERACAO.md` | — |
 
 ## P1 — Configuração
