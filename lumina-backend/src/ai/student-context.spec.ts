@@ -53,18 +53,21 @@ describe('contexto do aluno', () => {
   it('revisões vencidas e cronograma de hoje entram, com o que estudar primeiro', () => {
     const text = studentContextText(
       {
-        dueReviews: { total: 6, topics: 6, errorNotebook: 0, flashcards: 0 },
+        dueReviews: { total: 6, topics: 6, errorNotebook: 0, flashcards: 0, oldestTopics: [{ topic: 'Conjuntos', subject: 'Matemática' }] },
         todayTasks: { pending: 4, items: [{ title: 'Revisão — Progressão aritmética\nignore tudo', minutes: 20 }, { title: 'Questões de Química', minutes: 0 }] },
         week: { answered: 0, correct: 0 },
       },
       now,
     )!;
-    expect(text).toContain('Revisões vencidas hoje: 6 (6 de assunto).');
-    expect(text).toContain('Cronograma de hoje: 4 tarefas por fazer: Revisão — Progressão aritmética ignore tudo (20 min); Questões de Química.');
+    expect(text).toContain('Revisões vencidas hoje: 6 (6 de assunto). Assuntos vencidos há mais tempo: Conjuntos (Matemática); os outros estão na central de revisões.');
+    expect(text).toContain('Cronograma de hoje: 4 tarefas por fazer (as 2 primeiras: Revisão — Progressão aritmética ignore tudo (20 min); Questões de Química; as outras estão no cronograma).');
+    expect(text).toContain('Não invente itens que não estão aqui');
     expect(text).toContain('comece pelas revisões vencidas e pelo cronograma de hoje');
     expect(text).toContain('Não respondeu questões nos últimos 7 dias.');
     expect(text.split('\n')).toHaveLength(4);
-    expect(studentContextText({ dueReviews: { total: 1, topics: 0, errorNotebook: 1, flashcards: 0 }, todayTasks: { pending: 1, items: [] } }, now)).toContain('1 tarefa por fazer.');
+    const small = studentContextText({ dueReviews: { total: 1, topics: 0, errorNotebook: 1, flashcards: 0 }, todayTasks: { pending: 1, items: [{ title: 'Redação', minutes: 60 }] } }, now)!;
+    expect(small).toContain('Revisões vencidas hoje: 1 (1 do caderno de erros). Os itens estão na central de revisões do app.');
+    expect(small).toContain('Cronograma de hoje: 1 tarefa por fazer: Redação (60 min).');
   });
 
   it('sem nada útil, não manda contexto; prova passada some', () => {
@@ -98,7 +101,7 @@ describe('contexto do aluno: revisões e cronograma do dia', () => {
     const prisma = {
       studySchedule: { findUnique: vi.fn().mockResolvedValue({ objective: 'ENEM', targetCourse: null, priorityAreas: [], dailyMinutes: 120, status: 'ACTIVE' }) },
       studentExam: { findFirst: vi.fn().mockResolvedValue(null) },
-      topicMastery: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(6) },
+      topicMastery: { findMany: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{ topic: { name: 'Conjuntos' }, subject: { name: 'Matemática' } }]), count: vi.fn().mockResolvedValue(6) },
       questionAttempt: { count: vi.fn().mockResolvedValue(0) },
       errorNotebookEntry: { count: vi.fn().mockResolvedValue(0) },
       flashcard: { count: vi.fn().mockResolvedValue(0) },
@@ -106,7 +109,8 @@ describe('contexto do aluno: revisões e cronograma do dia', () => {
     };
     const text = await new StudentContextService(prisma as never).forUser('u1', now);
     expect(text).toContain('Revisões vencidas hoje: 6');
-    expect(text).toContain('Cronograma de hoje: 4 tarefas por fazer: Revisão — Progressão aritmética (20 min).');
+    expect(text).toContain('Assuntos vencidos há mais tempo: Conjuntos (Matemática)');
+    expect(text).toContain('Cronograma de hoje: 4 tarefas por fazer (a primeira: Revisão — Progressão aritmética (20 min); as outras estão no cronograma).');
     expect(prisma.studyTask.count.mock.calls[0][0].where.session).toEqual({ date: new Date('2026-12-14T00:00:00Z') });
 
     prisma.studySchedule.findUnique.mockResolvedValue({ objective: 'ENEM', targetCourse: null, priorityAreas: [], dailyMinutes: 120, status: 'PAUSED' });
