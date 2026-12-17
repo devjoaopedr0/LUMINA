@@ -1,4 +1,5 @@
-import { STUDY_TRACKS, type StudyTrack } from '@/lib/study-tracks';
+import { useExamCoverage } from '@/hooks/useExamCoverage';
+import { STUDY_TRACKS, studyTrackSupport, type StudyTrack } from '@/lib/study-tracks';
 
 /**
  * Escolha das trilhas (cadastro, painel e perfil): um cartão por prova que a
@@ -20,6 +21,7 @@ export function StudyTrackPicker({
   idPrefix?: string;
   compact?: boolean;
 }) {
+  const { coverage } = useExamCoverage();
   function toggle(track: StudyTrack) {
     const next = value.includes(track) ? value.filter((t) => t !== track) : [...value, track];
     onChange(STUDY_TRACKS.map((t) => t.value).filter((t) => next.includes(t)));
@@ -48,7 +50,7 @@ export function StudyTrackPicker({
               />
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-graphite">{track.label}</span>
-                {!compact ? <span className="mt-0.5 block text-xs leading-relaxed text-graphite-500">{track.support}</span> : null}
+                {!compact ? <span className="mt-0.5 block text-xs leading-relaxed text-graphite-500">{studyTrackSupport(track, coverage)}</span> : null}
               </span>
             </label>
           );
@@ -71,7 +73,7 @@ export function StudyTrackPicker({
       ) : null}
       {compact && chosen.length ? (
         <ul className="mt-2 space-y-1 text-xs leading-relaxed text-graphite-500">
-          {chosen.map((t) => <li key={t.value}><span className="font-semibold text-graphite">{t.label}:</span> {t.support}</li>)}
+          {chosen.map((t) => <li key={t.value}><span className="font-semibold text-graphite">{t.label}:</span> {studyTrackSupport(t, coverage)}</li>)}
         </ul>
       ) : null}
     </fieldset>

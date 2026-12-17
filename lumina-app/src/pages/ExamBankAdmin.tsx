@@ -25,6 +25,7 @@ import {
 } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import { stemPreview } from "@/lib/question-text";
+import { editionLabel } from '@/lib/edition-label';
 import {
   paperLabel,
   parseAnswerKeyText,
@@ -168,7 +169,7 @@ function EditionPanel({ id, onChanged }: { id: string; onChanged: () => void }) 
   return (
     <div className="mt-3 flex flex-col gap-4 rounded-xl border border-surface-line bg-surface-card p-4">
       <p className="text-sm">
-        <strong>{edition.name}</strong> · {edition.questionCount} questões ·{' '}
+        <strong>{editionLabel(edition)}</strong> · {edition.questionCount} questões ·{' '}
         {(Object.entries(edition.statusCounts) as [QuestionStatus, number][]).map(([s, n]) => `${STATUS_LABEL[s]}: ${n}`).join(' · ') || 'nenhuma ainda'}
       </p>
 
@@ -262,7 +263,7 @@ function Catalog({ boards, reload }: { boards: BankBoard[]; reload: () => void }
         <div className="mt-2 flex flex-col gap-3">
           <InlineForm submitLabel="Banca" fields={[{ name: 'slug', placeholder: 'identificador (ex.: vunesp)', required: true }, { name: 'shortName', placeholder: 'Sigla', required: true }, { name: 'name', placeholder: 'Nome completo', required: true }, { name: 'website', placeholder: 'Site' }]} onSubmit={async (v) => { await apiExamBankCreate(token, 'boards', { slug: v.slug, shortName: v.shortName, name: v.name, website: v.website || undefined }); reload(); }} />
           <InlineForm submitLabel="Exame" fields={[{ name: 'boardId', placeholder: 'Banca', required: true, options: boards.map((b) => ({ value: b.id, label: b.shortName })) }, { name: 'slug', placeholder: 'identificador (ex.: unesp)', required: true }, { name: 'name', placeholder: 'Nome (Vestibular UNESP)', required: true }, { name: 'examName', placeholder: 'Nome curto (UNESP)', required: true }]} onSubmit={async (v) => { await apiExamBankCreate(token, 'series', { boardId: v.boardId, slug: v.slug, name: v.name, examName: v.examName }); reload(); }} />
-          <InlineForm submitLabel="Edição" fields={[{ name: 'seriesId', placeholder: 'Exame', required: true, options: seriesOptions }, { name: 'year', placeholder: 'Ano', type: 'number', required: true }, { name: 'name', placeholder: 'Nome (padrão: exame + ano)' }]} onSubmit={async (v) => { await apiExamBankCreate(token, 'editions', { seriesId: v.seriesId, year: Number(v.year), name: v.name || undefined }); reload(); }} />
+          <InlineForm submitLabel="Edição" fields={[{ name: 'seriesId', placeholder: 'Exame', required: true, options: seriesOptions }, { name: 'year', placeholder: 'Ano', type: 'number', required: true }, { name: 'name', placeholder: 'Nome (padrão: o do exame; o ano vai no campo Ano)' }]} onSubmit={async (v) => { await apiExamBankCreate(token, 'editions', { seriesId: v.seriesId, year: Number(v.year), name: v.name || undefined }); reload(); }} />
         </div>
       </Card>
 
@@ -278,7 +279,7 @@ function Catalog({ boards, reload }: { boards: BankBoard[]; reload: () => void }
                   <li key={e.id}>
                     <button type="button" className="inline-flex items-center gap-1 text-sm hover:text-primary-700" onClick={() => setOpenEdition(openEdition === e.id ? null : e.id)} aria-expanded={openEdition === e.id}>
                       {openEdition === e.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                      {e.name} <span className="text-xs text-graphite-500">({e.publishedQuestions} publicadas)</span>
+                      {editionLabel(e)} <span className="text-xs text-graphite-500">({e.publishedQuestions} publicadas)</span>
                     </button>
                     {openEdition === e.id ? <EditionPanel id={e.id} onChanged={reload} /> : null}
                   </li>
@@ -369,7 +370,7 @@ function Questions({ boards, onChanged }: { boards: BankBoard[]; onChanged: () =
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-graphite/5 px-2 py-0.5 font-semibold">{q.typeLabel ?? 'Múltipla escolha'}</span>
             <span className="rounded-full bg-graphite/5 px-2 py-0.5">{q.subject}{q.topic ? ` · ${q.topic}` : ''}</span>
-            {q.provenance ? <span className="text-graphite-500">{q.provenance.originLabel}{q.provenance.edition ? ` · ${q.provenance.edition.name}` : ''}{q.provenance.originalNumber ? ` · nº ${q.provenance.originalNumber}` : ''}</span> : null}
+            {q.provenance ? <span className="text-graphite-500">{q.provenance.originLabel}{q.provenance.edition ? ` · ${editionLabel(q.provenance.edition)}` : ''}{q.provenance.originalNumber ? ` · nº ${q.provenance.originalNumber}` : ''}</span> : null}
             {q.answerStatus ? <span className={q.answerStatus === 'DISPUTED' ? 'text-alert' : 'text-graphite-500'}>{ANSWER_STATUS_LABEL[q.answerStatus]}</span> : null}
           </div>
           <div className="mt-2 max-h-40 overflow-hidden">

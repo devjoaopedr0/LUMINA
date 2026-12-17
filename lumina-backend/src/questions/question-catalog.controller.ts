@@ -18,13 +18,30 @@ import {
 } from './dto/catalog-response.dto';
 import { QueryQuestionsDto } from './dto/query-questions.dto';
 import { PaginatedQuestionsDto } from './dto/question-response.dto';
-import { QuestionCatalogService } from './question-catalog.service';
+import { QuestionCatalogService, type ExamCoverageDto } from './question-catalog.service';
 import { ExamPaperImportService } from './exam-paper-import.service';
 import { ImportEnemPapersDto } from './dto/import-exam-papers.dto';
 
 /** Catálogo de classificação do banco de questões (disciplinas, assuntos e
  * provas). Qualquer usuário autenticado pode navegar; o acesso ao conteúdo das
  * questões é validado no service. */
+/**
+ * Sem login: só números (provas, anos e quantas questões publicadas), para o
+ * cadastro mostrar o que cada trilha já tem. Nada de conteúdo nem de usuário.
+ */
+@ApiTags('catalog')
+@Controller('public')
+export class PublicCatalogController {
+  constructor(private readonly catalogService: QuestionCatalogService) {}
+
+  @Get('exam-coverage')
+  @Header('Cache-Control', 'public, max-age=300')
+  @ApiOperation({ summary: 'Provas com questões publicadas, com anos e quantidade (filtro do banco e trilhas).' })
+  examCoverage(): Promise<ExamCoverageDto[]> {
+    return this.catalogService.examCoverage();
+  }
+}
+
 @ApiTags('catalog')
 @Controller()
 @UseGuards(JwtAuthGuard)

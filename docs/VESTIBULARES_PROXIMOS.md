@@ -59,6 +59,37 @@ Datas não entram aqui: cada prova só vai para `exam-catalog.ts` como confirmad
 
 Militares de nível médio: **EsPCEx, ESA, EEAR, EFOMM, Escola Naval, AFA** e **Colégio Naval** (fundamental). São objetivas com conteúdo próximo do ENEM, mas com edital e pesos próprios, e o público pede material de exatas e português em formato de concurso. Concursos civis (PM, bancos, tribunais) ficam fora até haver demanda medida pela resposta "Outro".
 
+## Como colocar uma prova nova
+
+O sistema já está pronto para receber provas de qualquer banca. O filtro de exame do banco e o texto das trilhas leem `GET /public/exam-coverage` (provas com questões publicadas). Assim que a primeira questão de uma prova é publicada, ela aparece no filtro, a trilha dela mostra quantas questões tem e o banco já abre nela para quem marcou essa trilha. Não precisa mudar código.
+
+Passo a passo, com uma conta da equipe do banco (`QUESTION_MANAGE`) ou admin:
+
+1. **Exame.** Em Banco Multibancas → Bancas e provas, confira se o exame existe. Hoje existem ENEM, FUVEST, UECE, UERJ, UNESP e UNICAMP. Para um vestibular novo, crie a banca e o exame. O "nome do exame" (ex.: `UNICAMP`) é o que aparece no filtro e o que as questões recebem.
+2. **Edição.** Crie a edição com o ano no campo Ano e deixe o nome em branco: ela fica com o nome do exame. Não escreva o ano no nome; se escrever, o sistema tira. (Foi esse o motivo do "FUVEST 2027" repetido no filtro, corrigido em 17/12.)
+3. **Aplicação, fase e caderno.** Ex.: Regular → 1ª fase → caderno Q.
+4. **Importar PDF.** No caderno, "Importar PDF" com o PDF oficial e o link de onde veio (docs/IMPORTACAO_PROVAS.md). A LuminIA lê página por página e cria os rascunhos.
+5. **Figuras e gabarito.** Confira os recortes e aplique o gabarito oficial.
+6. **Revisão e publicação.** "Enviar para revisão" e aprovar na fila "Questões e revisão". Só a questão publicada conta para o filtro e as trilhas.
+7. **Direitos.** Antes de publicar uma banca que não seja o ENEM, confira a política de reprodução dela (seção "Como a prioridade foi decidida").
+
+Quando a prova for de uma trilha que ainda não existe (ex.: UECE), é preciso acrescentá-la em dois lugares, com o mesmo valor: `lumina-backend/src/users/study-tracks.ts` e `lumina-app/src/lib/study-tracks.ts` (com `examName` igual ao nome do exame). Se a prova tiver datas, acrescente também em `lumina-backend/src/exam-calendar/exam-catalog.ts`, só com edital publicado.
+
+Formatos que o banco ainda não tem (somatória, Certo/Errado) entram como discursiva até existir o formato próprio.
+
+### Situação dos exames em 17/12/2026
+
+| Exame | Edições cadastradas | Questões publicadas |
+|---|---|---|
+| ENEM | 8 | 93 |
+| FUVEST | 10 | 78 |
+| UNICAMP | 8 | 0 |
+| UERJ | 10 | 0 |
+| UECE | 10 | 0 |
+| UNESP | 0 (criar a edição antes de importar) | 0 |
+
+Limpeza feita em 17/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11 foram apagadas, e "FUVEST 2027" virou "FUVEST" (ano 2027).
+
 ## Próximo passo sugerido
 
 1. Importar as 1ª fases de Unicamp e Unesp (fecha a promessa do cadastro).

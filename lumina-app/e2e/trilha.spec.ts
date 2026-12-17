@@ -61,7 +61,7 @@ test.describe('campos de várias opções', () => {
     await expect(page.getByRole('heading', { name: 'Escolha suas trilhas' })).toBeVisible();
     await page.getByRole('checkbox', { name: 'Fuvest (USP)' }).check();
     await page.getByRole('checkbox', { name: 'Unicamp' }).check();
-    await expect(page.getByText('Questões da Fuvest no banco', { exact: false })).toBeVisible();
+    await expect(page.getByText('78 questões da Fuvest no banco', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: 'Salvar trilhas' }).click();
 
     await expect(page.getByRole('heading', { name: 'Escolha suas trilhas' })).toHaveCount(0);
@@ -85,5 +85,17 @@ test.describe('campos de várias opções', () => {
 
     await expect.poll(() => listed().some((u) => u.includes('difficulties=FACIL%2CDIFICIL') && u.includes('exams=ENEM%2CFUVEST'))).toBe(true);
     expect(listed()[0]).toContain('exams=ENEM%2CFUVEST');
+  });
+
+  test('prova nova publicada aparece sozinha no filtro e na trilha', async ({ page, api }) => {
+    await api.signIn({ studyTracks: ['UNICAMP'] });
+    newStudent(api);
+    api.on('GET', '/public/exam-coverage', [{ exam: 'ENEM', questions: 93, years: [2024] }, { exam: 'UNICAMP', questions: 72, years: [2025] }]);
+    await page.goto('/app/questoes');
+
+    await expect.poll(() => api.calls.filter((c) => c.method === 'GET' && c.path === '/questions').map((c) => c.url)).toEqual([expect.stringContaining('exams=UNICAMP')]);
+    await page.getByRole('button', { name: /Exame \/ vestibular/ }).click();
+    await expect(page.getByRole('option', { name: 'UNICAMP (72)' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('listbox', { name: 'Exame / vestibular' }).getByRole('option')).toHaveText(['ENEM (93)', 'UNICAMP (72)']);
   });
 });

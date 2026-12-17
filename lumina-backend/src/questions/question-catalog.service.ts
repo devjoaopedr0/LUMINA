@@ -24,6 +24,30 @@ const STORAGE_PREFIX = 'storage:';
  * membro pode navegar o catálogo; o conteúdo das questões é que respeita o
  * acesso por workspace).
  */
+export interface ExamCoverageDto {
+  exam: string;
+  questions: number;
+  /** Do mais recente para o mais antigo. */
+  years: number[];
+}
+
+/** Junta as linhas (prova, ano, quantidade) por prova; nome sem espaços nas pontas e sem diferenciar maiúsculas. */
+export function summarizeCoverage(rows: { exam: string | null; year: number | null; count: number }[]): ExamCoverageDto[] {
+  const byExam = new Map<string, ExamCoverageDto>();
+  for (const row of rows) {
+    const name = row.exam?.trim();
+    if (!name) continue;
+    const key = name.toLocaleUpperCase('pt-BR');
+    const item = byExam.get(key) ?? { exam: name, questions: 0, years: [] };
+    item.questions += row.count;
+    if (row.year && !item.years.includes(row.year)) item.years.push(row.year);
+    byExam.set(key, item);
+  }
+  return [...byExam.values()]
+    .map((item) => ({ ...item, years: item.years.sort((a, b) => b - a) }))
+    .sort((a, b) => b.questions - a.questions || a.exam.localeCompare(b.exam, 'pt-BR'));
+}
+
 @Injectable()
 export class QuestionCatalogService {
   constructor(
@@ -64,6 +88,20 @@ export class QuestionCatalogService {
     ]);
 
     return { items, total, page, totalPages: Math.ceil(total / limit), limit };
+  }
+
+  /**
+   * Provas que já têm questões publicadas, com os anos e quantas há. É o que o
+   * filtro do banco e as trilhas mostram: uma prova nova aparece sozinha assim
+   * que a primeira questão dela é publicada (docs/VESTIBULARES_PROXIMOS.md).
+   */
+  async examCoverage(): Promise<ExamCoverageDto[]> {
+    const rows = await this.prisma.question.groupBy({
+      by: ['exam', 'year'],
+      where: { status: 'PUBLISHED', parentId: null, NOT: { exam: '' } },
+      _count: { _all: true },
+    });
+    return summarizeCoverage(rows.map((r) => ({ exam: r.exam, year: r.year, count: r._count._all })));
   }
 
   /** Questões de uma prova específica (reaproveita a listagem de questões,

@@ -1,6 +1,7 @@
 import { BadgeCheck, ShieldAlert } from 'lucide-react';
 import type { Question } from '@/lib/api';
 import { ANSWER_STATUS_LABEL } from '@/lib/question-formats';
+import { editionLabel } from '@/lib/edition-label';
 
 const ORIGIN_CLASS: Record<string, string> = {
   OFFICIAL: 'border-success/25 bg-success/10 text-success',
@@ -21,7 +22,7 @@ export function QuestionProvenance({ question }: { question: Question }) {
   if (!p) return null;
   const where = [
     p.board?.shortName,
-    p.edition?.name ?? (question.exam ? `${question.exam}${question.year ? ` ${question.year}` : ''}` : null),
+    p.edition ? editionLabel(p.edition) : question.exam ? `${question.exam}${question.year ? ` ${question.year}` : ''}` : null,
     p.application && p.application !== 'Regular' ? p.application : null,
     p.phase,
     p.language,

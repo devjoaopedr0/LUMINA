@@ -126,6 +126,8 @@ export async function installMockApi(page: Page): Promise<MockApi> {
 
   // Padrões: sem sessão de refresh e sem notificações.
   api.on('POST', '/auth/refresh', { status: 401, body: { message: 'Sessão encerrada.' } });
+  // Provas com questões publicadas (trilhas e filtro de exame).
+  api.on('GET', '/public/exam-coverage', [{ exam: 'ENEM', questions: 93, years: [2024] }, { exam: 'FUVEST', questions: 78, years: [2027] }]);
   return api;
 }
 

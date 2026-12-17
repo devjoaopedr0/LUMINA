@@ -1430,6 +1430,16 @@ export function apiGetSubjectTopics(
   return request(`/subjects/${subjectId}/topics`, { headers: authHeaders(accessToken) });
 }
 
+/** Prova com questões publicadas: nome, total e anos (do mais recente ao mais antigo). */
+export interface ExamCoverage {
+  exam: string;
+  questions: number;
+  years: number[];
+}
+
+/** Sem login (o cadastro também usa): provas que já têm questões publicadas. */
+export const apiExamCoverage = (): Promise<ExamCoverage[]> => request('/public/exam-coverage');
+
 export function apiListExams(
   accessToken: string,
   page = 1,

@@ -37,16 +37,25 @@ assert.equal(stemPreview('a'.repeat(10), 5), 'aaaa…');
 
 console.log('formatação das questões: ok');
 
-// Trilhas do cadastro: só ENEM e Fuvest têm prova no banco; "Outro" mostra o nome digitado.
+// Trilhas do cadastro: o que cada uma tem vem das provas com questões publicadas.
 {
-  const { STUDY_TRACKS, studyTrackLabel, studyTrackOption } = await import('../src/lib/study-tracks.ts');
+  const { STUDY_TRACKS, studyTrackLabel, studyTrackOption, studyTrackSupport, trackBankExams } = await import('../src/lib/study-tracks.ts');
+  const coverage = [{ exam: 'ENEM', questions: 93, years: [2024] }, { exam: 'FUVEST', questions: 78, years: [2027] }];
   assert.deepEqual(STUDY_TRACKS.map((t) => t.value), ['ENEM', 'FUVEST', 'UNICAMP', 'UNESP', 'UERJ', 'OUTRO']);
-  assert.deepEqual(STUDY_TRACKS.filter((t) => t.bankExam).map((t) => t.bankExam), ['ENEM', 'FUVEST']);
-  assert.ok(STUDY_TRACKS.filter((t) => t.partial).every((t) => /em breve|Ainda sem/.test(t.support)), 'trilha parcial avisa o que falta');
   assert.equal(studyTrackLabel('OUTRO', ' ESA '), 'ESA');
   assert.equal(studyTrackLabel('OUTRO', ''), 'Outro vestibular ou concurso');
   assert.equal(studyTrackLabel('ITA'), null);
-  assert.equal(studyTrackOption('FUVEST')?.bankExam, 'FUVEST');
+  const enem = studyTrackOption('ENEM')!;
+  const unicamp = studyTrackOption('UNICAMP')!;
+  assert.match(studyTrackSupport(enem, coverage), /^93 questões do ENEM no banco\./);
+  assert.match(studyTrackSupport(unicamp, coverage), /Questões da Unicamp no banco em breve\.$/);
+  // Sem os dados (API fora do ar), não promete questões nem "em breve".
+  assert.doesNotMatch(studyTrackSupport(unicamp, null), /questões|em breve/i);
+  // Publicou a primeira questão da Unicamp: a trilha muda sozinha.
+  const withUnicamp = [...coverage, { exam: 'Unicamp', questions: 1, years: [2025] }];
+  assert.match(studyTrackSupport(unicamp, withUnicamp), /^1 questão da Unicamp no banco\./);
+  assert.deepEqual(trackBankExams(['UNICAMP', 'ENEM', 'UERJ', 'OUTRO'], withUnicamp), ['Unicamp', 'ENEM']);
+  assert.deepEqual(trackBankExams(['ENEM'], null), []);
   console.log('trilhas do cadastro: ok');
 }
 
@@ -59,4 +68,13 @@ console.log('formatação das questões: ok');
   assert.ok(parseInline('nome_de_arquivo e x_1').every((n) => n.kind === 'text'));
   assert.equal(parseInline('$x_1 + y_2$')[0].kind, 'math');
   console.log('itálico com sublinhado: ok');
+}
+
+// Edição com o ano: "FUVEST" + 2027 vira "FUVEST 2027", sem repetir o ano.
+{
+  const { editionLabel } = await import('../src/lib/edition-label.ts');
+  assert.equal(editionLabel({ name: 'FUVEST', year: 2027 }), 'FUVEST 2027');
+  assert.equal(editionLabel({ name: 'FUVEST 2027', year: 2027 }), 'FUVEST 2027');
+  assert.equal(editionLabel({ name: 'ENEM', year: null }), 'ENEM');
+  console.log('nome da edição: ok');
 }

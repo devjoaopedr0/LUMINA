@@ -91,6 +91,12 @@ const ANSWER_KEY_TX_OPTIONS = { maxWait: 10_000, timeout: 60_000 };
  * revisão e publicação; gabarito oficial; duplicatas; histórico.
  * Tudo, menos o catálogo de leitura, exige gerenciar o banco central.
  */
+/** Nome da edição sem o ano no fim (o ano fica no campo próprio); vazio vira o nome do exame. */
+export function editionName(typed: string | null | undefined, examName: string, year: number): string {
+  const clean = (typed ?? '').trim().replace(new RegExp(`[\\s·/-]*\\(?${year}\\)?$`), '').trim();
+  return clean || examName;
+}
+
 @Injectable()
 export class ExamBankService {
   private readonly deduplicator = new QuestionDeduplicator();
@@ -213,7 +219,9 @@ export class ExamBankService {
   async createEdition(userId: string, dto: EditionDto) {
     await this.bankId(userId);
     const series = await this.mustExist(this.prisma.examSeries.findUnique({ where: { id: dto.seriesId } }), 'Exame não encontrado.');
-    const name = dto.name?.trim() || `${series.examName} ${dto.year}`;
+    // O ano tem campo próprio: o nome é o do exame ("FUVEST", não "FUVEST 2027"),
+    // senão cada edição vira uma prova a mais no filtro do banco.
+    const name = editionName(dto.name, series.examName, dto.year);
     const existing = await this.prisma.exam.findFirst({ where: { name, year: dto.year } });
     if (existing) {
       // Edição antiga com o mesmo nome: organiza dentro do exame em vez de duplicar.

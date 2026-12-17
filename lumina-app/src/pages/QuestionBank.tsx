@@ -33,7 +33,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
-import { studyTrackOption } from "@/lib/study-tracks";
+import { trackBankExams } from "@/lib/study-tracks";
+import { useExamCoverage } from "@/hooks/useExamCoverage";
 import { teacherSubjectsOf } from "@/lib/teacher-subjects";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import {
@@ -829,17 +830,16 @@ export function QuestionBank() {
   });
   const bankMatrix = useEnemMatrix();
   const skillInfo = skillFromMatrix(bankMatrix, skillFilter);
-  // Sem filtro vindo de link, o banco abre nas provas das trilhas do aluno (ENEM e/ou Fuvest).
-  const trackExams = !linkedSubjectId && !linkedTopicId && !linkedQuestionId && !searchParams.get("enemSkill")
-    ? [...new Set((user?.studyTracks ?? []).map((t) => studyTrackOption(t)?.bankExam).filter((e): e is "ENEM" | "FUVEST" => Boolean(e)))]
-    : [];
+  // Provas com questões publicadas: alimentam o filtro de exame e a abertura
+  // nas trilhas. Uma prova importada aparece aqui sem mudar código.
+  const { coverage, loaded: coverageLoaded } = useExamCoverage();
+  const fromLink = Boolean(linkedSubjectId || linkedTopicId || linkedQuestionId || searchParams.get("enemSkill"));
   const [filters, setFilters] = useState<QuestionFilters>({
     page: 1,
     limit: 10,
     sort: "newest",
     subjectId: linkedSubjectId || undefined,
     topicId: linkedTopicId || undefined,
-    exams: trackExams.length ? trackExams : undefined,
   });
   // Matéria, exame, ano, dificuldade, formato e banca aceitam várias opções;
   // o tópico só aparece com uma matéria escolhida.
@@ -847,8 +847,23 @@ export function QuestionBank() {
     ...EMPTY_DRAFT,
     subjectIds: linkedSubjectId ? [linkedSubjectId] : [],
     topicId: linkedTopicId,
-    examNames: trackExams,
   });
+  // Sem filtro vindo de link, o banco abre nas provas das trilhas do aluno que já têm questões.
+  const [trackApplied, setTrackApplied] = useState(false);
+  useEffect(() => {
+    if (!coverageLoaded || trackApplied) return;
+    setTrackApplied(true);
+    const exams = fromLink ? [] : trackBankExams(user?.studyTracks, coverage);
+    if (!exams.length) return;
+    setFilters((f) => ({ ...f, exams }));
+    setDraft((d) => ({ ...d, examNames: exams }));
+  }, [coverageLoaded, trackApplied, fromLink, user?.studyTracks, coverage]);
+  // Filtro de exame: só provas com questões publicadas (com a quantidade).
+  // Sem os dados, cai no catálogo inteiro.
+  const examFilterOptions = coverage
+    ? coverage.map((c) => ({ value: c.exam, label: `${c.exam} (${c.questions})` }))
+    : catalog.examNames.map((name) => ({ value: name, label: name }));
+  const yearsFor = (name: string): number[] => coverage?.find((c) => c.exam === name)?.years ?? catalog.yearsForExam(name);
   // Bancas do Banco Multibancas para o filtro (ENEM, FUVEST, UERJ…).
   const [boards, setBoards] = useState<BankBoard[]>([]);
   useEffect(() => {
@@ -878,7 +893,8 @@ export function QuestionBank() {
 
   useEffect(() => {
     const token = getAccessToken();
-    if (!token) return;
+    // Espera saber as provas das trilhas, para não buscar duas vezes.
+    if (!token || !trackApplied) return;
     setLoading(true);
     setError(null);
     apiListQuestions(token, { ...filters, enemSkill: skillFilter || undefined })
@@ -891,7 +907,7 @@ export function QuestionBank() {
         )
       )
       .finally(() => setLoading(false));
-  }, [filters, skillFilter]);
+  }, [filters, skillFilter, trackApplied]);
 
   function handleSubjectsChange(ids: string[]) {
     setDraft((d) => ({ ...d, subjectIds: ids, topicId: ids.length === 1 && ids[0] === d.subjectIds[0] && d.subjectIds.length === 1 ? d.topicId : "" }));
@@ -900,7 +916,7 @@ export function QuestionBank() {
 
   function handleExamsChange(names: string[]) {
     // Ano que não existe em nenhum dos exames escolhidos sai do filtro.
-    const allowed = new Set(names.flatMap((name) => catalog.yearsForExam(name).map(String)));
+    const allowed = new Set(names.flatMap((name) => yearsFor(name).map(String)));
     setDraft((d) => ({ ...d, examNames: names, years: d.years.filter((y) => allowed.has(y)) }));
   }
 
@@ -1170,7 +1186,7 @@ export function QuestionBank() {
                   label="Exame / vestibular"
                   value={draft.examNames}
                   onChange={handleExamsChange}
-                  options={catalog.examNames.map((name) => ({ value: name, label: name }))}
+                  options={examFilterOptions}
                 />
                 <MultiSelect
                   label="Ano"
@@ -1178,7 +1194,7 @@ export function QuestionBank() {
                   onChange={(years) => setDraft((d) => ({ ...d, years }))}
                   disabled={!draft.examNames.length}
                   disabledLabel="Ano: escolha o exame"
-                  options={[...new Set(draft.examNames.flatMap((name) => catalog.yearsForExam(name)))].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) }))}
+                  options={[...new Set(draft.examNames.flatMap((name) => yearsFor(name)))].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) }))}
                 />
                 <MultiSelect
                   label="Dificuldade"
