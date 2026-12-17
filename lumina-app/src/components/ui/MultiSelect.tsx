@@ -56,7 +56,7 @@ export function MultiSelect({
     <div ref={ref} className={`relative ${className}`}>
       <button
         type="button"
-        aria-label={label}
+        aria-label={chosen.length ? `${label}: ${chosen.map((o) => o.label).join(', ')}` : label}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
