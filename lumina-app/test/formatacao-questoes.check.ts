@@ -49,3 +49,14 @@ console.log('formatação das questões: ok');
   assert.equal(studyTrackOption('FUVEST')?.bankExam, 'FUVEST');
   console.log('trilhas do cadastro: ok');
 }
+
+// _itálico_ com sublinhado (legendas da Fuvest), sem pegar subscrito nem nome_de_variável.
+{
+  const { parseInline } = await import('../src/lib/rich-text.ts');
+  const caption = parseInline('_Foto do site G1._');
+  assert.equal(caption.length, 1);
+  assert.equal(caption[0].kind, 'italic');
+  assert.ok(parseInline('nome_de_arquivo e x_1').every((n) => n.kind === 'text'));
+  assert.equal(parseInline('$x_1 + y_2$')[0].kind, 'math');
+  console.log('itálico com sublinhado: ok');
+}

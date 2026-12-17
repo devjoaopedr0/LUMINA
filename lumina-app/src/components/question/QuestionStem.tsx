@@ -38,7 +38,7 @@ export function AssetImage({ path, alt, className = 'max-h-[420px]' }: { path: s
 }
 
 /** Alternativa com Markdown: imagem (alternativa em gráfico), fórmula ou negrito. */
-const RICH_ALTERNATIVE = /!\[|\$|\*\*|`/;
+const RICH_ALTERNATIVE = /!\[|\$|\*\*|`|(?<!\w)_\S/;
 
 /**
  * Texto de uma alternativa. Texto simples continua simples; alternativa em
