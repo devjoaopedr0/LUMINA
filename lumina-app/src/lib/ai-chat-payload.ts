@@ -5,6 +5,8 @@ export interface AiChatPayloadHistoryMessage {
   content: string;
   /** A mensagem tinha imagem: a imagem não é reenviada, só a indicação. */
   image?: string;
+  /** Mensagem recuperada da aba (a imagem não foi guardada). */
+  hadImage?: boolean;
 }
 
 export interface AiChatPayloadOptions {
@@ -14,6 +16,9 @@ export interface AiChatPayloadOptions {
   /** Imagem da mensagem atual (data URL JPEG/PNG/WEBP). */
   image?: string;
 }
+
+/** Mensagens anteriores enviadas (o servidor usa as 10 últimas). */
+export const HISTORY_LIMIT = 20;
 
 /** O que o modelo lê no histórico quando uma mensagem antiga tinha imagem. */
 export const IMAGE_NOTE = "[O aluno enviou uma imagem nesta mensagem.]";
@@ -33,7 +38,8 @@ export function buildAiChatPayload(
 ): string {
   return JSON.stringify({
     message: { role: "user", content: message },
-    history: history.map(({ role, content, image }) => ({ role, content: image ? `${content}\n\n${IMAGE_NOTE}` : content })),
+    // Só as falas ANTERIORES à mensagem atual, que vai em `message`.
+    history: history.slice(-HISTORY_LIMIT).map(({ role, content, image, hadImage }) => ({ role, content: image || hadImage ? `${content}\n\n${IMAGE_NOTE}` : content })),
     // Os ids bastam: o contexto da tarefa e da questão é montado no servidor.
     ...(options.scheduleTaskId ? { scheduleTaskId: options.scheduleTaskId } : {}),
     ...(options.questionId ? { questionId: options.questionId } : {}),

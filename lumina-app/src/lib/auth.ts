@@ -1,3 +1,4 @@
+import { forgetChats } from '@/lib/luminia-memory';
 export const ACCESS_TOKEN_KEY = "lumina_access_token";
 /**
  * Onde versões antigas guardavam o refresh token. Hoje a sessão longa fica num
@@ -26,4 +27,6 @@ export function setTokens(accessToken: string, refreshToken?: string | null): vo
 export function clearTokens(): void {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
+  // A conversa com a LuminIA guardada na aba não fica para a próxima pessoa.
+  forgetChats();
 }
