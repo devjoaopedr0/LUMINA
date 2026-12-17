@@ -241,7 +241,7 @@ for (const dificuldade of ['FACIL', 'MEDIA', 'DIFICIL'] as const) {
   assert.ok(CLASSE_DIFICULDADE[dificuldade].length > 10, 'classe de dificuldade vazia');
 }
 
-assert.equal(origemDaQuestao({ exam: 'ENEM', year: 2023, examNumber: 47 }), 'ENEM · 2023 · questão 47');
+assert.equal(origemDaQuestao({ exam: 'ENEM', year: 2023, examNumber: 47 }), 'ENEM · 2023');
 assert.equal(origemDaQuestao({ exam: 'ENEM', year: 2023, examNumber: null }), 'ENEM · 2023');
 // Questão autoral: sem exame, ano ou número, a linha de procedência some em vez
 // de mostrar um separador sozinho.

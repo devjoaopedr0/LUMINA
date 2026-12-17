@@ -1,4 +1,4 @@
-import { BadgeCheck, ExternalLink, FileText, ShieldAlert } from 'lucide-react';
+import { BadgeCheck, ShieldAlert } from 'lucide-react';
 import type { Question } from '@/lib/api';
 import { ANSWER_STATUS_LABEL } from '@/lib/question-formats';
 
@@ -12,8 +12,8 @@ const ORIGIN_CLASS: Record<string, string> = {
 };
 
 /**
- * Origem da questão (docs/BANCO_MULTIBANCAS.md): banca, edição, fase,
- * caderno e número original, separando o oficial do autoral, do licenciado e
+ * Origem da questão (docs/BANCO_MULTIBANCAS.md): banca, edição e fase
+ * (sem caderno, número na prova nem link para o PDF), separando o oficial do autoral, do licenciado e
  * da contribuição não verificada.
  */
 export function QuestionProvenance({ question }: { question: Question }) {
@@ -24,9 +24,7 @@ export function QuestionProvenance({ question }: { question: Question }) {
     p.edition?.name ?? (question.exam ? `${question.exam}${question.year ? ` ${question.year}` : ''}` : null),
     p.application && p.application !== 'Regular' ? p.application : null,
     p.phase,
-    p.booklet,
     p.language,
-    p.originalNumber ? `questão ${p.originalNumber}` : null,
   ].filter(Boolean);
   const answer = question.answerStatus;
   return (
@@ -43,13 +41,6 @@ export function QuestionProvenance({ question }: { question: Question }) {
       ) : null}
       {answer && answer !== 'UNVERIFIED' ? (
         <span className={`rounded-full px-2.5 py-0.5 font-medium ${answer === 'DISPUTED' ? 'bg-alert/10 text-alert' : 'bg-graphite/5 text-graphite-600'}`}>{ANSWER_STATUS_LABEL[answer]}</span>
-      ) : null}
-      {p.sourceUrl?.startsWith('https://') ? (
-        <a href={p.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary-700 underline">
-          <FileText className="h-3.5 w-3.5" />
-          Documento de origem
-          <ExternalLink className="h-3 w-3" />
-        </a>
       ) : null}
       {p.license ? <span className="text-graphite-400">Licença: {p.license}</span> : null}
     </div>

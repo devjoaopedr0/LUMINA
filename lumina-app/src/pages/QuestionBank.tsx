@@ -676,7 +676,6 @@ function QuestionCard({ question, onEdit, onDelete, showSimilar = true }: Questi
 
       <QuestionProvenance question={question} />
       <QuestionStem className="mt-4" questionId={question.id} stem={question.stem} assets={question.assets} alternatives={question.alternatives} />
-      {question.sourcePdf ? <a className="mt-2 inline-block text-sm text-primary-700 underline" href={`${question.sourcePdf.url}#page=${question.sourcePdf.page}`} target="_blank" rel="noopener noreferrer">Ver página {question.sourcePdf.page} no PDF oficial</a> : null}
 
       {question.type === "COMPOSITE" ? (
         <ol className="mt-5 flex flex-col gap-5">

@@ -31,9 +31,9 @@ export const CLASSE_DIFICULDADE = {
   DIFICIL: 'border-alert/25 bg-alert/10 text-alert',
 } as const;
 
-/** "ENEM · 2023 · questão 47" — a procedência da questão em uma linha. Vira
- * string vazia quando não há exame, ano nem número (questão autoral), para
- * o cartão não mostrar um separador sozinho. */
+/** "ENEM · 2023" — a procedência da questão em uma linha, sem o número da
+ * questão na prova. Vira string vazia quando não há exame nem ano (questão
+ * autoral), para o cartão não mostrar um separador sozinho. */
 export function origemDaQuestao(questao: {
   exam?: string | null;
   year?: number | null;
@@ -42,7 +42,6 @@ export function origemDaQuestao(questao: {
   return [
     questao.exam || null,
     questao.year ? String(questao.year) : null,
-    questao.examNumber ? `questão ${questao.examNumber}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
