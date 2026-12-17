@@ -35,7 +35,8 @@ import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { PasswordResetTokenRepository } from './password-reset-tokens.repository';
 import { CURRENT_TERMS_VERSION } from '../common/legal';
 
-import { normalizeStudyTrack } from '../users/study-tracks';
+import { normalizeStudyTracks } from '../users/study-tracks';
+import { MAX_TEACHER_SUBJECTS, mergeTeacherSubjects } from '../users/teacher-subjects';
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -88,17 +89,21 @@ export class AuthService {
 
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
     const accountType = dto.accountType ?? 'STUDENT_INDEPENDENT';
-    if (dto.institution && (dto.accountType || dto.teacherSubject)) {
+    const teacherSubjects = mergeTeacherSubjects(dto.teacherSubject, dto.teacherSubjects);
+    if (teacherSubjects.length > MAX_TEACHER_SUBJECTS) {
+      throw new BadRequestException(`Escolha até ${MAX_TEACHER_SUBJECTS} matérias.`);
+    }
+    if (dto.institution && (dto.accountType || teacherSubjects.length)) {
       throw new BadRequestException('O cadastro institucional não pode ser combinado com outro tipo de conta.');
     }
-    if (accountType === 'TEACHER' && !dto.teacherSubject) {
+    if (accountType === 'TEACHER' && !teacherSubjects.length) {
       throw new BadRequestException('A matéria é obrigatória para contas de professor.');
     }
-    if (accountType !== 'TEACHER' && dto.teacherSubject) {
+    if (accountType !== 'TEACHER' && teacherSubjects.length) {
       throw new BadRequestException('A matéria só pode ser informada em contas de professor.');
     }
     // A trilha é do aluno: professor e instituição não escolhem.
-    const track = accountType === 'STUDENT_INDEPENDENT' && !dto.institution ? normalizeStudyTrack(dto.studyTrack, dto.studyTrackOther) : { studyTrack: null, studyTrackOther: null };
+    const track = accountType === 'STUDENT_INDEPENDENT' && !dto.institution ? normalizeStudyTracks(dto.studyTracks, dto.studyTrackOther) : { studyTracks: [], studyTrackOther: null };
     if (isReservedTestEmail(dto.email) && !testAccountsAllowed({ NODE_ENV: this.configService.get<string>('NODE_ENV'), LUMINA_ALLOW_TEST_DATA: this.configService.get<string>('LUMINA_ALLOW_TEST_DATA') })) {
       throw new BadRequestException('Use um e-mail real para criar a conta.');
     }
@@ -122,7 +127,7 @@ export class AuthService {
           firstName: dto.firstName,
           lastName: dto.lastName,
           username: dto.username,
-          teacherSubject: dto.teacherSubject,
+          teacherSubjects,
           accountType: dto.institution ? 'DIRECTOR' : accountType,
           termsVersion: CURRENT_TERMS_VERSION,
           ...track,

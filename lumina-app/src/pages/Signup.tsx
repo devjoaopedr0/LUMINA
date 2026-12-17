@@ -15,7 +15,7 @@ import { AuthLayout } from "@/components/auth/AuthLayout";
 import { GoogleSignIn } from "@/components/auth/GoogleButton";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { TEACHER_SUBJECTS } from "@/lib/teacher-subjects";
+import { MAX_TEACHER_SUBJECTS, TEACHER_SUBJECTS } from "@/lib/teacher-subjects";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/api";
 import { EMAIL_PATTERN } from "@/lib/utils";
@@ -57,8 +57,8 @@ export function Signup() {
   const [accountType, setAccountType] = useState<AccountType | null>(null);
 
   const [firstName, setFirstName] = useState("");
-  const [teacherSubject, setTeacherSubject] = useState("");
-  const [studyTrack, setStudyTrack] = useState<StudyTrack | null>(null);
+  const [teacherSubjects, setTeacherSubjects] = useState<string[]>([]);
+  const [studyTracks, setStudyTracks] = useState<StudyTrack[]>([]);
   const [studyTrackOther, setStudyTrackOther] = useState("");
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
@@ -106,11 +106,11 @@ export function Signup() {
       setError("As senhas não conferem.");
       return;
     }
-    if (accountType === 'professor' && !TEACHER_SUBJECTS.includes(teacherSubject)) {
-      setError('Escolha sua matéria antes de criar a conta.'); return;
+    if (accountType === 'professor' && !teacherSubjects.length) {
+      setError('Escolha pelo menos uma matéria antes de criar a conta.'); return;
     }
-    if (accountType === 'aluno' && !studyTrack) {
-      setError('Escolha o vestibular que você quer trilhar agora.'); return;
+    if (accountType === 'aluno' && !studyTracks.length) {
+      setError('Escolha pelo menos um vestibular que você quer trilhar agora.'); return;
     }
 
     if (!acceptTerms) {
@@ -141,8 +141,8 @@ export function Signup() {
             password,
             acceptTerms: true,
             accountType: accountType === 'professor' ? 'TEACHER' : 'STUDENT_INDEPENDENT',
-            ...(accountType === 'professor' ? { teacherSubject } : {}),
-            ...(accountType === 'aluno' && studyTrack ? { studyTrack, ...(studyTrack === 'OUTRO' && studyTrackOther.trim() ? { studyTrackOther: studyTrackOther.trim() } : {}) } : {}),
+            ...(accountType === 'professor' ? { teacherSubjects } : {}),
+            ...(accountType === 'aluno' && studyTracks.length ? { studyTracks, ...(studyTracks.includes('OUTRO') && studyTrackOther.trim() ? { studyTrackOther: studyTrackOther.trim() } : {}) } : {}),
           });
       // Conta recém-criada nasce com e-mail não verificado: segue para a tela
       // de confirmação (código de 6 dígitos). Quem já tem e-mail verificado
@@ -218,8 +218,26 @@ export function Signup() {
       {accountType === 'aluno' ? <GoogleSignIn label="Criar conta com Google" /> : null}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        {accountType === 'aluno' ? <StudyTrackPicker idPrefix="cadastro" value={studyTrack} other={studyTrackOther} onChange={setStudyTrack} onOtherChange={setStudyTrackOther} /> : null}
-        {accountType === 'professor' ? <div><label htmlFor="teacher-subject" className="mb-1.5 block text-sm font-medium text-graphite">Matéria que você leciona</label><select id="teacher-subject" required value={teacherSubject} onChange={event => setTeacherSubject(event.target.value)} className="w-full rounded-xl border border-surface-line bg-white p-3"><option value="">Escolha sua matéria</option>{TEACHER_SUBJECTS.map(subject => <option key={subject} value={subject}>{subject}</option>)}</select><p className="mt-2 text-xs text-graphite-500">Suas questões ficarão no seu espaço pessoal até serem revisadas para publicação.</p></div> : null}
+        {accountType === 'aluno' ? <StudyTrackPicker idPrefix="cadastro" value={studyTracks} other={studyTrackOther} onChange={setStudyTracks} onOtherChange={setStudyTrackOther} /> : null}
+        {accountType === 'professor' ? (
+          <fieldset>
+            <legend className="mb-1.5 block text-sm font-medium text-graphite">Matérias que você leciona</legend>
+            <p className="mb-3 text-xs text-graphite-500">Marque até {MAX_TEACHER_SUBJECTS}. A primeira marcada é a principal.</p>
+            <div className="flex flex-wrap gap-2">
+              {TEACHER_SUBJECTS.map((subject) => {
+                const checked = teacherSubjects.includes(subject);
+                const full = !checked && teacherSubjects.length >= MAX_TEACHER_SUBJECTS;
+                return (
+                  <label key={subject} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition ${checked ? 'border-primary bg-primary-50 font-semibold text-graphite' : 'border-surface-line bg-white text-graphite-600'} ${full ? 'cursor-not-allowed opacity-50' : ''}`}>
+                    <input type="checkbox" checked={checked} disabled={full} onChange={() => setTeacherSubjects((list) => (list.includes(subject) ? list.filter((s) => s !== subject) : [...list, subject]))} className="h-4 w-4 accent-graphite" />
+                    {subject}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-graphite-500">Suas questões ficarão no seu espaço pessoal até serem revisadas para publicação.</p>
+          </fieldset>
+        ) : null}
         {isInstitution ? (
           <section aria-label="Dados da instituição" className="space-y-4 rounded-2xl border border-surface-line bg-surface-card p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-graphite-400">Dados da instituição</p>

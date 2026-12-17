@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getAccessToken } from '@/lib/auth';
 import { apiEssay, apiEssayCreate, apiEssays, type Essay, type EssayPage, type EssaySummary } from '@/lib/api';
 
+import { teacherSubjectsOf } from "@/lib/teacher-subjects";
 export function Essays() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -53,6 +54,6 @@ export function Essays() {
       {!list.items.length ? <Card className="bg-white p-8"><h2 className="text-lg font-semibold">{page === 1 ? 'Sua próxima ideia começa aqui' : 'Não há redações nesta página'}</h2><p className="mt-2 text-graphite-500">Crie uma redação para começar. O editor salva seu texto automaticamente.</p></Card> : <div className="grid gap-4 sm:grid-cols-2">{list.items.map(item => <Link to={`/app/redacoes/${item.id}`} key={item.id} className="rounded-2xl focus-visible:outline-primary"><Card className="h-full bg-white p-6 transition hover:border-primary"><h2 className="break-words text-lg font-semibold">{item.title || 'Redação sem título'}</h2><p className="mt-2 break-words text-sm text-graphite-500">{item.theme || 'Tema livre'}</p><p className="mt-5 text-xs text-graphite-400">{item.wordCount} palavras · Versão {item.version} · {new Date(item.updatedAt).toLocaleString('pt-BR')}</p></Card></Link>)}</div>}
       {page > 1 || list.hasMore ? <div className="mt-6 flex items-center justify-between"><Button variant="outline" disabled={page === 1 || loading} onClick={() => setPage(value => value - 1)}>Anterior</Button><span className="text-sm">Página {page}</span><Button variant="outline" disabled={!list.hasMore || loading} onClick={() => setPage(value => value + 1)}>Próxima</Button></div> : null}
     </> : null}
-    {!id ? <EssayThemeCatalog teacherSubject={user?.teacherSubject ?? null} /> : null}
+    {!id ? <EssayThemeCatalog teacherSubjects={teacherSubjectsOf(user)} /> : null}
   </div></main>;
 }

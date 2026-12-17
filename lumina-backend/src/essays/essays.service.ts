@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { PrismaService } from '../database/prisma.service';
 import { countWords, SaveEssayDto } from './essays.dto';
 
+import { teacherSubjectsOf } from '../users/teacher-subjects';
 const summarySelect = { id: true, title: true, theme: true, wordCount: true, version: true, updatedAt: true, createdAt: true } as const;
 
 @Injectable()
@@ -18,7 +19,7 @@ export class EssaysService {
 
   async createTheme(userId: string, title: string) {
     const teacher = await this.prisma.teacherProfile.findUnique({ where: { userId } });
-    if (!teacher || !['Língua Portuguesa', 'Literatura', 'Redação'].includes(teacher.subject)) {
+    if (!teacher || !teacherSubjectsOf(teacher).some((s) => ['Língua Portuguesa', 'Literatura', 'Redação'].includes(s))) {
       throw new ForbiddenException('Somente professores de Português, Literatura ou Redação podem criar temas.');
     }
     return this.prisma.essayTheme.create({ data: { title: title.trim(), exam: 'AUTORAL', createdBy: userId } });

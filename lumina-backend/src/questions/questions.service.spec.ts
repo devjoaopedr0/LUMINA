@@ -296,6 +296,28 @@ describe('QuestionsService', () => {
       expect(result.canManageBank).toBe(false);
     });
 
+    it('aceita várias opções por filtro e junta com o filtro de uma opção só', async () => {
+      questionsRepository.count.mockResolvedValue(0);
+      questionsRepository.findMany.mockResolvedValue([]);
+
+      await service.findAll('user-1', {
+        subjectId: 's-1',
+        subjectIds: ['s-1', 's-2'],
+        difficulties: [QuestionDifficulty.FACIL, QuestionDifficulty.DIFICIL],
+        exams: ['ENEM', 'FUVEST'],
+        years: [2024, 2027],
+        page: 1,
+        limit: 20,
+      });
+
+      const where = questionsRepository.count.mock.calls[0][0];
+      expect(where.subjectId).toEqual({ in: ['s-1', 's-2'] });
+      expect(where.difficulty).toEqual({ in: [QuestionDifficulty.FACIL, QuestionDifficulty.DIFICIL] });
+      expect(where.year).toEqual({ in: [2024, 2027] });
+      expect(where.exam).toBeUndefined();
+      expect(where.AND).toContainEqual({ OR: [{ exam: { contains: 'ENEM', mode: 'insensitive' } }, { exam: { contains: 'FUVEST', mode: 'insensitive' } }] });
+    });
+
     it('marca canManage=false para questões do banco central quando o usuário não é admin', async () => {
       questionAccessService.getPersonalWorkspace.mockResolvedValue(baseWorkspace);
       questionAccessService.getBankWorkspace.mockResolvedValue({ id: 'ws-banco', type: 'INSTITUTION' });

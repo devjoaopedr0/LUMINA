@@ -16,7 +16,8 @@ type Handler = (ctx: { url: URL; body: any; route: Route }) => Json | { status: 
 
 export interface MockApi {
   on(method: string, path: string | RegExp, handler: Handler | Json): MockApi;
-  calls: { method: string; path: string; body: any }[];
+  /** `url` traz a query (?a=1&b=2) para conferir filtros. */
+  calls: { method: string; path: string; url: string; body: any }[];
   unhandled: string[];
   /** Entra direto, sem passar pela tela de login. */
   signIn(user?: Partial<ApiUserLike>): Promise<void>;
@@ -58,7 +59,7 @@ export function makeUser(over: Partial<ApiUserLike> = {}): ApiUserLike {
     studySessionMinutes: null,
     weeklyStudyDays: null,
     // Trilha já escolhida: o cartão "Escolha sua trilha" só aparece no teste dele.
-    studyTrack: 'ENEM',
+    studyTracks: ['ENEM'],
     studyTrackOther: null,
     teacherSubject: null,
     termsVersion: '2026-12',
@@ -109,7 +110,7 @@ export async function installMockApi(page: Page): Promise<MockApi> {
     } catch {
       body = request.postData();
     }
-    api.calls.push({ method, path: url.pathname, body });
+    api.calls.push({ method, path: url.pathname, url: url.pathname + url.search, body });
     const found = handlers.find((h) => h.method === method && (typeof h.path === 'string' ? h.path === url.pathname : h.path.test(url.pathname)));
     if (!found) {
       api.unhandled.push(`${method} ${url.pathname}`);

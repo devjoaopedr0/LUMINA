@@ -494,7 +494,7 @@ export function Dashboard() {
             </div>
           </section>
 
-          {isStudent && user && !user.studyTrack ? <StudyTrackPrompt /> : null}
+          {isStudent && user && !user.studyTracks?.length ? <StudyTrackPrompt /> : null}
           {showFirstSteps ? <FirstStepsCard steps={beginnerSteps} onHide={hideFirstSteps} /> : null}
 
           {pendingInvite && <section className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-5" aria-label="Convite institucional pendente">

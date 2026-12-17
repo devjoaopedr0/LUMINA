@@ -188,7 +188,10 @@ model EssayRevision {
 
 model TeacherProfile {
   userId    String   @id @map("user_id") @db.Uuid
+  /// Matéria principal (a primeira da lista).
   subject   String   @db.VarChar(120)
+  /// Todas as matérias que leciona (src/users/teacher-subjects.ts); vazio em contas antigas.
+  subjects  String[] @default([])
   createdAt DateTime @default(now()) @map("created_at")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -422,9 +425,9 @@ model UserProfile {
   preferredStudyPeriod String?   @map("preferred_study_period") @db.VarChar(20)
   studySessionMinutes  Int?      @map("study_session_minutes")
   weeklyStudyDays      Int?      @map("weekly_study_days")
-  /// Trilha escolhida no cadastro (ENEM, FUVEST, UNICAMP, UNESP, UERJ ou OUTRO; src/users/study-tracks.ts).
-  studyTrack           String?   @map("study_track") @db.VarChar(20)
-  /// Nome digitado quando a trilha é OUTRO (vestibular ou concurso que a Lumina ainda não atende).
+  /// Trilhas escolhidas no cadastro, uma ou mais (ENEM, FUVEST, UNICAMP, UNESP, UERJ, OUTRO; src/users/study-tracks.ts).
+  studyTracks          String[]  @default([]) @map("study_tracks")
+  /// Nome digitado quando uma das trilhas é OUTRO (vestibular ou concurso que a Lumina ainda não atende).
   studyTrackOther      String?   @map("study_track_other") @db.VarChar(80)
   createdAt            DateTime  @default(now()) @map("created_at")
   updatedAt            DateTime  @updatedAt @map("updated_at")

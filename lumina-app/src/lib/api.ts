@@ -37,10 +37,12 @@ export interface ApiUser {
   preferredStudyPeriod: string | null;
   studySessionMinutes: number | null;
   weeklyStudyDays: number | null;
-  /** Trilha escolhida no cadastro (lib/study-tracks.ts). */
-  studyTrack?: import("@/lib/study-tracks").StudyTrack | null;
+  /** Trilhas escolhidas no cadastro, uma ou mais (lib/study-tracks.ts). */
+  studyTracks?: import("@/lib/study-tracks").StudyTrack[];
   studyTrackOther?: string | null;
   teacherSubject: string | null;
+  /** Todas as matérias do professor (a primeira é a principal). */
+  teacherSubjects?: string[];
   /** Versão dos Termos aceita; null = nunca aceitou (ex.: cadastro pelo Google). */
   termsVersion: string | null;
   termsAcceptedAt: string | null;
@@ -465,7 +467,8 @@ export function apiRegister(payload: {
   email: string;
   password: string;
   teacherSubject?: string;
-  studyTrack?: import("@/lib/study-tracks").StudyTrack;
+  teacherSubjects?: string[];
+  studyTracks?: import("@/lib/study-tracks").StudyTrack[];
   studyTrackOther?: string;
   acceptTerms: true;
 }): Promise<AuthResponse> {
@@ -557,7 +560,7 @@ export interface UpdateProfilePayload {
   preferredStudyPeriod?: string | null;
   studySessionMinutes?: number | null;
   weeklyStudyDays?: number | null;
-  studyTrack?: import("@/lib/study-tracks").StudyTrack | null;
+  studyTracks?: import("@/lib/study-tracks").StudyTrack[];
   studyTrackOther?: string | null;
 }
 
@@ -748,6 +751,13 @@ export interface QuestionFilters {
   status?: import("@/lib/question-formats").QuestionStatus;
   boardId?: string;
   seriesId?: string;
+  /** Várias opções de uma vez (o servidor junta com os campos de uma opção). */
+  subjectIds?: string[];
+  difficulties?: QuestionDifficulty[];
+  exams?: string[];
+  years?: number[];
+  types?: import("@/lib/question-formats").QuestionType[];
+  boardIds?: string[];
   sort?: QuestionSort;
   page?: number;
   limit?: number;
@@ -1291,6 +1301,12 @@ export function apiListQuestions(
   if (filters.status) params.set("status", filters.status);
   if (filters.seriesId) params.set("seriesId", filters.seriesId);
   else if (filters.boardId) params.set("boardId", filters.boardId);
+  if (filters.subjectIds?.length) params.set("subjectIds", filters.subjectIds.join(","));
+  if (filters.difficulties?.length) params.set("difficulties", filters.difficulties.join(","));
+  if (filters.exams?.length) params.set("exams", filters.exams.join(","));
+  if (filters.years?.length) params.set("years", filters.years.join(","));
+  if (filters.types?.length) params.set("types", filters.types.join(","));
+  if (filters.boardIds?.length) params.set("boardIds", filters.boardIds.join(","));
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.page) params.set("page", String(filters.page));
   if (filters.limit) params.set("limit", String(filters.limit));

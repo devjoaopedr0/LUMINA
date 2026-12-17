@@ -18,8 +18,9 @@ import type { StudyTrack } from '@/lib/study-tracks';
 export function Profile() {
   const { user, updateProfile, logout, logoutAll } = useAuth();
   const isStudentAccount = user?.accountType === 'STUDENT_INDEPENDENT' || user?.accountType === 'STUDENT_INSTITUTION';
+  const [studyTracks, setStudyTracks] = useState<StudyTrack[]>(user?.studyTracks ?? []);
   const [form, setForm] = useState({
-    firstName: '', lastName: '', username: '', avatarUrl: '', phone: '', birthDate: '', bio: '', educationLevel: '', schoolYear: '', schoolName: '', desiredCourse: '', targetUniversity: '', studyTrack: '', studyTrackOther: '', sisuModality: '', preferredStudyPeriod: '', studySessionMinutes: '', weeklyStudyDays: '',
+    firstName: '', lastName: '', username: '', avatarUrl: '', phone: '', birthDate: '', bio: '', educationLevel: '', schoolYear: '', schoolName: '', desiredCourse: '', targetUniversity: '', studyTrackOther: '', sisuModality: '', preferredStudyPeriod: '', studySessionMinutes: '', weeklyStudyDays: '',
   });
   const [targetExam, setTargetExam] = useState('');
   const [targetExamDate, setTargetExamDate] = useState('');
@@ -42,6 +43,7 @@ export function Profile() {
 
   useEffect(() => {
     if (!user) return;
+    setStudyTracks(user.studyTracks ?? []);
     setForm({
       firstName: user.firstName ?? '',
       lastName: user.lastName ?? '',
@@ -54,7 +56,6 @@ export function Profile() {
       schoolYear: user.schoolYear?.toString() ?? '',
       schoolName: user.schoolName ?? '',
       desiredCourse: user.desiredCourse ?? '',
-      studyTrack: user.studyTrack ?? '',
       studyTrackOther: user.studyTrackOther ?? '',
       targetUniversity: user.targetUniversity ?? '',
       sisuModality: user.sisuModality ?? '',
@@ -196,7 +197,7 @@ export function Profile() {
         schoolYear: form.schoolYear ? Number(form.schoolYear) : null,
         schoolName: form.schoolName.trim() || null,
         desiredCourse: form.desiredCourse.trim() || null,
-        ...(isStudentAccount ? { studyTrack: (form.studyTrack || null) as StudyTrack | null, studyTrackOther: form.studyTrack === 'OUTRO' ? form.studyTrackOther.trim() || null : null } : {}),
+        ...(isStudentAccount ? { studyTracks, studyTrackOther: studyTracks.includes('OUTRO') ? form.studyTrackOther.trim() || null : null } : {}),
         targetUniversity: form.targetUniversity.trim() || null,
         sisuModality: (form.sisuModality || null) as SisuModality | null,
         preferredStudyPeriod: form.preferredStudyPeriod || null,
@@ -304,7 +305,7 @@ export function Profile() {
                 <Field label="Etapa de ensino"><select value={form.educationLevel} onChange={(e) => update('educationLevel', e.target.value)} className="w-full rounded-xl border border-surface-line bg-white px-4 py-3 text-sm"><option value="">Não informado</option><option value="FUNDAMENTAL_II">Ensino fundamental II</option><option value="ENSINO_MEDIO">Ensino médio</option><option value="CURSINHO">Cursinho</option><option value="SUPERIOR">Ensino superior</option><option value="OUTRO">Outro</option></select></Field>
                 <Field label="Série ou ano"><Input type="number" min={1} max={9} value={form.schoolYear} onChange={(e) => update('schoolYear', e.target.value)} placeholder="Ex.: 3" /></Field>
                 <div className="sm:col-span-2"><Field label="Escola ou cursinho atual"><Input value={form.schoolName} onChange={(e) => update('schoolName', e.target.value)} maxLength={120} placeholder="Opcional" /></Field></div>
-                {isStudentAccount ? <div className="sm:col-span-2"><StudyTrackPicker idPrefix="perfil" compact value={(form.studyTrack || null) as StudyTrack | null} other={form.studyTrackOther} onChange={(t) => update('studyTrack', t)} onOtherChange={(t) => update('studyTrackOther', t)} /></div> : null}
+                {isStudentAccount ? <div className="sm:col-span-2"><StudyTrackPicker idPrefix="perfil" compact value={studyTracks} other={form.studyTrackOther} onChange={(t) => { setStudyTracks(t); setSuccess(false); }} onOtherChange={(t) => update('studyTrackOther', t)} /></div> : null}
                 <Field label="Curso desejado"><Input value={form.desiredCourse} onChange={(e) => update('desiredCourse', e.target.value)} maxLength={120} placeholder="Ex.: Medicina" /></Field>
                 <Field label="Universidade-alvo"><Input value={form.targetUniversity} onChange={(e) => update('targetUniversity', e.target.value)} maxLength={120} placeholder="Ex.: UFC" /></Field>
                 <div className="sm:col-span-2"><Field label="Modalidade de concorrência no Sisu"><select value={form.sisuModality} onChange={(e) => update('sisuModality', e.target.value)} className="w-full rounded-xl border border-surface-line bg-white px-4 py-3 text-sm"><option value="">Ampla concorrência (padrão)</option>{SISU_MODALITY_OPTIONS.filter((option) => option.value !== 'AC').map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field></div>

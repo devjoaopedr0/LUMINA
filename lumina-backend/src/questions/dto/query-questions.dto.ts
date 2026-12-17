@@ -1,7 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { QuestionDifficulty, QuestionSourceType, QuestionStatus, QuestionType } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsEnum,
   IsInt,
   IsOptional,
@@ -13,6 +14,12 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+
+/** "a,b,c" (ou ?x=a&x=b) vira lista sem vazios nem repetidos. */
+const csv = ({ value }: { value: unknown }) => {
+  const parts = (Array.isArray(value) ? value : [value]).flatMap((v) => String(v ?? '').split(',')).map((v) => v.trim()).filter(Boolean);
+  return parts.length ? [...new Set(parts)] : undefined;
+};
 
 /** Filtros de ordenação aceitos em GET /questions. */
 export const QUESTION_SORTS = ['newest', 'oldest', 'year_desc', 'year_asc'] as const;
@@ -109,6 +116,53 @@ export class QueryQuestionsDto {
   @IsOptional()
   @IsUUID('4', { message: 'seriesId deve ser um UUID válido.' })
   seriesId?: string;
+
+  // Várias opções de uma vez (separadas por vírgula). Somam-se aos filtros
+  // de uma opção só acima, que continuam valendo para quem já os usa.
+  @ApiPropertyOptional({ description: 'Matérias (ids separados por vírgula).' })
+  @IsOptional()
+  @Transform(csv)
+  @ArrayMaxSize(30)
+  @IsUUID('4', { each: true, message: 'subjectIds deve ter UUIDs válidos.' })
+  subjectIds?: string[];
+
+  @ApiPropertyOptional({ description: 'Dificuldades (FACIL,MEDIA,DIFICIL).' })
+  @IsOptional()
+  @Transform(csv)
+  @ArrayMaxSize(3)
+  @IsEnum(QuestionDifficulty, { each: true, message: 'difficulties deve ter FACIL, MEDIA ou DIFICIL.' })
+  difficulties?: QuestionDifficulty[];
+
+  @ApiPropertyOptional({ description: 'Exames por nome (ENEM,FUVEST).' })
+  @IsOptional()
+  @Transform(csv)
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  exams?: string[];
+
+  @ApiPropertyOptional({ description: 'Anos da prova (2023,2024).' })
+  @IsOptional()
+  @Transform((arg) => csv(arg)?.map(Number))
+  @ArrayMaxSize(30)
+  @IsInt({ each: true, message: 'years deve ter anos válidos.' })
+  @Min(1900, { each: true })
+  @Max(2100, { each: true })
+  years?: number[];
+
+  @ApiPropertyOptional({ description: 'Formatos (MULTIPLE_CHOICE,…).' })
+  @IsOptional()
+  @Transform(csv)
+  @ArrayMaxSize(10)
+  @IsEnum(QuestionType, { each: true, message: 'types inválido.' })
+  types?: QuestionType[];
+
+  @ApiPropertyOptional({ description: 'Bancas (ids separados por vírgula).' })
+  @IsOptional()
+  @Transform(csv)
+  @ArrayMaxSize(20)
+  @IsUUID('4', { each: true, message: 'boardIds deve ter UUIDs válidos.' })
+  boardIds?: string[];
 
   @ApiPropertyOptional({
     enum: QUESTION_SORTS,

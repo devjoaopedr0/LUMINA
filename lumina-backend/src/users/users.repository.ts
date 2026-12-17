@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AccountType, Prisma, User, UserProfile } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 
-export type UserWithProfile = User & { profile: UserProfile | null; teacherProfile?: { subject: string } | null };
+export type UserWithProfile = User & { profile: UserProfile | null; teacherProfile?: { subject: string; subjects?: string[] } | null };
 
 /** Aceita o client "normal" (PrismaService) ou um client de transação
  * (Prisma.TransactionClient), para que a criação do usuário possa
@@ -61,10 +61,10 @@ export class UsersRepository {
       firstName: string;
       lastName: string;
       username: string;
-      teacherSubject?: string;
+      teacherSubjects?: string[];
       accountType: AccountType;
       termsVersion?: string;
-      studyTrack?: string | null;
+      studyTracks?: string[];
       studyTrackOther?: string | null;
     },
     db: Db = this.prisma,
@@ -75,13 +75,13 @@ export class UsersRepository {
         passwordHash: data.passwordHash,
         accountType: data.accountType,
         ...(data.termsVersion ? { termsAcceptedAt: new Date(), termsVersion: data.termsVersion } : {}),
-        ...(data.teacherSubject ? { teacherProfile: { create: { subject: data.teacherSubject } } } : {}),
+        ...(data.teacherSubjects?.length ? { teacherProfile: { create: { subject: data.teacherSubjects[0], subjects: data.teacherSubjects } } } : {}),
         profile: {
           create: {
             firstName: data.firstName,
             lastName: data.lastName,
             username: data.username,
-            ...(data.studyTrack ? { studyTrack: data.studyTrack, studyTrackOther: data.studyTrackOther ?? null } : {}),
+            ...(data.studyTracks?.length ? { studyTracks: data.studyTracks, studyTrackOther: data.studyTrackOther ?? null } : {}),
           },
         },
       },

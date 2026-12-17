@@ -1,5 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsIn,
   IsInt,
@@ -88,11 +90,12 @@ export class UpdateProfileDto {
   @MaxLength(120)
   desiredCourse?: string | null;
 
-  /** Trilha de estudo (ENEM, FUVEST…, OUTRO). Vazio apaga. */
+  /** Trilhas de estudo (ENEM, FUVEST…, OUTRO), uma ou mais. Lista vazia apaga. */
   @IsOptional()
-  @Transform(emptyToNull)
-  @IsIn([...STUDY_TRACKS, null], { message: 'Escolha uma trilha da lista.' })
-  studyTrack?: StudyTrack | null;
+  @IsArray()
+  @ArrayMaxSize(STUDY_TRACKS.length)
+  @IsIn(STUDY_TRACKS, { each: true, message: 'Escolha trilhas da lista.' })
+  studyTracks?: StudyTrack[];
 
   @IsOptional()
   @Transform(emptyToNull)

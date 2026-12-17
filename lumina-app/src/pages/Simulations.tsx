@@ -6,6 +6,7 @@ import { ExamStrategyCard } from '@/components/simulations/ExamStrategyCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { AlternativeText, QuestionStem } from "@/components/question/QuestionStem";
 import { stemPreview } from "@/lib/question-text";
+import { teacherSubjectsOf } from "@/lib/teacher-subjects";
 import {
   apiCreateQuestion,
   apiCreateSimulation,
@@ -106,7 +107,7 @@ export function Simulations() {
   // cadastrada — mostrar o atalho só quando o tema escolhido bate evita um
   // clique que sempre terminaria em erro.
   const selectedSubjectName = subjects.find(s => s.id === subjectId)?.name;
-  const canCreateQuestionHere = user?.accountType === 'TEACHER' && !!user.teacherSubject && user.teacherSubject === selectedSubjectName;
+  const canCreateQuestionHere = user?.accountType === 'TEACHER' && !!selectedSubjectName && teacherSubjectsOf(user).includes(selectedSubjectName);
 
   // Criação de questão inline pelo professor, quando o banco não tem nada
   // que sirva para o tema/subtema escolhido.

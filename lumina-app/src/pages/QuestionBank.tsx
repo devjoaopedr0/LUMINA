@@ -34,6 +34,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { studyTrackOption } from "@/lib/study-tracks";
+import { teacherSubjectsOf } from "@/lib/teacher-subjects";
+import { MultiSelect } from "@/components/ui/MultiSelect";
 import {
   apiCreateQuestion,
   apiDeleteQuestion,
@@ -69,6 +71,21 @@ function filterSelectClass() {
 
 const SORT_LABEL: Record<QuestionSort, string> = { newest: "Mais recentes", oldest: "Mais antigas", year_desc: "Ano (mais novo)", year_asc: "Ano (mais antigo)" };
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+/** Rascunho dos filtros do banco (só vira filtro em "Aplicar"). */
+interface BankDraft {
+  search: string;
+  examNumber: string;
+  subjectIds: string[];
+  topicId: string;
+  difficulties: string[];
+  examNames: string[];
+  years: string[];
+  types: string[];
+  boardIds: string[];
+}
+
+const EMPTY_DRAFT: BankDraft = { search: "", examNumber: "", subjectIds: [], topicId: "", difficulties: [], examNames: [], years: [], types: [], boardIds: [] };
 
 function uniqueNames(items: { name: string }[]): string[] {
   return [...new Set(items.map((item) => item.name))].sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -139,14 +156,18 @@ function useQuestionCatalog() {
 }
 
 interface QuestionFormProps {
-  teacherSubject?: string | null;
+  /** Matérias do professor (vazio para quem não é professor). */
+  teacherSubjects?: string[];
   initial: Question | null;
   onSaved: (question: Question) => void;
   onCancel: () => void;
 }
 
-function QuestionForm({ initial, onSaved, onCancel, teacherSubject }: QuestionFormProps) {
+function QuestionForm({ initial, onSaved, onCancel, teacherSubjects = [] }: QuestionFormProps) {
   const catalog = useQuestionCatalog();
+  // Professor escolhe entre as próprias matérias (a da questão, ao editar).
+  const [teacherChoice, setTeacherChoice] = useState(() => (initial?.subject && teacherSubjects.includes(initial.subject) ? initial.subject : teacherSubjects[0] ?? ""));
+  const teacherSubject = teacherSubjects.length ? teacherChoice : null;
   const emptyAlternatives = (): QuestionAlternativePayload[] => [
     { text: "", isCorrect: false },
     { text: "", isCorrect: false },
@@ -301,7 +322,9 @@ function QuestionForm({ initial, onSaved, onCancel, teacherSubject }: QuestionFo
           <label htmlFor="subject" className="mb-1.5 block text-sm font-medium text-graphite">
             Matéria
           </label>
-          {teacherSubject ? <input id="subject" value={teacherSubject} disabled className={filterSelectClass()} /> : <select
+          {teacherSubject ? (teacherSubjects.length > 1
+            ? <select id="subject" value={teacherChoice} onChange={(e) => setTeacherChoice(e.target.value)} className={filterSelectClass()}>{teacherSubjects.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+            : <input id="subject" value={teacherSubject} disabled className={filterSelectClass()} />) : <select
             id="subject"
             value={subjectId}
             onChange={(e) => handleSubjectChange(e.target.value)}
@@ -806,28 +829,25 @@ export function QuestionBank() {
   });
   const bankMatrix = useEnemMatrix();
   const skillInfo = skillFromMatrix(bankMatrix, skillFilter);
-  // Sem filtro vindo de link, o banco abre na prova da trilha do aluno (ENEM ou Fuvest).
-  const trackExam = !linkedSubjectId && !linkedTopicId && !linkedQuestionId && !searchParams.get("enemSkill")
-    ? studyTrackOption(user?.studyTrack)?.bankExam ?? ""
-    : "";
+  // Sem filtro vindo de link, o banco abre nas provas das trilhas do aluno (ENEM e/ou Fuvest).
+  const trackExams = !linkedSubjectId && !linkedTopicId && !linkedQuestionId && !searchParams.get("enemSkill")
+    ? [...new Set((user?.studyTracks ?? []).map((t) => studyTrackOption(t)?.bankExam).filter((e): e is "ENEM" | "FUVEST" => Boolean(e)))]
+    : [];
   const [filters, setFilters] = useState<QuestionFilters>({
     page: 1,
     limit: 10,
     sort: "newest",
     subjectId: linkedSubjectId || undefined,
     topicId: linkedTopicId || undefined,
-    exam: trackExam || undefined,
+    exams: trackExams.length ? trackExams : undefined,
   });
-  const [draft, setDraft] = useState({
-    search: "",
-    examNumber: "",
-    subjectId: linkedSubjectId,
+  // Matéria, exame, ano, dificuldade, formato e banca aceitam várias opções;
+  // o tópico só aparece com uma matéria escolhida.
+  const [draft, setDraft] = useState<BankDraft>({
+    ...EMPTY_DRAFT,
+    subjectIds: linkedSubjectId ? [linkedSubjectId] : [],
     topicId: linkedTopicId,
-    difficulty: "",
-    examName: trackExam,
-    year: "",
-    type: "",
-    boardId: "",
+    examNames: trackExams,
   });
   // Bancas do Banco Multibancas para o filtro (ENEM, FUVEST, UERJ…).
   const [boards, setBoards] = useState<BankBoard[]>([]);
@@ -873,37 +893,37 @@ export function QuestionBank() {
       .finally(() => setLoading(false));
   }, [filters, skillFilter]);
 
-  function handleSubjectChange(id: string) {
-    setDraft((d) => ({ ...d, subjectId: id, topicId: "" }));
-    if (id) catalog.loadTopics(id);
+  function handleSubjectsChange(ids: string[]) {
+    setDraft((d) => ({ ...d, subjectIds: ids, topicId: ids.length === 1 && ids[0] === d.subjectIds[0] && d.subjectIds.length === 1 ? d.topicId : "" }));
+    if (ids.length === 1) catalog.loadTopics(ids[0]);
   }
 
-  function handleExamChange(name: string) {
-    setDraft((d) => ({ ...d, examName: name, year: "" }));
+  function handleExamsChange(names: string[]) {
+    // Ano que não existe em nenhum dos exames escolhidos sai do filtro.
+    const allowed = new Set(names.flatMap((name) => catalog.yearsForExam(name).map(String)));
+    setDraft((d) => ({ ...d, examNames: names, years: d.years.filter((y) => allowed.has(y)) }));
   }
 
   function applyFilters(e: FormEvent) {
     e.preventDefault();
-    const year = draft.year ? Number(draft.year) : undefined;
     setFilters({
       page: 1,
       limit,
       sort,
-      subjectId: draft.subjectId || undefined,
-      topicId: draft.topicId || undefined,
-      difficulty: (draft.difficulty || undefined) as QuestionDifficulty | undefined,
+      subjectIds: draft.subjectIds.length ? draft.subjectIds : undefined,
+      topicId: draft.subjectIds.length === 1 && draft.topicId ? draft.topicId : undefined,
+      difficulties: draft.difficulties.length ? (draft.difficulties as QuestionDifficulty[]) : undefined,
       search: draft.search.trim() || undefined,
       examNumber: draft.examNumber ? Number(draft.examNumber) : undefined,
-      examId: year ? catalog.examIdFor(draft.examName, year) : undefined,
-      exam: draft.examName || undefined,
-      year,
-      type: (draft.type || undefined) as QuestionType | undefined,
-      boardId: draft.boardId || undefined,
+      exams: draft.examNames.length ? draft.examNames : undefined,
+      years: draft.years.length ? draft.years.map(Number) : undefined,
+      types: draft.types.length ? (draft.types as QuestionType[]) : undefined,
+      boardIds: draft.boardIds.length ? draft.boardIds : undefined,
     });
   }
 
   function clearFilters() {
-    setDraft({ search: "", examNumber: "", subjectId: "", topicId: "", difficulty: "", examName: "", year: "", type: "", boardId: "" });
+    setDraft(EMPTY_DRAFT);
     setSort("newest");
     setLimit(10);
     setFilters({ page: 1, limit: 10, sort: "newest" });
@@ -1016,7 +1036,7 @@ export function QuestionBank() {
             </div>
             <Card className="bg-white">
               <QuestionForm
-                teacherSubject={user?.teacherSubject}
+                teacherSubjects={teacherSubjectsOf(user)}
                 initial={editing}
                 onSaved={handleSaved}
                 onCancel={() => {
@@ -1045,7 +1065,7 @@ export function QuestionBank() {
                     Capturar questão
                   </Button>
                 ) : null}
-              {(data?.canManageBank || user?.teacherSubject) && (
+              {(data?.canManageBank || teacherSubjectsOf(user).length > 0) && (
                 <>
                   {data?.canManageBank ? <Button variant="outline" onClick={() => { setImportOpen(true); setImportError(null); setImportReport(null); }}>
                     <Upload className="h-4 w-4" />
@@ -1124,93 +1144,61 @@ export function QuestionBank() {
               <form onSubmit={applyFilters} className="grid grid-cols-1 gap-4 md:grid-cols-5">
                 <label className="md:col-span-3 text-sm">Texto da questão<input value={draft.search} maxLength={120} onChange={event => setDraft(d => ({ ...d, search: event.target.value }))} placeholder="Buscar no enunciado" className="mt-1 w-full rounded-xl border border-surface-line p-3" /></label>
                 <label className="md:col-span-2 text-sm">Número na prova<input type="number" min={1} max={9999} value={draft.examNumber} onChange={event => setDraft(d => ({ ...d, examNumber: event.target.value }))} placeholder="Ex.: 47" className="mt-1 w-full rounded-xl border border-surface-line p-3" /></label>
-                <select
-                  value={draft.subjectId}
-                  onChange={(e) => handleSubjectChange(e.target.value)}
-                  className={filterSelectClass()}
-                >
-                  <option value="">Matéria</option>
-                  {catalog.subjects.map((subject) => (
-                    <option key={subject.id} value={subject.id}>
-                      {subject.name}
-                    </option>
-                  ))}
-                </select>
+                <MultiSelect
+                  label="Matéria"
+                  value={draft.subjectIds}
+                  onChange={handleSubjectsChange}
+                  options={catalog.subjects.map((subject) => ({ value: subject.id, label: subject.name }))}
+                />
                 <select
                   value={draft.topicId}
                   onChange={(e) => setDraft((d) => ({ ...d, topicId: e.target.value }))}
                   className={filterSelectClass()}
-                  disabled={!draft.subjectId}
+                  aria-label="Conteúdo / tópico"
+                  disabled={draft.subjectIds.length !== 1}
                 >
                   <option value="">
-                    {draft.subjectId ? "Conteúdo / tópico" : "Escolha a matéria"}
+                    {draft.subjectIds.length === 1 ? "Conteúdo / tópico" : draft.subjectIds.length > 1 ? "Tópico: escolha uma matéria só" : "Escolha a matéria"}
                   </option>
-                  {(catalog.topics[draft.subjectId] ?? []).map((topic) => (
+                  {(draft.subjectIds.length === 1 ? catalog.topics[draft.subjectIds[0]] ?? [] : []).map((topic) => (
                     <option key={topic.id} value={topic.id}>
                       {topic.name}
                     </option>
                   ))}
                 </select>
-                <select
-                  value={draft.examName}
-                  onChange={(e) => handleExamChange(e.target.value)}
-                  className={filterSelectClass()}
-                >
-                  <option value="">Exame / vestibular</option>
-                  {catalog.examNames.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={draft.year}
-                  onChange={(e) => setDraft((d) => ({ ...d, year: e.target.value }))}
-                  className={filterSelectClass()}
-                  disabled={!draft.examName}
-                >
-                  <option value="">
-                    {draft.examName ? "Ano" : "Escolha o exame"}
-                  </option>
-                  {catalog.yearsForExam(draft.examName).map((yearOption) => (
-                    <option key={yearOption} value={yearOption}>
-                      {yearOption}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={draft.difficulty}
-                  onChange={(e) => setDraft((d) => ({ ...d, difficulty: e.target.value }))}
-                  className={filterSelectClass()}
-                >
-                  <option value="">Dificuldade</option>
-                  <option value="FACIL">Fácil</option>
-                  <option value="MEDIA">Média</option>
-                  <option value="DIFICIL">Difícil</option>
-                </select>
-                <select
-                  value={draft.type}
-                  onChange={(e) => setDraft((d) => ({ ...d, type: e.target.value }))}
-                  className={filterSelectClass()}
-                  aria-label="Formato"
-                >
-                  <option value="">Formato</option>
-                  {(Object.keys(TYPE_LABEL) as QuestionType[]).filter((t) => t !== "ESSAY").map((t) => (
-                    <option key={t} value={t}>{TYPE_LABEL[t]}</option>
-                  ))}
-                </select>
+                <MultiSelect
+                  label="Exame / vestibular"
+                  value={draft.examNames}
+                  onChange={handleExamsChange}
+                  options={catalog.examNames.map((name) => ({ value: name, label: name }))}
+                />
+                <MultiSelect
+                  label="Ano"
+                  value={draft.years}
+                  onChange={(years) => setDraft((d) => ({ ...d, years }))}
+                  disabled={!draft.examNames.length}
+                  disabledLabel="Ano: escolha o exame"
+                  options={[...new Set(draft.examNames.flatMap((name) => catalog.yearsForExam(name)))].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) }))}
+                />
+                <MultiSelect
+                  label="Dificuldade"
+                  value={draft.difficulties}
+                  onChange={(difficulties) => setDraft((d) => ({ ...d, difficulties }))}
+                  options={[{ value: "FACIL", label: "Fácil" }, { value: "MEDIA", label: "Média" }, { value: "DIFICIL", label: "Difícil" }]}
+                />
+                <MultiSelect
+                  label="Formato"
+                  value={draft.types}
+                  onChange={(types) => setDraft((d) => ({ ...d, types }))}
+                  options={(Object.keys(TYPE_LABEL) as QuestionType[]).filter((t) => t !== "ESSAY").map((t) => ({ value: t, label: TYPE_LABEL[t] }))}
+                />
                 {boards.length > 0 && (
-                  <select
-                    value={draft.boardId}
-                    onChange={(e) => setDraft((d) => ({ ...d, boardId: e.target.value }))}
-                    className={filterSelectClass()}
-                    aria-label="Banca"
-                  >
-                    <option value="">Banca</option>
-                    {boards.map((b) => (
-                      <option key={b.id} value={b.id}>{b.shortName}</option>
-                    ))}
-                  </select>
+                  <MultiSelect
+                    label="Banca"
+                    value={draft.boardIds}
+                    onChange={(boardIds) => setDraft((d) => ({ ...d, boardIds }))}
+                    options={boards.map((b) => ({ value: b.id, label: b.shortName }))}
+                  />
                 )}
                 <div className="flex items-center gap-2 md:col-span-5">
                   <Button type="submit" size="sm">

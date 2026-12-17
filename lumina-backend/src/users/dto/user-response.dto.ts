@@ -17,6 +17,10 @@ export class UserResponseDto {
   @Expose()
   @ApiProperty({ nullable: true })
   teacherSubject: string | null;
+
+  @Expose()
+  @ApiProperty({ type: [String], description: 'Todas as matérias do professor (a primeira é a principal).' })
+  teacherSubjects: string[];
   @Expose()
   @ApiProperty()
   id: string;
@@ -93,8 +97,8 @@ export class UserResponseDto {
   desiredCourse: string | null;
 
   @Expose()
-  @ApiProperty({ nullable: true, description: 'Trilha de estudo: ENEM, FUVEST, UNICAMP, UNESP, UERJ ou OUTRO.' })
-  studyTrack: string | null;
+  @ApiProperty({ type: [String], description: 'Trilhas de estudo: ENEM, FUVEST, UNICAMP, UNESP, UERJ, OUTRO.' })
+  studyTracks: string[];
 
   @Expose()
   @ApiProperty({ nullable: true })

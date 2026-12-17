@@ -88,7 +88,7 @@ export class WorkspacesService {
       await this.prisma.teacherProfile.upsert({
         where: { userId: user.id },
         update: {},
-        create: { userId: user.id, subject: dto.subject!.trim() },
+        create: { userId: user.id, subject: dto.subject!.trim(), subjects: [dto.subject!.trim()] },
       });
     }
 

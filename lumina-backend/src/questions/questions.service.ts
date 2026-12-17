@@ -43,6 +43,7 @@ import { AnswerDataError, gradeResponse } from './question-formats';
 import { formatView, provenanceView, safeAnswerData, typeLabel } from './question-view';
 import { PUBLISHED_QUESTION } from './question-visibility';
 
+import { teacherSubjectsOf, teachesSubject } from '../users/teacher-subjects';
 interface QuestionClassification {
   subject: string;
   topic: string;
@@ -121,8 +122,8 @@ export class QuestionsService {
     this.validateAlternatives(dto.alternatives);
     const classification = await this.resolveClassification(dto);
     const teacher = await this.prisma.teacherProfile.findUnique({ where: { userId } });
-    if (teacher && classification.subject.toLocaleLowerCase('pt-BR') !== teacher.subject.toLocaleLowerCase('pt-BR')) {
-      throw new BadRequestException(`Sua matéria cadastrada é ${teacher.subject}. Crie questões dessa matéria.`);
+    if (teacher && !teachesSubject(teacher, classification.subject)) {
+      throw new BadRequestException(`Suas matérias cadastradas são: ${teacherSubjectsOf(teacher).join(', ')}. Crie questões delas.`);
     }
 
     const question = await this.questionsRepository.create({
@@ -170,18 +171,29 @@ export class QuestionsService {
       and.push({ OR: [{ status: QuestionStatus.PUBLISHED }, ...(personal ? [{ workspaceId: personal.id }] : [])] });
     }
     if (query.status) where.status = query.status;
-    if (query.type) where.type = query.type;
+    // Filtros de uma opção (antigos) e de várias opções viram uma lista só.
+    const many = <T>(one: T | undefined, list: T[] | undefined): T[] => [...new Set([...(one !== undefined && one !== null && one !== '' ? [one] : []), ...(list ?? [])])];
+    // Uma opção continua igualdade simples; várias viram { in }.
+    const oneOrIn = <T>(list: T[]): T | { in: T[] } => (list.length === 1 ? list[0] : { in: list });
+    const types = many(query.type, query.types);
+    if (types.length) where.type = oneOrIn(types);
+    const boardIds = many(query.boardId, query.boardIds);
     if (query.seriesId) and.push({ examRef: { seriesId: query.seriesId } });
-    else if (query.boardId) and.push({ examRef: { series: { boardId: query.boardId } } });
+    else if (boardIds.length) and.push({ examRef: { series: { boardId: oneOrIn(boardIds) } } });
+    const exams = many(query.exam, query.exams);
+    if (exams.length === 1) where.exam = this.contains(exams[0]);
+    else if (exams.length > 1) and.push({ OR: exams.map((exam) => ({ exam: this.contains(exam) })) });
     if (and.length) where.AND = and;
     if (query.subject) where.subject = this.contains(query.subject);
     if (query.topic) where.topic = this.contains(query.topic);
-    if (query.subjectId) where.subjectId = query.subjectId;
+    const subjectIds = many(query.subjectId, query.subjectIds);
+    if (subjectIds.length) where.subjectId = oneOrIn(subjectIds);
     if (query.topicId) where.topicId = query.topicId;
     if (query.examId) where.examId = query.examId;
-    if (query.difficulty) where.difficulty = query.difficulty;
-    if (query.exam) where.exam = this.contains(query.exam);
-    if (query.year) where.year = query.year;
+    const difficulties = many(query.difficulty, query.difficulties);
+    if (difficulties.length) where.difficulty = oneOrIn(difficulties);
+    const years = many(query.year, query.years);
+    if (years.length) where.year = oneOrIn(years);
     if (query.sourceType) where.sourceType = query.sourceType;
     if (query.examNumber) where.examNumber = query.examNumber;
     if (query.enemSkill) where.enemSkill = query.enemSkill;
@@ -285,8 +297,8 @@ export class QuestionsService {
       examId: question.examId,
     });
     const teacher = await this.prisma.teacherProfile.findUnique({ where: { userId } });
-    if (teacher && classification.subject.toLocaleLowerCase('pt-BR') !== teacher.subject.toLocaleLowerCase('pt-BR')) {
-      throw new BadRequestException(`Sua matéria cadastrada é ${teacher.subject}. Edite questões dessa matéria.`);
+    if (teacher && !teachesSubject(teacher, classification.subject)) {
+      throw new BadRequestException(`Suas matérias cadastradas são: ${teacherSubjectsOf(teacher).join(', ')}. Edite questões delas.`);
     }
 
     const data: Prisma.QuestionUpdateInput = {};

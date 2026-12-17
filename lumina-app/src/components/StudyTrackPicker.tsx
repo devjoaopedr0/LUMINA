@@ -1,8 +1,9 @@
 import { STUDY_TRACKS, type StudyTrack } from '@/lib/study-tracks';
 
 /**
- * Escolha da trilha (cadastro, painel e perfil): um cartão por prova que a
+ * Escolha das trilhas (cadastro, painel e perfil): um cartão por prova que a
  * Lumina atende, com o que ela tem de verdade, e "Outro" com o nome digitado.
+ * Dá para marcar mais de uma.
  */
 export function StudyTrackPicker({
   value,
@@ -12,20 +13,25 @@ export function StudyTrackPicker({
   idPrefix = 'trilha',
   compact = false,
 }: {
-  value: StudyTrack | null;
+  value: StudyTrack[];
   other: string;
-  onChange: (track: StudyTrack) => void;
+  onChange: (tracks: StudyTrack[]) => void;
   onOtherChange: (text: string) => void;
   idPrefix?: string;
   compact?: boolean;
 }) {
+  function toggle(track: StudyTrack) {
+    const next = value.includes(track) ? value.filter((t) => t !== track) : [...value, track];
+    onChange(STUDY_TRACKS.map((t) => t.value).filter((t) => next.includes(t)));
+  }
+  const chosen = STUDY_TRACKS.filter((t) => value.includes(t.value));
   return (
     <fieldset>
-      <legend className="mb-1.5 block text-sm font-medium text-graphite">Qual vestibular você quer trilhar agora?</legend>
-      <p className="mb-3 text-xs text-graphite-500">Dá para trocar depois, no perfil.</p>
-      <div role="radiogroup" className={`grid gap-2 ${compact ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+      <legend className="mb-1.5 block text-sm font-medium text-graphite">Quais vestibulares você quer trilhar agora?</legend>
+      <p className="mb-3 text-xs text-graphite-500">Marque um ou mais. Dá para trocar depois, no perfil.</p>
+      <div className={`grid gap-2 ${compact ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {STUDY_TRACKS.map((track) => {
-          const checked = value === track.value;
+          const checked = value.includes(track.value);
           return (
             <label
               key={track.value}
@@ -34,12 +40,11 @@ export function StudyTrackPicker({
             >
               <input
                 id={`${idPrefix}-${track.value}`}
-                type="radio"
-                name={`${idPrefix}-trilha`}
+                type="checkbox"
                 value={track.value}
                 checked={checked}
-                onChange={() => onChange(track.value)}
-                className="mt-1 accent-graphite"
+                onChange={() => toggle(track.value)}
+                className="mt-1 h-4 w-4 shrink-0 accent-graphite"
               />
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-graphite">{track.label}</span>
@@ -49,10 +54,10 @@ export function StudyTrackPicker({
           );
         })}
       </div>
-      {value === 'OUTRO' ? (
+      {value.includes('OUTRO') ? (
         <div className="mt-3">
           <label htmlFor={`${idPrefix}-outro`} className="mb-1.5 block text-sm font-medium text-graphite">
-            Qual? <span className="font-normal text-graphite-400">(opcional)</span>
+            Qual outro? <span className="font-normal text-graphite-400">(opcional)</span>
           </label>
           <input
             id={`${idPrefix}-outro`}
@@ -64,7 +69,11 @@ export function StudyTrackPicker({
           />
         </div>
       ) : null}
-      {compact && value ? <p className="mt-2 text-xs leading-relaxed text-graphite-500">{STUDY_TRACKS.find((t) => t.value === value)?.support}</p> : null}
+      {compact && chosen.length ? (
+        <ul className="mt-2 space-y-1 text-xs leading-relaxed text-graphite-500">
+          {chosen.map((t) => <li key={t.value}><span className="font-semibold text-graphite">{t.label}:</span> {t.support}</li>)}
+        </ul>
+      ) : null}
     </fieldset>
   );
 }
