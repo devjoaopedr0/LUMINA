@@ -33,7 +33,7 @@ Ordem sugerida, um PR por vez. Espere a CI verde e, depois de cada merge, a publ
 
 7. **Trilhas, filtros e formatação** (#78). As migrations `20261216120000_trilha_de_estudo` e `20261217120000_campos_multiplos` **já estão aplicadas** (16 e 17/12). Elas trocam `study_track` por `study_tracks` e acrescentam `teacher_profiles.subjects`; a API do #77 não lê essas colunas, então a ordem do deploy não importa mais.
 
-A migration `20261215120000_feedback_por_email` (remove a tabela antiga de feedback) deve ser aplicada **depois** do deploy da API nova com `FEEDBACK_EMAIL_TO`. Em 18/12 a API nova já estava no ar; falta a autorização para aplicar. Aplique só ela (`npx prisma db execute --file …` e `npx prisma migrate resolve --applied …`), nunca `migrate deploy` às cegas.
+A migration `20261215120000_feedback_por_email` (remove a tabela antiga de feedback) deve ser aplicada **depois** do deploy da API nova com `FEEDBACK_EMAIL_TO`. **Aplicada em 18/12**, com a API nova já no ar. Aplique só ela (`npx prisma db execute --file …` e `npx prisma migrate resolve --applied …`), nunca `migrate deploy` às cegas.
 
 Cada merge na `main` publica o site e o app pelo Worker. A API na Vercel publica sozinha a partir da `main`.
 
