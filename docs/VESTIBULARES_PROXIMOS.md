@@ -81,7 +81,7 @@ Formatos que o banco ainda não tem (somatória, Certo/Errado) entram como discu
 
 | Exame | Edições cadastradas | Questões publicadas |
 |---|---|---|
-| ENEM | 8 | 91 (2024, 2º dia) |
+| ENEM | 8 | 87 de 90 (2024, 2º dia, caderno azul; faltam 121, 127 e 129) |
 | FUVEST | 10 | 79 (2027, 1ª fase; a 23 foi anulada) |
 | UNICAMP | 8 | 0 |
 | UERJ | 10 | 0 |
