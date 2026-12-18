@@ -60,7 +60,7 @@ Detalhes em `docs/IMPORTACAO_PROVAS.md` › Pendente.
   - conferir e publicar 121, 127 e 129;
   - a 148 foi transcrita errado.
 - **ENEM 2024, 2º dia: duplicadas retiradas (18/12).** Eram 91 publicadas para um dia de 90 questões: 87 do azul e 4 cópias ligadas só ao Caderno 5 (as do azul 100, 109, 135 e 153). As 4 cópias foram arquivadas com nota; duas estão num gabarito de professor (`answer_key_items`), que continua funcionando. Também saiu o código de rodapé do PDF ("*020325AZ4*", "*020325AZ20*") da alternativa E das questões 100 e 153 do azul. Agora são 87 de 90, uma por número; faltam a 121, a 127 e a 129 (rascunhos).
-- **ENEM 2024, caderno 5 (rascunho):** conferir os 4 pares duplicados com o PDF e importar as 11 que faltam.
+- **ENEM 2024, caderno 5 (rascunho):** importar as 11 que faltam (os 4 pares duplicados foram resolvidos em 18/12).
 - **FUVEST 2027 concluída (18/12):** 79 de 80 publicadas. A 21 ganhou a tabela "Técnicas de produção e organização produtiva da mineração de prata (1550-1699)" e o crédito, copiados do PDF oficial (pág. 9), e foi publicada com a resposta A. A 23 foi anulada pela FUVEST (gabarito retificado de 04/11/2026): o enunciado oficial dá "35° Leste" para Porto de Galinhas, que fica a oeste, e nenhuma alternativa confere. Ela foi arquivada com essa nota, porque o banco não tem como mostrar questão sem resposta.
 - **Provas novas:** passo a passo e prioridade em `docs/VESTIBULARES_PROXIMOS.md`. Uma prova publicada aparece sozinha no filtro e nas trilhas (#78). A UNESP ainda não tem edição cadastrada.
 - **Limpeza de 17/12 (feita):** apagadas as provas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11; "FUVEST 2027" virou "FUVEST" (ano 2027), com as 80 questões.
