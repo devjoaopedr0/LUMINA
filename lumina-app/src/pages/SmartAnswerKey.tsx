@@ -7,6 +7,7 @@ import { getAccessToken } from '@/lib/auth';
 import { detectDocument, enhanceDocument, outputSize, warpPerspective } from '@/lib/doc-scanner';
 import { fileToRaster, nextFrame, rasterToGrayPage } from '@/lib/doc-scanner-canvas';
 import { buildPdf, bytesToBase64 } from '@/lib/pdf-writer';
+import { QuestionStem } from "@/components/question/QuestionStem";
 import {
   apiAnswerKey,
   apiAnswerKeyCheck,
@@ -114,7 +115,7 @@ function QuestionExplanation({ answerKeyId, question }: { answerKeyId: string; q
           </p>
           <details className="mt-2 text-xs text-graphite-600">
             <summary className="cursor-pointer font-medium">Ver enunciado da questão</summary>
-            <p className="mt-1 whitespace-pre-line">{state.data.stem}</p>
+            <QuestionStem className="mt-1 text-xs" questionId={question.questionId} stem={state.data.stem} />
           </details>
           <div className="mt-2 whitespace-pre-line text-sm">{state.data.explanation}</div>
         </div>

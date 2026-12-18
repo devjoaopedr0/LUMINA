@@ -16,6 +16,7 @@ import {
   type Subject,
 } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
+import { stemPreview } from "@/lib/question-text";
 import {
   TYPE_LABEL,
   download,
@@ -81,7 +82,7 @@ function ClassView({ r }: { r: ClassReport }) {
         <Table head={['Aluno', 'Respostas', 'Acerto', 'Estudo', 'Risco']} rows={(r.class?.students ?? []).map((s) => [s.name, s.answerCount, percent(s.accuracy), minutes(s.studyMinutes), s.riskLevel === 'NONE' ? '—' : s.riskLevel === 'HIGH' ? 'Alto' : s.riskLevel === 'MEDIUM' ? 'Médio' : 'Baixo'])} />
       </Section>
       {r.subjects.length ? <Section title="Por matéria"><Table head={['Matéria', 'Respostas', 'Acerto']} rows={r.subjects.map((s) => [s.subject, s.attempts, percent(s.accuracy)])} /></Section> : null}
-      {r.difficultQuestions.length ? <Section title="Questões mais difíceis"><Table head={['Questão', 'Matéria', 'Respostas', 'Acerto']} rows={r.difficultQuestions.map((q) => [q.stem, q.subject, q.attempts, percent(q.accuracy)])} /></Section> : null}
+      {r.difficultQuestions.length ? <Section title="Questões mais difíceis"><Table head={['Questão', 'Matéria', 'Respostas', 'Acerto']} rows={r.difficultQuestions.map((q) => [stemPreview(q.stem, 200), q.subject, q.attempts, percent(q.accuracy)])} /></Section> : null}
       {r.signals.length ? (
         <Section title="Sinais pedagógicos">
           <ul className="mt-2 space-y-2 text-sm">{r.signals.map((s) => <li key={s.id} className="rounded-xl border border-surface-line bg-white p-3"><strong>{s.title}.</strong> {s.recommendation}</li>)}</ul>
@@ -96,7 +97,7 @@ function SubjectView({ r }: { r: SubjectReport }) {
     <>
       <div className="grid gap-3 sm:grid-cols-2"><Metric label="Respostas" value={String(r.attempts)} /><Metric label="Acerto geral" value={percent(r.accuracy)} /></div>
       <Section title="Por turma"><Table head={['Turma', 'Respostas', 'Acerto']} rows={r.classes.map((c) => [c.className, c.attempts, percent(c.accuracy)])} /></Section>
-      {r.hardestQuestions.length ? <Section title="Questões com menor acerto"><Table head={['Questão', 'Respostas', 'Acerto']} rows={r.hardestQuestions.map((q) => [q.stem, q.attempts, percent(q.accuracy)])} /></Section> : null}
+      {r.hardestQuestions.length ? <Section title="Questões com menor acerto"><Table head={['Questão', 'Respostas', 'Acerto']} rows={r.hardestQuestions.map((q) => [stemPreview(q.stem, 200), q.attempts, percent(q.accuracy)])} /></Section> : null}
       {r.truncated ? <p className="mt-3 text-xs text-graphite-500">Mostrando as 30 primeiras turmas.</p> : null}
     </>
   );

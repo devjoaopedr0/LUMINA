@@ -12,7 +12,7 @@ import { QuestionAccessService } from './question-access.service';
 import { QuestionAttemptsRepository } from './question-attempts.repository';
 import { QuestionCalibrationService } from './question-calibration.service';
 import { QuestionCatalogService } from './question-catalog.service';
-import { QuestionCatalogController } from './question-catalog.controller';
+import { PublicCatalogController, QuestionCatalogController } from './question-catalog.controller';
 import { QuestionPerformanceService } from './question-performance.service';
 import { QuestionPerformanceController } from './question-performance.controller';
 import { QuestionsController } from './questions.controller';
@@ -43,6 +43,7 @@ import {
   controllers: [
     QuestionsController,
     QuestionCatalogController,
+    PublicCatalogController,
     QuestionPerformanceController,
     ErrorNotebookController,
     TopicMasteryController,

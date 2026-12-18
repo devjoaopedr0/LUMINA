@@ -45,7 +45,7 @@ function tableBlock(lines: string[]): Block {
 const DISPLAY_MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g;
 
 /** Fórmula na linha: $…$ (sem pegar valores como "R$ 5,00 e R$ 6") ou \(…\). */
-const INLINE_TOKEN = /\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)|\*\*(.+?)\*\*|`([^`\n]+)`|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])/g;
+const INLINE_TOKEN = /\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)|\*\*(.+?)\*\*|`([^`\n]+)`|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])|(?<![\w_\\])_(?![\s_])([^_\n]+?)(?<![\s\\])_(?![\w_])/g;
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
@@ -59,6 +59,8 @@ export function parseInline(text: string): Inline[] {
     else if (m[3] !== undefined) out.push({ kind: 'bold', children: parseInline(m[3]) });
     else if (m[4] !== undefined) out.push({ kind: 'code', text: m[4] });
     else if (m[5] !== undefined) out.push({ kind: 'italic', children: parseInline(m[5]) });
+    // _itálico_ (legendas e "Note e adote" da Fuvest vieram assim).
+    else if (m[6] !== undefined) out.push({ kind: 'italic', children: parseInline(m[6]) });
     last = at + m[0].length;
   }
   if (last < text.length) out.push({ kind: 'text', text: text.slice(last) });

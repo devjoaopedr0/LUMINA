@@ -3,7 +3,7 @@
 ## Implementado nesta etapa
 
 - Catálogo estruturado de temas da aplicação regular do ENEM de 2011 a 2025, com ano, origem e ligação para a proposta ou página oficial do Inep. Os textos motivadores permanecem no PDF oficial; o produto guarda só o título da proposta.
-- Cadastro de professor com uma matéria declarada. Questões autorais criadas por essa conta ficam no workspace pessoal, limitadas à matéria escolhida e marcadas como conteúdo de parceiro, sem se passarem por itens oficiais. O cadastro não concede acesso à publicação no banco central.
+- Cadastro de professor com até 5 matérias declaradas (desde 17/12; a primeira é a principal, em `teacher_profiles.subject`, e a lista fica em `subjects`). Questões autorais criadas por essa conta ficam no workspace pessoal, limitadas às matérias escolhidas e marcadas como conteúdo de parceiro, sem se passarem por itens oficiais. O cadastro não concede acesso à publicação no banco central.
 - Professores de Língua Portuguesa, Literatura e Redação podem criar temas autorais pessoais. Exposição desses temas aos alunos depende de revisão editorial e de um vínculo institucional.
 - Banco de questões com filtros de prova, ano, número e texto do enunciado. Para questões importadas do PDF do ENEM, a página de origem é registrada quando detectável e exibida como ligação para o documento oficial.
 

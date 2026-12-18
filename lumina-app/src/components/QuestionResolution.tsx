@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { QuestionWhiteboardButton } from "@/components/whiteboard/QuestionWhiteboardButton";
 import { FormatAnswer } from "@/components/question/FormatAnswer";
-import { AlternativeText } from "@/components/question/QuestionStem";
+import { AlternativeText, QuestionStem } from "@/components/question/QuestionStem";
 import type { QuestionFormat, QuestionType } from "@/lib/question-formats";
 import {
   apiAnswerQuestion,
@@ -436,9 +436,7 @@ export function QuestionResolution({
               Fechar
             </button>
           </div>
-          <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-graphite">
-            {similar.stem}
-          </p>
+          <QuestionStem className="mt-4" questionId={similar.id} stem={similar.stem} assets={similar.assets} alternatives={similar.alternatives} />
           <QuestionResolution
             questionId={similar.id}
             alternatives={similar.alternatives}

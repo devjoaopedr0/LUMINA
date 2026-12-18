@@ -114,7 +114,7 @@ export class SimulationsService {
       if (dto.status) await tx.workspaceMember.update({ where: { id: memberId }, data: { status: dto.status } });
       if (dto.accountType) {
         await tx.user.update({ where: { id: member.userId }, data: { accountType: dto.accountType } });
-        if (dto.accountType === 'TEACHER') await tx.teacherProfile.upsert({ where: { userId: member.userId }, update: { subject: dto.subject!.trim() }, create: { userId: member.userId, subject: dto.subject!.trim() } });
+        if (dto.accountType === 'TEACHER') await tx.teacherProfile.upsert({ where: { userId: member.userId }, update: { subject: dto.subject!.trim(), subjects: [dto.subject!.trim()] }, create: { userId: member.userId, subjects: [dto.subject!.trim()], subject: dto.subject!.trim() } });
         else await tx.teacherProfile.deleteMany({ where: { userId: member.userId } });
       }
     });

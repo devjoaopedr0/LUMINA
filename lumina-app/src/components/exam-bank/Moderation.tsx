@@ -8,6 +8,7 @@ import { getAccessToken } from '@/lib/auth';
 import { PUBLICATION_LABEL, REPORT_REASON_LABEL, RIGHTS_CONFIRM, SOURCE_KIND_LABEL, type ContentReportView, type ContributionView } from '@/lib/capture';
 import { TYPE_LABEL } from '@/lib/question-formats';
 
+import { stemPreview } from "@/lib/question-text";
 const token = () => getAccessToken() ?? '';
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 const date = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
@@ -92,7 +93,7 @@ export function Moderation({ onChanged }: { onChanged: () => void }) {
                   {c.bankQuestion ? <span>{TYPE_LABEL[c.bankQuestion.type]} · {c.bankQuestion.subject}</span> : null}
                   {c.duplicatesJson?.length ? <span className="rounded-full bg-alert/10 px-2 py-0.5 font-semibold text-alert">{c.duplicatesJson.length} parecida(s) no envio</span> : null}
                 </div>
-                {c.bankQuestion ? <p className="mt-2 text-sm text-graphite-700">{c.bankQuestion.stem}</p> : null}
+                {c.bankQuestion ? <p className="mt-2 text-sm text-graphite-700">{stemPreview(c.bankQuestion.stem, 600)}</p> : null}
                 {c.sourceDeclaration?.sourceUrl ? <a href={c.sourceDeclaration.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs text-primary-700 underline">Link informado pelo estudante</a> : null}
                 {c.sourceDeclaration?.details ? <p className="mt-1 text-xs text-graphite-500">{c.sourceDeclaration.details}</p> : null}
                 <div className="mt-3 flex flex-wrap gap-2">

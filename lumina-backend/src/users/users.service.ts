@@ -7,6 +7,8 @@ import { assertBirthDate } from '../common/date-rules';
 import { CURRENT_TERMS_VERSION } from '../common/legal';
 import { goalFromProfile } from '../schedules/schedule-goal';
 
+import { normalizeStudyTracks } from './study-tracks';
+import { teacherSubjectsOf } from './teacher-subjects';
 @Injectable()
 export class UsersService {
   constructor(private readonly usersRepository: UsersRepository) {}
@@ -33,6 +35,10 @@ export class UsersService {
     if (dto.desiredCourse) data.desiredCourse = dto.desiredCourse.trim();
     if (dto.targetUniversity) data.targetUniversity = dto.targetUniversity.trim();
     if (dto.birthDate) data.birthDate = assertBirthDate(dto.birthDate);
+    if (dto.studyTracks !== undefined || dto.studyTrackOther !== undefined) {
+      const current = await this.usersRepository.findById(userId);
+      Object.assign(data, normalizeStudyTracks(dto.studyTracks ?? current?.profile?.studyTracks, dto.studyTrackOther !== undefined ? dto.studyTrackOther : current?.profile?.studyTrackOther));
+    }
 
     try {
       const updated = await this.usersRepository.updateProfile(userId, data);
@@ -66,6 +72,7 @@ export class UsersService {
       id: user.id,
       accountType: user.accountType,
       teacherSubject: user.teacherProfile?.subject ?? null,
+      teacherSubjects: teacherSubjectsOf(user.teacherProfile),
       termsVersion: user.termsVersion ?? null,
       termsAcceptedAt: user.termsAcceptedAt ?? null,
       termsCurrent: user.termsVersion === CURRENT_TERMS_VERSION,
@@ -91,6 +98,8 @@ export class UsersService {
       preferredStudyPeriod: user.profile?.preferredStudyPeriod ?? null,
       studySessionMinutes: user.profile?.studySessionMinutes ?? null,
       weeklyStudyDays: user.profile?.weeklyStudyDays ?? null,
+      studyTracks: user.profile?.studyTracks ?? [],
+      studyTrackOther: user.profile?.studyTrackOther ?? null,
     });
   }
 }

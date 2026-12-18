@@ -37,7 +37,12 @@ export interface ApiUser {
   preferredStudyPeriod: string | null;
   studySessionMinutes: number | null;
   weeklyStudyDays: number | null;
+  /** Trilhas escolhidas no cadastro, uma ou mais (lib/study-tracks.ts). */
+  studyTracks?: import("@/lib/study-tracks").StudyTrack[];
+  studyTrackOther?: string | null;
   teacherSubject: string | null;
+  /** Todas as matérias do professor (a primeira é a principal). */
+  teacherSubjects?: string[];
   /** Versão dos Termos aceita; null = nunca aceitou (ex.: cadastro pelo Google). */
   termsVersion: string | null;
   termsAcceptedAt: string | null;
@@ -462,6 +467,9 @@ export function apiRegister(payload: {
   email: string;
   password: string;
   teacherSubject?: string;
+  teacherSubjects?: string[];
+  studyTracks?: import("@/lib/study-tracks").StudyTrack[];
+  studyTrackOther?: string;
   acceptTerms: true;
 }): Promise<AuthResponse> {
   return request("/auth/register", { method: "POST", body: JSON.stringify(payload) });
@@ -552,6 +560,8 @@ export interface UpdateProfilePayload {
   preferredStudyPeriod?: string | null;
   studySessionMinutes?: number | null;
   weeklyStudyDays?: number | null;
+  studyTracks?: import("@/lib/study-tracks").StudyTrack[];
+  studyTrackOther?: string | null;
 }
 
 export function apiUpdateProfile(
@@ -741,6 +751,13 @@ export interface QuestionFilters {
   status?: import("@/lib/question-formats").QuestionStatus;
   boardId?: string;
   seriesId?: string;
+  /** Várias opções de uma vez (o servidor junta com os campos de uma opção). */
+  subjectIds?: string[];
+  difficulties?: QuestionDifficulty[];
+  exams?: string[];
+  years?: number[];
+  types?: import("@/lib/question-formats").QuestionType[];
+  boardIds?: string[];
   sort?: QuestionSort;
   page?: number;
   limit?: number;
@@ -903,7 +920,7 @@ export const apiSetWorkspaceRolePermissions = (token: string, workspaceId: strin
 export interface SimulationClass { id: string; name: string; joinCode: string | null; isTeacher: boolean }
 export type AssessmentType = 'ACTIVITY' | 'LIST' | 'TEST' | 'SIMULATION' | 'ADAPTIVE';
 export interface SimulationSummary { id: string; title: string; createdAt: string; assessmentType: AssessmentType; dueAt: string | null; durationMinutes: number | null; isRealExam: boolean; enemDay?: number | null; className: string | null; questionCount: number; result: { correct: number; total: number; submittedAt: string } | null }
-export interface SimulationItem { id: string; position: number; stem: string; subject: string; area: string | null; alternatives: { position: number; text: string }[]; correctPosition?: number }
+export interface SimulationItem { id: string; questionId?: string | null; position: number; stem: string; subject: string; area: string | null; alternatives: { position: number; text: string }[]; correctPosition?: number }
 export interface Simulation { id: string; title: string; createdAt: string; assessmentType: AssessmentType; dueAt: string | null; durationMinutes: number | null; isRealExam: boolean; enemDay?: number | null; className: string | null; sheetVersion: number; answerSheetTemplateId: string | null; items: SimulationItem[] }
 /** Nota estilo TRI de um simulado, por área do ENEM. É uma aproximação: o
  *  modelo é o da prova, mas os parâmetros das questões vêm da dificuldade
@@ -1284,6 +1301,12 @@ export function apiListQuestions(
   if (filters.status) params.set("status", filters.status);
   if (filters.seriesId) params.set("seriesId", filters.seriesId);
   else if (filters.boardId) params.set("boardId", filters.boardId);
+  if (filters.subjectIds?.length) params.set("subjectIds", filters.subjectIds.join(","));
+  if (filters.difficulties?.length) params.set("difficulties", filters.difficulties.join(","));
+  if (filters.exams?.length) params.set("exams", filters.exams.join(","));
+  if (filters.years?.length) params.set("years", filters.years.join(","));
+  if (filters.types?.length) params.set("types", filters.types.join(","));
+  if (filters.boardIds?.length) params.set("boardIds", filters.boardIds.join(","));
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.page) params.set("page", String(filters.page));
   if (filters.limit) params.set("limit", String(filters.limit));
@@ -1406,6 +1429,16 @@ export function apiGetSubjectTopics(
 ): Promise<SubjectWithTopics> {
   return request(`/subjects/${subjectId}/topics`, { headers: authHeaders(accessToken) });
 }
+
+/** Prova com questões publicadas: nome, total e anos (do mais recente ao mais antigo). */
+export interface ExamCoverage {
+  exam: string;
+  questions: number;
+  years: number[];
+}
+
+/** Sem login (o cadastro também usa): provas que já têm questões publicadas. */
+export const apiExamCoverage = (): Promise<ExamCoverage[]> => request('/public/exam-coverage');
 
 export function apiListExams(
   accessToken: string,

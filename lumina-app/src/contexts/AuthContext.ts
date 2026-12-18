@@ -10,6 +10,9 @@ export interface SignupData {
   email: string;
   password: string;
   teacherSubject?: string;
+  teacherSubjects?: string[];
+  studyTracks?: import('@/lib/study-tracks').StudyTrack[];
+  studyTrackOther?: string;
   acceptTerms: true;
 }
 

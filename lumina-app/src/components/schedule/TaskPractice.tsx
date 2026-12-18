@@ -13,6 +13,7 @@ import {
 import { getAccessToken } from "@/lib/auth";
 import { useTaskActiveTime } from "@/hooks/useTaskActiveTime";
 
+import { AlternativeText, QuestionStem } from "@/components/question/QuestionStem";
 interface TaskPracticeProps {
   task: StudyTask;
   onClose: () => void;
@@ -171,7 +172,7 @@ export function TaskPractice({ task, onClose, onCompleted }: TaskPracticeProps) 
 
         {current && (
           <>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-graphite">{current.stem}</p>
+            <QuestionStem className="text-sm" questionId={current.id} stem={current.stem} assets={current.assets} alternatives={current.alternatives} />
 
             <div className="mt-4 flex flex-col gap-2">
               {[...current.alternatives]
@@ -200,7 +201,7 @@ export function TaskPractice({ task, onClose, onCompleted }: TaskPracticeProps) 
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-graphite/5 text-xs font-semibold">
                         {String.fromCharCode(64 + alternative.position)}
                       </span>
-                      <span className="flex-1">{alternative.text}</span>
+                      <AlternativeText questionId={current.id} text={alternative.text} className="flex-1 text-sm leading-relaxed" />
                       {isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />}
                     </button>
                   );

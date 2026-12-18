@@ -1,6 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { STUDY_TRACKS, type StudyTrack } from '../../users/study-tracks';
+import { MAX_TEACHER_SUBJECTS, TEACHER_SUBJECTS } from '../../users/teacher-subjects';
 import {
+  ArrayMaxSize,
   Equals,
+  IsArray,
   IsEmail,
   IsString,
   Matches,
@@ -34,8 +38,29 @@ export class RegisterDto {
   @ApiProperty({ required: false, description: 'Matéria lecionada. Preencher apenas ao cadastrar uma conta de professor.' })
   @IsOptional()
   @IsString()
-  @IsIn(['Língua Portuguesa', 'Literatura', 'Redação', 'Matemática', 'Física', 'Química', 'Biologia', 'História', 'Geografia', 'Filosofia', 'Sociologia', 'Inglês', 'Espanhol'])
+  @IsIn(TEACHER_SUBJECTS)
   teacherSubject?: string;
+
+  @ApiProperty({ required: false, type: [String], description: 'Matérias lecionadas (até 5). Só conta de professor.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_TEACHER_SUBJECTS, { message: `Escolha até ${MAX_TEACHER_SUBJECTS} matérias.` })
+  @IsIn(TEACHER_SUBJECTS, { each: true, message: 'Escolha matérias da lista.' })
+  teacherSubjects?: string[];
+
+  @ApiProperty({ required: false, isArray: true, enum: STUDY_TRACKS, description: 'Trilhas de estudo (só aluno): os vestibulares que quer trilhar agora.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(STUDY_TRACKS.length)
+  @IsIn(STUDY_TRACKS, { each: true, message: 'Escolha trilhas da lista.' })
+  studyTracks?: StudyTrack[];
+
+  @ApiProperty({ required: false, description: 'Nome do vestibular ou concurso quando a trilha é OUTRO.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80, { message: 'Use até 80 caracteres.' })
+  studyTrackOther?: string;
+
   @ApiProperty({ example: 'Maria Silva', description: 'Nome do usuário' })
   @IsString({ message: 'first_name deve ser um texto.' })
   @MinLength(2, { message: 'first_name deve ter pelo menos 2 caracteres.' })

@@ -1,5 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsIn,
   IsInt,
@@ -13,6 +15,7 @@ import {
 } from 'class-validator';
 
 import { SISU_MODALITIES } from '../../cutoffs/sisu-modality';
+import { STUDY_TRACKS, type StudyTrack } from '../study-tracks';
 
 const emptyToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' && value.trim() === '' ? null : value;
@@ -86,6 +89,19 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(120)
   desiredCourse?: string | null;
+
+  /** Trilhas de estudo (ENEM, FUVEST…, OUTRO), uma ou mais. Lista vazia apaga. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(STUDY_TRACKS.length)
+  @IsIn(STUDY_TRACKS, { each: true, message: 'Escolha trilhas da lista.' })
+  studyTracks?: StudyTrack[];
+
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(80)
+  studyTrackOther?: string | null;
 
   @IsOptional()
   @Transform(emptyToNull)

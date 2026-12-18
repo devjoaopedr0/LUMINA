@@ -167,7 +167,7 @@ hoje a classificação é manual.
 ```
 
 - `examNumber`: número da questão na prova (pode ser `null`). A procedência
-  completa — **"ENEM · 2023 · questão 47"** — é o que o aluno usa para achar a
+  completa — **"ENEM · 2023"** (sem o número na prova, desde 17/12) — é o que o aluno usa para achar a
   questão no caderno original da prova.
 - `stem`: enunciado truncado (`STEM_PREVIEW = 220`).
 - `notes`: observação do aluno, truncada em `NOTES_PREVIEW = 2000`.
@@ -237,7 +237,7 @@ Totais e recortes — descrito na seção "Resumo do caderno" acima.
 - **Resumo** (cartão fixo no topo): Abertas, Dominadas, Para revisar hoje, Sem
   motivo classificado.
 - **Cartões** (um por entrada):
-  - Matéria, assunto, procedência da prova (ex.: `ENEM · 2023 · questão 47`),
+  - Matéria, assunto, procedência da prova (ex.: `ENEM · 2023`),
     dificuldade (badge com cor).
   - Situação: `Aberta` / `Dominada`.
   - Linha do tempo: marcas "E"/"A" + frase (ex.: "2 tentativas registradas, sem

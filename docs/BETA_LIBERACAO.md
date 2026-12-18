@@ -31,7 +31,9 @@ Ordem sugerida, um PR por vez. Espere a CI verde e, depois de cada merge, a publ
 5. **LuminIA: contexto e memória** (#75).
 6. **Primeiro acesso guiado** (#77, mergeado em 18/12): marcos do onboarding e do "Próximo passo" já registrados com `trackEvent` (`docs/BETA_OBSERVABILIDADE.md`); feedback por e-mail e link do Discord incluídos.
 
-A migration `20261215120000_feedback_por_email` (remove a tabela antiga de feedback) deve ser aplicada **depois** do deploy da API nova com `FEEDBACK_EMAIL_TO`.
+7. **Trilhas, filtros e formatação** (#78). As migrations `20261216120000_trilha_de_estudo` e `20261217120000_campos_multiplos` **já estão aplicadas** (16 e 17/12). Elas trocam `study_track` por `study_tracks` e acrescentam `teacher_profiles.subjects`; a API do #77 não lê essas colunas, então a ordem do deploy não importa mais.
+
+A migration `20261215120000_feedback_por_email` (remove a tabela antiga de feedback) deve ser aplicada **depois** do deploy da API nova com `FEEDBACK_EMAIL_TO`. **Aplicada em 18/12**, com a API nova já no ar. Aplique só ela (`npx prisma db execute --file …` e `npx prisma migrate resolve --applied …`), nunca `migrate deploy` às cegas.
 
 Cada merge na `main` publica o site e o app pelo Worker. A API na Vercel publica sozinha a partir da `main`.
 
@@ -64,6 +66,11 @@ Entre com uma conta admin e uma de aluno de teste.
   - conferir que ele chegou na caixa de `FEEDBACK_EMAIL_TO`;
   - responder e ver que a resposta vai para quem mandou.
 - [ ] `/app/beta` carrega, sem as contas de teste nos cadastros.
+- [ ] Depois do #78:
+  - cadastro de aluno pede os vestibulares (pode marcar mais de um) e cada um diz o que a Lumina tem;
+  - aluno sem trilha vê "Escolha suas trilhas" no painel;
+  - banco abre filtrado nas provas das trilhas, e o filtro de exame mostra só provas com questões, com a quantidade;
+  - `SITE/api/public/exam-coverage` responde sem login.
 - [ ] `/app/custos-ia`: nenhuma chamada nova em "sem preço" depois de uma pergunta à LuminIA.
 - [ ] LuminIA:
   - responder uma pergunta;

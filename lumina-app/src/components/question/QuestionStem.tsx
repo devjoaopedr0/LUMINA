@@ -4,6 +4,7 @@ import { RichBlocks } from '@/components/RichMessage';
 import { apiQuestionAssetUrl, type QuestionAsset } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import { parseRichText } from '@/lib/rich-text';
+import { tidyStem } from '@/lib/question-text';
 
 /** Imagem da questão: a rota é autenticada, então vira um endereço local do navegador. */
 export function AssetImage({ path, alt, className = 'max-h-[420px]' }: { path: string; alt: string; className?: string }) {
@@ -37,7 +38,7 @@ export function AssetImage({ path, alt, className = 'max-h-[420px]' }: { path: s
 }
 
 /** Alternativa com Markdown: imagem (alternativa em gráfico), fórmula ou negrito. */
-const RICH_ALTERNATIVE = /!\[|\$|\*\*|`/;
+const RICH_ALTERNATIVE = /!\[|\$|\*\*|`|(?<!\w)_\S/;
 
 /**
  * Texto de uma alternativa. Texto simples continua simples; alternativa em
@@ -83,7 +84,8 @@ export function QuestionStem({
   alternatives?: { text: string }[];
   className?: string;
 }) {
-  const blocks = useMemo(() => parseRichText(stem), [stem]);
+  // As questões antigas vieram do PDF em bloco único: arruma só na exibição.
+  const blocks = useMemo(() => parseRichText(tidyStem(stem)), [stem]);
   const altKey = alternatives.map((a) => a.text).join('\u0000');
   const cited = useMemo(
     () => new Set([...blocks.flatMap((b) => (b.kind === 'image' && b.src.startsWith('asset:') ? [b.src.slice(6)] : [])), ...citedAssets(altKey.split('\u0000'))]),

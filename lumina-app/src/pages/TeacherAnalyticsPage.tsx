@@ -29,6 +29,7 @@ import {
   type TeacherAnalyticsStudent,
 } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
+import { stemPreview } from "@/lib/question-text";
 import {
   classesSeveridade,
   filtrarQuestoesDificeis,
@@ -473,7 +474,7 @@ export function TeacherAnalyticsPage() {
                       {questoesDificeis.map((question) => (
                         <tr key={question.key} className="border-b border-surface-line last:border-0">
                           <td className="max-w-xl px-4 py-3">
-                            <p className="line-clamp-2 text-graphite">{question.stem}</p>
+                            <p className="line-clamp-2 text-graphite">{stemPreview(question.stem)}</p>
                           </td>
                           <td className="px-4 py-3 text-graphite-500">{question.subject}</td>
                           <td className="px-4 py-3 text-right tabular-nums">{question.attempts}</td>

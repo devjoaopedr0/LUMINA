@@ -20,6 +20,7 @@ import {
 } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import { openMaterial } from '@/lib/open-material';
+import { QuestionStem } from "@/components/question/QuestionStem";
 import {
   KIND_LABEL,
   fileToDataUrl,
@@ -166,7 +167,7 @@ function QuestionDrafts({ material, subjects, onClose }: { material: Material; s
           <ol className="mt-3 space-y-3">
             {drafts.map((q, i) => (
               <li key={i} className="rounded-xl bg-white p-3 text-sm">
-                <p className="font-semibold">{i + 1}. {q.stem}</p>
+                <div className="flex gap-1 font-semibold"><span>{i + 1}.</span><QuestionStem className="text-sm" questionId="rascunho" stem={q.stem} /></div>
                 <ul className="mt-2 space-y-1">
                   {q.alternatives.map((a, k) => <li key={k} className={a.isCorrect ? 'font-semibold text-emerald-700' : ''}>{String.fromCharCode(65 + k)}) {a.text}{a.isCorrect ? ' ✓' : ''}</li>)}
                 </ul>

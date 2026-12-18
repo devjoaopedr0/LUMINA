@@ -36,6 +36,7 @@ import {
 } from '@/lib/leveling';
 import { openMaterial } from '@/lib/open-material';
 
+import { QuestionStem } from "@/components/question/QuestionStem";
 const dateBr = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
 function StepIcon({ step }: { step: LevelingStep }) {
@@ -74,7 +75,7 @@ function StepQuestions({ step, onAnswered }: { step: LevelingStep; onAnswered: (
             Questão {i + 1} de {questions.length} · {q.subject} · {q.topic}
             {step.results[q.id] === true ? ' · certa' : step.results[q.id] === false ? ' · errada (pode refazer)' : ''}
           </p>
-          <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{q.stem}</p>
+          <QuestionStem className="mt-2" questionId={q.id} stem={q.stem} assets={q.assets} alternatives={q.alternatives} />
           <QuestionResolution questionId={q.id} alternatives={q.alternatives} explanation={q.explanation} onAnswered={onAnswered} allowSimilarQuestion={false} />
         </li>
       ))}

@@ -70,7 +70,7 @@ describe('WorkspacesService — convites institucionais', () => {
       });
 
       expect(prisma.teacherProfile.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({ create: { userId: 'user-1', subject: 'Matemática' } }),
+        expect.objectContaining({ create: { userId: 'user-1', subject: 'Matemática', subjects: ['Matemática'] } }),
       );
       expect(prisma.workspaceMember.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
