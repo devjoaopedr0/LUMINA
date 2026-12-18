@@ -129,7 +129,7 @@ O teste também revelou um problema nos dados antigos: as 79 questões ligadas a
   - FUVEST 2027 V1: 35 figuras.
     - 26 recortadas pelo automático e conferidas uma a uma; 10 à mão (22, 44, 46 e as cinco alternativas da 71).
     - A 66 recebeu a mesma figura da 65.
-    - 78 de 80 publicadas. Ficam a 21 (falta a tabela) e a 23 (sem resposta, diverge do gabarito).
+    - 79 de 80 publicadas. Em 18/12, a 21 recebeu a tabela e o crédito da página 9, copiados do PDF oficial, e foi publicada. A 23, anulada pela FUVEST, foi arquivada com nota.
     - A 20 tinha o crédito duplicado, já corrigido.
   - Azul 2024: 87 de 90 publicadas, com a 148 D corrigida.
     - Ficam a 121 (alternativas marcadas como cortadas), a 127 (observação da leitura) e a 129 (sem resposta).
@@ -194,7 +194,6 @@ Duas funções novas aparecem no relatório de custo: `EXAM_IMPORT` (leitura das
 
 - **75 questões publicadas do azul de 2024 estão sem nenhuma imagem.** São as questões antigas ligadas pela numeração na religação. Destas, 33 citam figura, gráfico ou tirinha: 91, 92, 94, 96, 100, 101, 103, 113, 114, 115, 118, 119, 122, 124, 125, 130, 134, 136, 138, 141, 142, 144, 147, 150, 152, 155, 163, 164, 167, 172, 173, 175, 176.
 - Azul 2024: conferir 121, 127 e 129 no editor e publicar.
-- FUVEST 2027: completar a tabela da 21 e decidir a resposta da 23.
 - Caderno 5 do ENEM 2024 (rascunho): conferir os 4 pares duplicados com o PDF dele e importar as 11 que faltam.
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").
 - Professores parceiros (`PARTNER`): ficam para uma etapa seguinte.
