@@ -16,7 +16,7 @@ Cada item tem um responsável. Os itens **bloqueantes** impedem a abertura.
 | Responsável legal e contato nos Termos (`LEGAL_ENTITY`) | Sim | Pendente | `lumina-app/src/content/legal.ts` |
 | Regra para menores de idade (autorização dos responsáveis) | Sim | Pendente | Decisão jurídica |
 | Monitoramento de erros (Sentry ou similar) | Não, mas recomendado | Pendente | Conta e DSN |
-| Primeiro acesso guiado e "Próximo passo" (Fase 2) | Não | Falta conferir no navegador | Branch `codex/beta-primeiro-acesso` |
+| Primeiro acesso guiado e "Próximo passo" (Fase 2) | Não | Feito (PR #77, mergeado em 18/12); conferido no navegador com a conta de aluno em 15/12 | — |
 | Login real com Google testado | Sim, se o Google ficar ligado | Pendente | Uma conta Google de verdade |
 | Check da CI obrigatório na `main` | Não | Pendente | GitHub › Settings › Branches |
 
@@ -29,7 +29,9 @@ Ordem sugerida, um PR por vez. Espere a CI verde e, depois de cada merge, a publ
 3. **Ajustes no celular** (este PR, empilhado sobre o #72).
 4. **Fase 3: uso, feedback e custo** (#74). A migration `20261214120000_beta_observabilidade` **já está aplicada**. Antes do deploy, confirme com `npx prisma migrate status` em `lumina-backend`.
 5. **LuminIA: contexto e memória** (#75).
-6. **Primeiro acesso guiado** (Fase 2). Depois do merge com a Fase 3, registre os marcos com `trackEvent` (`docs/BETA_OBSERVABILIDADE.md`).
+6. **Primeiro acesso guiado** (#77, mergeado em 18/12): marcos do onboarding e do "Próximo passo" já registrados com `trackEvent` (`docs/BETA_OBSERVABILIDADE.md`); feedback por e-mail e link do Discord incluídos.
+
+A migration `20261215120000_feedback_por_email` (remove a tabela antiga de feedback) deve ser aplicada **depois** do deploy da API nova com `FEEDBACK_EMAIL_TO`.
 
 Cada merge na `main` publica o site e o app pelo Worker. A API na Vercel publica sozinha a partir da `main`.
 
@@ -45,6 +47,8 @@ Além das do [DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md#variante-api-na-vercel-
 | `AI_USD_BRL` | Cotação gravada em cada chamada | 5,5 |
 | `EMAIL_ENABLED`, `EMAIL_PROVIDER` e a chave | E-mails de aviso, além de verificação e senha | Só verificação e senha (`limited`) |
 | `BETA_METRICS_EXCLUDE_DOMAINS` | Tira as contas de teste das métricas do beta | Padrão `lumina.dev,lumina.app,lumina.internal` |
+| `FEEDBACK_EMAIL_TO` | Caixa que recebe o feedback | Botão recusa com aviso e o texto continua no formulário |
+| `VITE_DISCORD_INVITE_URL` (build do app) | Convite do Discord no menu e no feedback; só `https://discord.gg/...` ou `https://discord.com/...` | Nada aparece |
 
 Nunca use `VITE_*` para chaves: o que começa com `VITE_` vai para o navegador.
 
