@@ -88,7 +88,8 @@ Campos que registram de onde a questão veio:
 | `GET /exam-bank/summary` | Questões por situação, formato, gabarito e origem. |
 | `POST /exam-bank/boards`, `PATCH /exam-bank/boards/:id` | Banca. |
 | `POST /exam-bank/series`, `PATCH /exam-bank/series/:id` | Exame (ENEM, FUVEST…). |
-| `POST /exam-bank/editions`, `GET /exam-bank/editions/:id` | Edição (exame + ano). Uma edição antiga com o mesmo nome é organizada no exame em vez de duplicada. |
+| `POST /exam-bank/editions`, `GET /exam-bank/editions/:id` | Edição (exame + ano). O nome é o do exame (ex.: `FUVEST`) e o ano fica no campo próprio; um ano escrito no fim do nome é retirado (desde 17/12; antes nascia "FUVEST 2027" e virava outra prova no filtro). As telas mostram nome e ano juntos. Uma edição antiga com o mesmo nome é organizada no exame em vez de duplicada. |
+| `GET /public/exam-coverage` | Sem login. Provas com questões publicadas, com anos e quantidade. Alimenta o filtro de exame do banco e o texto das trilhas do cadastro: uma prova publicada aparece sozinha. |
 | `POST /exam-bank/applications`, `POST /exam-bank/phases` | Aplicação (regular, reaplicação, PPL) e fase (1ª fase, 2º dia). |
 | `POST /exam-bank/papers` | Prova ou caderno de uma fase (nome, cor, língua, PDF). |
 | `POST /exam-bank/papers/:id/answer-key` | Gabarito oficial do caderno. Confere as questões ligadas: igual → `OFFICIAL`; diferente ou anulada → `DISPUTED`. Nunca troca a alternativa sozinho. |
