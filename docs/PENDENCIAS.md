@@ -1,6 +1,6 @@
 # Pendências da Lumina
 
-Atualizado em 14/12/2026, em ordem de prioridade. O site, o app e a API estão no ar em `https://luminaeduapp.com.br`, e `/api/health` responde 200. A Vercel direta recusa quem não passa pelo Worker. A `main` está em `af905f7`: Captura Inteligente (PR #70) e importação de provas (PR #71) mergeadas em 12/12.
+Atualizado em 15/12/2026, em ordem de prioridade. O site, o app e a API estão no ar em `https://luminaeduapp.com.br`, e `/api/health` responde 200. A Vercel direta recusa quem não passa pelo Worker. A `main` está em `ec4d8d1`: Fases 3–5 do beta (PRs #72, #73, #74 e #76) mergeadas em 14 e 15/12.
 
 Situação de cada funcionalidade: `docs/FUNCIONALIDADES_GERAIS.txt`.
 
@@ -14,13 +14,13 @@ Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou
 | 1 | Monitoramento de erros no app e na API | Pendente | Conta no Sentry (ou similar) e a DSN |
 | 1 | Saúde separando o essencial do opcional | **Feito em 14/12**: `GET /health` continua público e só testa o banco; `GET /health/details` (só admin) mostra banco, IA, e-mail e armazenamento, cada um como essencial ou opcional | — |
 | 1 | Responsável e contato nos Termos; autorização dos pais para menores | Pendente | Decisão jurídica |
-| 2 | Primeiro acesso guiado e "Próximo passo" explicado no painel | Em andamento (`codex/beta-primeiro-acesso`); falta conferir no navegador com a conta de aluno | Entrar com a conta de aluno |
-| 3 | Eventos de uso e painel de ativação e retenção | Pendente | Aprovar a migration |
-| 3 | Feedback dentro do app, com lista no admin | Pendente | Aprovar a migration |
-| 3 | Custo de IA: custo desconhecido à parte; preço e câmbio gravados por chamada | Pendente | Aprovar a migration |
-| 4 | Testes no navegador das jornadas do aluno (Playwright) | Pendente | Autorizar o download (~150 MB) |
-| 4 | Revisão das telas principais no celular; contexto e memória da LuminIA | Pendente | — |
-| 5 | Documentação de liberação: variáveis, deploy, checklist | Pendente | — |
+| 2 | Primeiro acesso guiado e "Próximo passo" explicado no painel | **PR #77 aberto em 15/12**, conferido no navegador com a conta de aluno em 15/12; inclui feedback por e-mail e link do Discord (`VITE_DISCORD_INVITE_URL`) | Aprovar o merge; criar o convite do Discord |
+| 3 | Eventos de uso e painel de ativação e retenção | **Feito (PR #74)**, migration aplicada; tela `/app/beta` conferida com a conta de admin em 16/12 (sem contas de teste nos cadastros, marcos chegando, troca de período) | — |
+| 3 | Feedback dentro do app | **Feito (PR #74)**; desde 15/12 vai por e-mail (`FEEDBACK_EMAIL_TO`) e não fica no banco (PR #77) | `FEEDBACK_EMAIL_TO` no deploy; ligar a caixa `contato@` (P2 item 7); aplicar a migration `20261215120000_feedback_por_email` depois do deploy |
+| 3 | Custo de IA: custo desconhecido à parte; preço e câmbio gravados por chamada | **Feito (PR #74)** | Preço do `gemini-3.5-flash` em `AI_MODEL_PRICES` |
+| 4 | Testes no navegador das jornadas do aluno (Playwright) | **Feito (PR #72)**; job `app-e2e` na CI | — |
+| 4 | Revisão das telas principais no celular; contexto e memória da LuminIA | Celular **feito (PR #76)**; LuminIA **mergeada na `main` em 16/12 (PR #75)**: histórico, memória da aba e contexto com revisões vencidas e cronograma do dia | — |
+| 5 | Documentação de liberação: variáveis, deploy, checklist | **Feito (PR #76)**: `docs/BETA_LIBERACAO.md` | — |
 
 ## P1 — Configuração
 

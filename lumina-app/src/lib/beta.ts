@@ -1,4 +1,4 @@
-/** Beta fechado: marcos de uso, feedback e métricas (docs/BETA_OBSERVABILIDADE.md). */
+/** Beta fechado: marcos de uso, feedback (por e-mail) e métricas (docs/BETA_OBSERVABILIDADE.md). */
 import { apiTrackEvent } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 
@@ -23,36 +23,12 @@ export function trackEvent(name: ProductEventName, props?: { step?: string; page
 }
 
 export type FeedbackKind = 'BUG' | 'IDEA' | 'PRAISE' | 'OTHER';
-export type FeedbackStatus = 'NEW' | 'READ' | 'DONE';
-
 export const FEEDBACK_KIND_LABEL: Record<FeedbackKind, string> = {
   BUG: 'Algo deu errado',
   IDEA: 'Ideia ou sugestão',
   PRAISE: 'Gostei',
   OTHER: 'Outro assunto',
 };
-
-export const FEEDBACK_STATUS_LABEL: Record<FeedbackStatus, string> = {
-  NEW: 'Novos',
-  READ: 'Lidos',
-  DONE: 'Resolvidos',
-};
-
-export interface FeedbackItem {
-  id: string;
-  createdAt: string;
-  kind: FeedbackKind;
-  message: string;
-  page: string | null;
-  status: FeedbackStatus;
-  handledAt: string | null;
-  author: { name: string | null; email: string; accountType: string } | null;
-}
-
-export interface FeedbackList {
-  items: FeedbackItem[];
-  counts: Record<FeedbackStatus, number>;
-}
 
 export interface BetaMetrics {
   days: number;

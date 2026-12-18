@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { CheckCircle2, LoaderCircle, MessageSquarePlus, X } from 'lucide-react';
+import { CheckCircle2, LoaderCircle, MessageSquarePlus, MessagesSquare, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, apiSendFeedback } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import { FEEDBACK_KIND_LABEL, trackEvent, type FeedbackKind } from '@/lib/beta';
+import { DISCORD_URL } from '@/lib/config';
 
 const KINDS = Object.keys(FEEDBACK_KIND_LABEL) as FeedbackKind[];
 
@@ -66,7 +67,7 @@ export function FeedbackButton() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold">Enviar feedback</h2>
-              <p className="mt-0.5 text-xs text-graphite-500">A equipe da Lumina lê tudo. A tela em que você está vai junto.</p>
+              <p className="mt-0.5 text-xs text-graphite-500">Vai direto para o e-mail da equipe da Lumina, com a tela em que você está.</p>
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="rounded-lg p-1 text-graphite-500 hover:bg-surface-card hover:text-graphite"><X className="h-4 w-4" /></button>
           </div>
@@ -105,6 +106,11 @@ export function FeedbackButton() {
               </button>
             </form>
           )}
+          {DISCORD_URL ? (
+            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-2 border-t border-surface-line pt-3 text-xs font-semibold text-graphite-600 hover:text-graphite">
+              <MessagesSquare className="h-4 w-4 text-primary-600" />Ou fale com a gente e com outros alunos no Discord
+            </a>
+          ) : null}
         </section>
       ) : (
         <button type="button" onClick={openPanel} aria-label="Enviar feedback" className="flex items-center gap-2 rounded-full border border-surface-line bg-white p-2.5 text-sm font-semibold text-graphite-600 shadow-lg shadow-graphite/10 transition hover:text-graphite sm:px-3.5 sm:py-2">

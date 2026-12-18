@@ -27,6 +27,8 @@ interface DeliverInput {
   to: string;
   content: EmailContent;
   route?: EmailRoute;
+  /** Para onde vão as respostas; sem isto, a caixa da equipe (EMAIL_REPLY_TO). */
+  replyTo?: string;
   /** Só em não essenciais: gera os links de descadastro e preferências. */
   unsubscribe?: { userId: string; key: PreferenceKey };
 }
@@ -116,13 +118,13 @@ export class EmailService implements OnModuleInit {
    * Envio imediato, fora da fila, para mensagens com segredo (código e link de
    * senha): assim ele nunca é gravado. Se falhar de vez, a pessoa pede outro.
    */
-  async sendDirect(kind: 'email_verification' | 'password_reset' | 'trial_access', to: string, content: EmailContent): Promise<void> {
+  async sendDirect(kind: 'email_verification' | 'password_reset' | 'trial_access' | 'feedback', to: string, content: EmailContent, replyTo?: string): Promise<void> {
     const idempotencyKey = randomUUID();
     // Vale para todas as tentativas: depois de uma falha sem resposta, não troca de serviço.
     const route: EmailRoute = { provider: null, save: async (provider) => { route.provider = provider; } };
     for (let attempt = 0; ; attempt += 1) {
       try {
-        await this.deliver({ idempotencyKey, kind, category: 'ESSENTIAL', sender: 'notifications', to, content, route });
+        await this.deliver({ idempotencyKey, kind, category: 'ESSENTIAL', sender: 'notifications', to, content, route, replyTo });
         return;
       } catch (error) {
         const retryable = error instanceof EmailProviderError && (error.failure === 'transient' || error.failure === 'ambiguous');
@@ -151,7 +153,7 @@ export class EmailService implements OnModuleInit {
       kind: input.kind,
       category: input.category,
       from: { name: this.config.fromName, email: this.config.from[input.sender] },
-      replyTo: this.config.replyTo,
+      replyTo: input.replyTo ?? this.config.replyTo,
       to: input.to,
       subject,
       html,

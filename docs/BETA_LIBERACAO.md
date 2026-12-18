@@ -57,8 +57,8 @@ Entre com uma conta admin e uma de aluno de teste.
 - [ ] Login com e-mail e senha, e com Google se ele estiver ligado.
 - [ ] Botão "Feedback" (canto inferior esquerdo):
   - mandar um feedback de teste;
-  - vê-lo em `/app/beta`;
-  - marcá-lo como resolvido.
+  - conferir que ele chegou na caixa de `FEEDBACK_EMAIL_TO`;
+  - responder e ver que a resposta vai para quem mandou.
 - [ ] `/app/beta` carrega, sem as contas de teste nos cadastros.
 - [ ] `/app/custos-ia`: nenhuma chamada nova em "sem preço" depois de uma pergunta à LuminIA.
 - [ ] LuminIA:
@@ -81,7 +81,7 @@ Entre com uma conta admin e uma de aluno de teste.
 
 | Onde | O que olhar |
 |---|---|
-| `/app/beta` › Feedbacks | Ler os novos. Marcar como lido o que foi visto e como resolvido o que foi corrigido |
+| Caixa de `FEEDBACK_EMAIL_TO` | Ler os feedbacks novos e responder. Organize com marcadores (lido, resolvido) no próprio e-mail |
 | `/app/beta` › Ativação | Quem se cadastrou e não respondeu nada em 7 dias. Vale perguntar o motivo |
 | `/app/beta` › Retenção | Semana 1 e semana 2 de cada grupo de cadastro |
 | `/app/custos-ia` | Custo por aluno ao mês e funções mais caras |
@@ -101,6 +101,6 @@ Para valer, defina os números antes de abrir. Sugestão:
 
 - ativação acima de 50%;
 - retenção na semana 2 acima de 30%;
-- nenhum feedback de "algo deu errado" aberto há mais de uma semana;
+- nenhum feedback de "algo deu errado" sem resposta há mais de uma semana;
 - custo de IA por aluno ao mês abaixo do que o plano pago cobre;
 - calibração da redação feita (dois avaliadores humanos), ou a nota mantida como estimativa.

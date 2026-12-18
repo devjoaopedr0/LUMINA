@@ -38,6 +38,7 @@ import { Logo } from "@/components/Logo";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { DiagnosticQuiz } from "@/components/schedule/DiagnosticQuiz";
+import { diagnosticDismissed, markDiagnosticDismissed } from "@/lib/next-step";
 import { ReplanMenu } from "@/components/schedule/ReplanMenu";
 import { ScheduleGridExport } from "@/components/schedule/ScheduleGridExport";
 import { ScheduleForm } from "@/components/schedule/ScheduleForm";
@@ -113,25 +114,6 @@ function addDays(date: Date, n: number): Date {
   return d;
 }
 
-// O aluno que disse "agora não" ao diagnóstico não é perguntado de novo
-// para o mesmo cronograma neste navegador.
-const DIAGNOSTIC_DISMISSED_PREFIX = "lumina:diagnostic-dismissed:";
-
-function diagnosticDismissed(scheduleId: string): boolean {
-  try {
-    return window.localStorage.getItem(DIAGNOSTIC_DISMISSED_PREFIX + scheduleId) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markDiagnosticDismissed(scheduleId: string): void {
-  try {
-    window.localStorage.setItem(DIAGNOSTIC_DISMISSED_PREFIX + scheduleId, "1");
-  } catch {
-    // Modo privado ou cota cheia: vale só para esta visita.
-  }
-}
 
 function formatDate(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;

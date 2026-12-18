@@ -2,14 +2,17 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, storeHasClasses } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, MessagesSquare, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useAuth } from "@/contexts/AuthContext";
-import { apiSimulationClasses, apiEssays, apiGetDailySession, apiGetErrorNotebookSummary, apiGetProgress, apiGetQuestionPerformance, apiGetQuestionProgress, apiGetReviewQuestions, apiGetReviewQueue, apiSimulations, apiTeacherDashboard, apiCoordinatorDashboard, apiDirectorDashboard, apiUpdateDirectorMember, apiCoordinatorPeriods, apiCreateCoordinatorPeriod, apiUpdateCoordinatorPeriod, apiPendingInvite, apiAcceptInvite, apiCreateInstitutionInvite, apiListInstitutionInvites, apiRevokeInstitutionInvite, type AcademicPeriod, type ApiUser, type ErrorNotebookSummary, type EssaySummary, type InstitutionInvite, type PendingInvite, type PerformanceBreakdown, type ProgressEvolutionPoint, type QuestionProgressItem, type ReviewQueueResponse, type SimulationSummary, type StudyProgressSummary, type StudySchedule, type StudySession, type TeacherDashboard, type CoordinatorDashboard, type DirectorDashboard } from "@/lib/api";
+import { apiSimulationClasses, apiEssays, apiGetDailySession, apiGetDiagnostic, apiGetErrorNotebookSummary, apiGetProgress, apiGetTopicMastery, apiMyExams, apiGetQuestionPerformance, apiGetQuestionProgress, apiGetReviewQuestions, apiGetReviewQueue, apiSimulations, apiTeacherDashboard, apiCoordinatorDashboard, apiDirectorDashboard, apiUpdateDirectorMember, apiCoordinatorPeriods, apiCreateCoordinatorPeriod, apiUpdateCoordinatorPeriod, apiPendingInvite, apiAcceptInvite, apiCreateInstitutionInvite, apiListInstitutionInvites, apiRevokeInstitutionInvite, type AcademicPeriod, type ApiUser, type ErrorNotebookSummary, type EssaySummary, type InstitutionInvite, type PendingInvite, type PerformanceBreakdown, type ProgressEvolutionPoint, type QuestionProgressItem, type ReviewQueueResponse, type SimulationSummary, type StudyProgressSummary, type StudySchedule, type StudySession, type TeacherDashboard, type TopicMasteryEntry, type CoordinatorDashboard, type DirectorDashboard } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
-import { totalPendente } from "@/lib/review-queue";
+import { FirstStepsCard, NextStepPanel } from "@/components/dashboard/StudentGuide";
+import { diagnosticDismissed, EMPTY_ONBOARDING, firstSteps, firstStepsDone, nextSteps, onboardingEvents, type NextStep, type OnboardingMemory } from "@/lib/next-step";
+import { trackEvent } from "@/lib/beta";
+import { DISCORD_URL } from "@/lib/config";
 import { formatCalendarDate, localDateKey } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -48,7 +51,7 @@ const NAV_ITEMS = [
   { to: "/app/comparar", label: "Evolução", icon: TrendingUp },
   { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
   { to: "/app/custos-ia", label: "Custo da IA", icon: TrendingUp },
-  { to: "/app/beta", label: "Beta: uso e feedback", icon: ClipboardCheck },
+  { to: "/app/beta", label: "Beta: uso", icon: ClipboardCheck },
   { to: "/app/banco-multibancas", label: "Banco Multibancas", icon: Database },
   { to: "/app/grupos/denuncias", label: "Denúncias de grupos", icon: AlertTriangle },
   { to: "/app/plano", label: "Meu plano", icon: Crown },
@@ -114,6 +117,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-graphite">{initials.toUpperCase()}</span>
             <div className="min-w-0"><p className="truncate text-sm font-semibold">{user?.firstName || "Estudante"}</p><p className="truncate text-xs text-white/40">{user?.email}</p></div>
           </div>
+          {DISCORD_URL ? <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm text-white/55 transition hover:bg-white/10 hover:text-white"><MessagesSquare className="h-[18px] w-[18px]" />Comunidade no Discord</a> : null}
           <button type="button" onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm text-white/55 transition hover:bg-white/10 hover:text-white"><LogOut className="h-[18px] w-[18px]" />Sair da conta</button>
         </div>
       </aside>
@@ -183,6 +187,15 @@ export function Dashboard() {
   const [reviewCenter, setReviewCenter] = useState<ReviewQueueResponse | null>(null);
   const [notebook, setNotebook] = useState<ErrorNotebookSummary | null>(null);
   const [notebookError, setNotebookError] = useState(false);
+  // Guia do aluno: null = não carregou (não se afirma nada sobre o que falta).
+  const [scheduleKnown, setScheduleKnown] = useState(false);
+  const [diagnosticPending, setDiagnosticPending] = useState(false);
+  const [topicMastery, setTopicMastery] = useState<TopicMasteryEntry[]>([]);
+  const [examsMarked, setExamsMarked] = useState(0);
+  const [guideFailed, setGuideFailed] = useState(false);
+  const [firstStepsHidden, setFirstStepsHidden] = useState(() => {
+    try { return window.localStorage.getItem('lumina:primeiros-passos-ocultos') === '1'; } catch { return false; }
+  });
   const [teacherDashboard, setTeacherDashboard] = useState<TeacherDashboard | null>(null);
   const [coordinatorDashboard, setCoordinatorDashboard] = useState<CoordinatorDashboard | null>(null);
   const [directorDashboard, setDirectorDashboard] = useState<DirectorDashboard | null>(null);
@@ -236,9 +249,23 @@ export function Dashboard() {
     if (!isStudent) { setLoading(false); return; }
     const token = getAccessToken();
     if (!token) return;
-    Promise.allSettled([apiGetDailySession(token, localDateKey()),apiGetProgress(token), apiGetQuestionPerformance(token), apiSimulations(token), apiEssays(token), apiGetQuestionProgress(token), apiGetReviewQuestions(token), apiGetErrorNotebookSummary(token), apiGetReviewQueue(token, 1)])
-      .then(([daily, progressData, performanceData, simulationData, essayData, questionsData, reviewData, notebookData, reviewCenterData]) => {
-        if (daily.status === 'fulfilled') { setSession(daily.value?.session ?? null); setSchedule(daily.value?.schedule ?? null); }
+    Promise.allSettled([apiGetDailySession(token, localDateKey()),apiGetProgress(token), apiGetQuestionPerformance(token), apiSimulations(token), apiEssays(token), apiGetQuestionProgress(token), apiGetReviewQuestions(token), apiGetErrorNotebookSummary(token), apiGetReviewQueue(token, 1), apiGetTopicMastery(token), apiMyExams(token)])
+      .then(async ([daily, progressData, performanceData, simulationData, essayData, questionsData, reviewData, notebookData, reviewCenterData, masteryData, examsData]) => {
+        if (daily.status === 'fulfilled') {
+          const current = daily.value?.schedule ?? null;
+          setSession(daily.value?.session ?? null);
+          setSchedule(current);
+          setScheduleKnown(true);
+          // O diagnóstico só existe com cronograma; "agora não" na página do cronograma vale aqui também.
+          if (current && !diagnosticDismissed(current.id)) {
+            const diagnostic = await apiGetDiagnostic(token).catch(() => null);
+            setDiagnosticPending(Boolean(diagnostic?.recommended));
+          }
+        }
+        // Sem o dia nem o desempenho, o próximo passo seria chute: a tela diz que não carregou.
+        setGuideFailed(daily.status === 'rejected' && performanceData.status === 'rejected');
+        if (masteryData.status === 'fulfilled') setTopicMastery(masteryData.value);
+        if (examsData.status === 'fulfilled') setExamsMarked(examsData.value.length);
         if (progressData.status === 'fulfilled') { setProgress(progressData.value.summary); setEvolution(progressData.value.evolution ?? []); }
         if (performanceData.status === 'fulfilled') setPerformance(performanceData.value);
         if (simulationData.status === 'fulfilled') setSimulations(simulationData.value);
@@ -274,11 +301,54 @@ export function Dashboard() {
   const recentResults = simulations.filter((item) => item.result).slice(0, 3);
   const nextSimulations = simulations.filter((item) => !item.result).slice(0, 3);
   const topicPerformance = performance?.byTopic.slice(0, 5) ?? [];
-  const recommendation = attentionSubject
-    ? { title: `Reforce ${attentionSubject.subject}`, detail: `Sua taxa atual é ${attentionSubject.accuracy}%. Uma rodada curta de questões pode ajudar.`, to: '/app/questoes' }
-    : pendingTasks[0]
-      ? { title: pendingTasks[0].title, detail: 'Concluir a próxima atividade mantém seu cronograma em dia.', to: '/app/cronograma' }
-      : { title: 'Faça um diagnóstico', detail: 'Responda algumas questões para receber recomendações baseadas no seu desempenho.', to: '/app/questoes' };
+  const answeredQuestions = performance?.summary.totalAttempts ?? 0;
+  const steps = nextSteps({
+    hasSchedule: scheduleKnown ? schedule !== null : null,
+    diagnosticPending,
+    reviews: reviewCenter ? { due: reviewCenter.due.total, errorNotebook: reviewCenter.due.errorNotebook, topics: reviewCenter.due.topics, flashcards: reviewCenter.due.flashcards, marked: reviewCenter.manual.total } : null,
+    pendingTasks,
+    topics: topicMastery.map((t) => ({ topicId: t.topicId, topic: t.topic, subjectId: t.subjectId, subject: t.subject, attempts: t.attempts, correctAttempts: t.correctAttempts, status: t.status })),
+    answeredQuestions,
+  });
+  const beginnerSteps = firstSteps({ hasSchedule: schedule !== null, examsMarked, diagnosticPending, answeredQuestions });
+  const showFirstSteps = isStudent && !loading && scheduleKnown && !firstStepsHidden && !firstStepsDone(beginnerSteps);
+  // Aluno sem nenhuma atividade: os blocos de histórico ficariam todos vazios.
+  const isBeginner = !loading && answeredQuestions === 0 && !simulations.some((item) => item.result) && !essays.length && !evolution.some((item) => item.studyMinutes > 0);
+  function hideFirstSteps() {
+    setFirstStepsHidden(true);
+    trackEvent('onboarding_skipped');
+    try { window.localStorage.setItem('lumina:primeiros-passos-ocultos', '1'); } catch { /* vale só nesta visita */ }
+  }
+  function selectNextStep(step: NextStep) {
+    trackEvent('next_step_clicked', { step: step.key, page: '/app' });
+  }
+  const mainStepKey = isStudent && !loading && !guideFailed ? steps[0]?.key : undefined;
+  const firstStepsKey = beginnerSteps.map((s) => `${s.key}:${s.done ? 1 : 0}`).join(',');
+
+  // Marcos do beta (docs/BETA_OBSERVABILIDADE.md): o próximo passo visto, uma vez por aba,
+  // e os primeiros passos sem repetir (guardados por aluno neste navegador).
+  useEffect(() => {
+    if (!mainStepKey) return;
+    const seen = `lumina:proximo-passo-visto:${mainStepKey}`;
+    try {
+      if (window.sessionStorage.getItem(seen)) return;
+      window.sessionStorage.setItem(seen, '1');
+    } catch { /* sem armazenamento: registra assim mesmo */ }
+    trackEvent('next_step_shown', { step: mainStepKey, page: '/app' });
+  }, [mainStepKey]);
+
+  useEffect(() => {
+    if (!isStudent || loading || !scheduleKnown || !user?.id) return;
+    const key = `lumina:primeiros-passos:${user.id}`;
+    let memory: OnboardingMemory = EMPTY_ONBOARDING;
+    try { memory = { ...EMPTY_ONBOARDING, ...JSON.parse(window.localStorage.getItem(key) ?? '{}') }; } catch { /* começa do zero */ }
+    const result = onboardingEvents(beginnerSteps, memory);
+    if (!result.events.length && result.memory === memory) return;
+    try { window.localStorage.setItem(key, JSON.stringify(result.memory)); } catch { /* vale só nesta visita */ }
+    for (const event of result.events) trackEvent(event.name, event.step ? { step: event.step, page: '/app' } : { page: '/app' });
+    // beginnerSteps muda a cada render; firstStepsKey resume o que importa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStudent, loading, scheduleKnown, user?.id, firstStepsKey]);
   const maxStudyMinutes = Math.max(1, ...evolution.map((item) => item.studyMinutes));
   const directorWeakestSubject = directorDashboard?.bySubject[0];
   const directorWeakestClass = directorDashboard?.classes.filter(item => item.submissionCount > 0).sort((a, b) => a.accuracy - b.accuracy)[0];
@@ -384,9 +454,6 @@ export function Dashboard() {
     finally { setInviteBusy(false); }
   }
 
-  const revisoesPendentes = reviewCenter ? totalPendente(reviewCenter) : 0;
-  const revisoesVencidas = reviewCenter?.due.total ?? 0;
-  const revisoesMarcadas = reviewCenter?.manual.total ?? 0;
 
   const metrics = [
     { label: "Tarefas hoje", value: loading ? "—" : String(tasks.length), detail: `${completedToday} concluídas`, icon: CheckCircle2, color: "bg-success/10 text-success" },
@@ -418,32 +485,15 @@ export function Dashboard() {
             <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-primary"><Sparkles className="h-3.5 w-3.5" />{panel?.title ?? 'Foco de hoje'}</span>
-                <h1 className="mt-5 max-w-2xl text-3xl font-semibold leading-tight sm:text-4xl">Olá, {user?.firstName || "estudante"}. {panel?.headline ?? 'Vamos avançar um pouco hoje?'}</h1>
-                <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/55 sm:text-base">{panel ? 'Seu acesso respeita o cargo e as permissões atribuídas em cada instituição e turma.' : pendingTasks.length > 0 ? `Você tem ${pendingTasks.length} ${pendingTasks.length === 1 ? "atividade planejada" : "atividades planejadas"} para hoje.` : "Organize seu próximo bloco de estudos e mantenha sua evolução constante."}</p>
+                <h1 className="mt-5 max-w-2xl text-3xl font-semibold leading-tight sm:text-4xl">Olá, {user?.firstName || "estudante"}. {panel?.headline ?? ''}</h1>
+                {panel ? <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/55 sm:text-base">Seu acesso respeita o cargo e as permissões atribuídas em cada instituição e turma.</p> : null}
+                {isStudent ? <NextStepPanel steps={steps} loading={loading} failed={guideFailed} onSelect={selectNextStep} /> : null}
               </div>
-              <Link to={panel ? panel.to : '/app/cronograma'}><Button className="w-full sm:w-auto"><BookOpenCheck className="h-4 w-4" />{panel?.action ?? (pendingTasks.length ? "Começar sessão" : "Planejar estudos")}<ArrowRight className="h-4 w-4" /></Button></Link>
+              {panel ? <Link to={panel.to}><Button className="w-full sm:w-auto"><BookOpenCheck className="h-4 w-4" />{panel.action}<ArrowRight className="h-4 w-4" /></Button></Link> : null}
             </div>
           </section>
 
-          {isStudent && reviewCenter && revisoesPendentes > 0 && (
-            <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/30 bg-primary/5 p-5" aria-label="Revisões pendentes">
-              <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary-700"><Clock3 className="h-5 w-5" /></span>
-                <div>
-                  <p className="text-sm font-semibold text-graphite">Sua fila de revisão tem {revisoesPendentes} {revisoesPendentes === 1 ? 'item' : 'itens'}.</p>
-                  <p className="mt-1 text-sm text-graphite-500">
-                    {revisoesVencidas > 0
-                      ? `${revisoesVencidas} ${revisoesVencidas === 1 ? 'revisão vencida' : 'revisões vencidas'} hoje`
-                      : 'Nenhuma revisão vencida hoje'}
-                    {revisoesMarcadas > 0
-                      ? ` e ${revisoesMarcadas} ${revisoesMarcadas === 1 ? 'questão marcada' : 'questões marcadas'} para retomar.`
-                      : '.'}
-                  </p>
-                </div>
-              </div>
-              <Link to="/app/revisao-espacada"><Button size="sm">Revisar agora <ArrowRight className="h-4 w-4" /></Button></Link>
-            </section>
-          )}
+          {showFirstSteps ? <FirstStepsCard steps={beginnerSteps} onHide={hideFirstSteps} /> : null}
 
           {pendingInvite && <section className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-5" aria-label="Convite institucional pendente">
             <p className="text-sm font-semibold text-graphite">Você foi convidado para <strong>{pendingInvite.institutionName}</strong> como <strong>{pendingInvite.roleName}</strong>.</p>
@@ -501,7 +551,7 @@ export function Dashboard() {
                 <div><h3 className="text-sm font-semibold text-graphite">Conteúdos com baixo desempenho</h3><div className="mt-3 space-y-3">{classRoom.weakSubjects.slice(0, 5).map(subject => <div key={subject.subject} className="rounded-xl bg-surface-card p-4"><div className="flex justify-between gap-3"><p className="text-sm font-medium text-graphite">{subject.subject}</p><span className="text-sm font-bold">{subject.accuracy}%</span></div><p className="mt-1 text-xs text-graphite-400">{subject.attempts} respostas analisadas</p></div>)}{!classRoom.weakSubjects.length && <p className="rounded-xl bg-surface-card p-4 text-sm text-graphite-400">Os alertas aparecem após as primeiras correções.</p>}</div></div></div>
             </Card>) : <Card className="bg-white text-center"><School className="mx-auto h-8 w-8 text-primary-700" /><h2 className="mt-3 font-semibold text-graphite">Crie sua primeira turma</h2><p className="mt-2 text-sm text-graphite-400">Use a área de simulados para criar uma turma, compartilhar o código e publicar atividades.</p><Link to="/app/simulados" className="mt-5 inline-flex"><Button>Criar turma ou atividade</Button></Link></Card>}
           </section>}
-          {isStudent && <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5" aria-label="Resumo de desempenho">
+          {isStudent && !isBeginner && <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5" aria-label="Resumo de desempenho">
             {metrics.map(({ label, value, detail, icon: Icon, color }) => (
               <Card key={label} className="bg-white p-4 sm:p-5"><div className={`flex h-9 w-9 items-center justify-center rounded-xl ${color}`}><Icon className="h-[18px] w-[18px]" /></div><p className="mt-4 text-xl font-bold text-graphite sm:text-2xl">{value}</p><p className="mt-0.5 text-xs font-medium text-graphite-500 sm:text-sm">{label}</p><p className="mt-1 hidden text-xs text-graphite-400 sm:block">{detail}</p></Card>
             ))}
@@ -524,7 +574,9 @@ export function Dashboard() {
             </Card>
           </section>}
 
-          {isStudent && <section className="mt-6" aria-labelledby="subject-performance-title">
+          {isStudent && isBeginner && <p className="mt-6 rounded-2xl border border-dashed border-surface-line bg-white p-5 text-sm text-graphite-500">Seu desempenho por matéria e assunto, o histórico de estudos e o caderno de erros aparecem aqui depois das primeiras atividades.</p>}
+
+          {isStudent && !isBeginner && <section className="mt-6" aria-labelledby="subject-performance-title">
             <Card className="bg-white p-0">
               <div className="flex flex-col gap-3 border-b border-surface-line px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
                 <div><h2 id="subject-performance-title" className="text-lg font-semibold text-graphite">Progresso por matéria</h2><p className="mt-1 text-xs text-graphite-400">Desempenho calculado a partir das questões respondidas</p></div>
@@ -545,7 +597,7 @@ export function Dashboard() {
             </Card>
           </section>}
 
-          {isStudent && <section className="mt-6 grid gap-6 xl:grid-cols-3" aria-label="Resultados, simulados e caderno de erros">
+          {isStudent && (!isBeginner || nextSimulations.length > 0) && <section className="mt-6 grid gap-6 xl:grid-cols-3" aria-label="Resultados, simulados e caderno de erros">
             <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Notas recentes</h2><p className="mt-1 text-xs text-graphite-400">Seus últimos simulados corrigidos</p></div><Award className="h-5 w-5 text-primary-700" /></div>
               <div className="mt-5 space-y-3">{recentResults.length ? recentResults.map((item) => <Link key={item.id} to={`/app/simulados?id=${item.id}`} className="flex items-center justify-between rounded-xl border border-surface-line p-4 hover:border-primary/50"><div><p className="text-sm font-semibold text-graphite">{item.title}</p><p className="mt-1 text-xs text-graphite-400">{new Date(item.result!.submittedAt).toLocaleDateString('pt-BR')} · {item.result!.correct} de {item.result!.total} acertos</p></div><span className="text-xl font-bold text-graphite">{Math.round((item.result!.correct / item.result!.total) * 100)}%</span></Link>) : <p className="rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Conclua um simulado para registrar sua primeira nota.</p>}</div>
             </Card>
@@ -563,21 +615,20 @@ export function Dashboard() {
             </Card>
           </section>}
 
-          {isStudent && <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_1fr]" aria-label="Assuntos e recomendação">
+          {isStudent && !isBeginner && <section className="mt-6" aria-label="Assuntos praticados">
             <Card className="bg-white"><h2 className="text-lg font-semibold text-graphite">Progresso por assunto e habilidade</h2><p className="mt-1 text-xs text-graphite-400">Competências praticadas nas questões</p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">{topicPerformance.length ? topicPerformance.map((item) => <div key={item.topic} className="rounded-xl border border-surface-line p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-graphite">{item.topic}</p><p className="mt-1 text-xs text-graphite-400">{item.totalAttempts} tentativas</p></div><span className="text-sm font-bold text-primary-700">{item.accuracy}%</span></div></div>) : <p className="col-span-full rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Os assuntos praticados aparecerão após suas primeiras respostas.</p>}</div>
             </Card>
-            <Card className="bg-graphite text-white"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15"><Lightbulb className="h-5 w-5 text-primary" /></div><p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-primary">Recomendação personalizada</p><h2 className="mt-2 text-xl font-semibold">{recommendation.title}</h2><p className="mt-2 text-sm leading-relaxed text-white/55">{recommendation.detail}</p><Link to={recommendation.to} className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">Começar agora <ArrowRight className="h-4 w-4" /></Link></Card>
           </section>}
 
-          {isStudent && <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_1fr]" aria-label="Histórico de estudos e meta acadêmica">
+          {isStudent && !isBeginner && <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_1fr]" aria-label="Histórico de estudos e meta acadêmica">
             <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Histórico de estudos</h2><p className="mt-1 text-xs text-graphite-400">Minutos registrados nos últimos dias</p></div><History className="h-5 w-5 text-primary-700" /></div>
               {evolution.length ? <div className="mt-6 flex h-36 items-end gap-2" aria-label="Gráfico de tempo estudado">{evolution.slice(-14).map((item) => <div key={item.date} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-2"><span className="hidden text-[10px] font-semibold text-graphite-400 group-hover:block">{item.studyMinutes}m</span><div className="w-full rounded-t bg-primary/70" style={{ height: `${Math.max(6, (item.studyMinutes / maxStudyMinutes) * 100)}%` }} title={`${item.studyMinutes} minutos em ${new Date(`${item.date}T12:00:00`).toLocaleDateString('pt-BR')}`} /><span className="text-[9px] text-graphite-300">{new Date(`${item.date}T12:00:00`).getDate()}</span></div>)}</div> : <p className="mt-5 rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Registre tempo nas tarefas para visualizar sua evolução diária.</p>}
             </Card>
             <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Meta acadêmica</h2><p className="mt-1 text-xs text-graphite-400">Seu objetivo principal</p></div><Target className="h-5 w-5 text-primary-700" /></div><div className="mt-5 space-y-3"><div className="rounded-xl bg-surface-card p-4"><p className="text-xs text-graphite-400">Curso desejado</p><p className="mt-1 text-sm font-semibold text-graphite">{user?.desiredCourse || 'Defina no seu perfil'}</p></div><div className="rounded-xl bg-surface-card p-4"><p className="text-xs text-graphite-400">Universidade ou vestibular</p><p className="mt-1 text-sm font-semibold text-graphite">{user?.targetUniversity || schedule?.objective || 'Defina no seu perfil ou cronograma'}</p></div></div></Card>
           </section>}
 
-          {isStudent && <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Históricos recentes">
+          {isStudent && !isBeginner && <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Históricos recentes">
             <Card className="bg-white"><div className="flex items-center gap-3"><Database className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de questões</h2></div><div className="mt-4 space-y-3">{questionHistory.slice(0, 3).map((item) => <div key={item.questionId}><p className="truncate text-sm font-medium text-graphite">{item.subject} · {item.topic || 'Geral'}</p><p className="text-xs text-graphite-400">{item.accuracy}% de acertos · {item.attempts} tentativas</p></div>)}{!questionHistory.length && <p className="text-sm text-graphite-400">Sem questões respondidas.</p>}</div><Link to="/app/questoes" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Abrir banco de questões</Link></Card>
             <Card className="bg-white"><div className="flex items-center gap-3"><BookOpenCheck className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de simulados</h2></div><div className="mt-4 space-y-3">{recentResults.map((item) => <div key={item.id}><p className="truncate text-sm font-medium text-graphite">{item.title}</p><p className="text-xs text-graphite-400">{item.result!.correct}/{item.result!.total} acertos · {new Date(item.result!.submittedAt).toLocaleDateString('pt-BR')}</p></div>)}{!recentResults.length && <p className="text-sm text-graphite-400">Sem simulados concluídos.</p>}</div><Link to="/app/simulados" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Ver simulados</Link></Card>
             <Card className="bg-white"><div className="flex items-center gap-3"><FileText className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de redações</h2></div><div className="mt-4 space-y-3">{essays.slice(0, 3).map((item) => <div key={item.id}><p className="truncate text-sm font-medium text-graphite">{item.title || 'Redação sem título'}</p><p className="text-xs text-graphite-400">{item.wordCount} palavras · versão {item.version}</p></div>)}{!essays.length && <p className="text-sm text-graphite-400">Sem redações salvas.</p>}</div><Link to="/app/redacoes" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Ver redações</Link></Card>

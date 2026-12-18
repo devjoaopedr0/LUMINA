@@ -1,8 +1,9 @@
 /**
  * Beta fechado, Fase 3 (docs/BETA_OBSERVABILIDADE.md):
  * - POST /events: marcos de uso que a tela manda (lista fechada, sem texto livre);
- * - POST /feedback: o botão "Enviar feedback";
- * - GET /admin/beta/metrics, GET /admin/feedback, PATCH /admin/feedback/:id: só ADMIN.
+ * - POST /feedback: o botão "Enviar feedback", que vai por e-mail para a equipe
+ *   (FEEDBACK_EMAIL_TO) e não fica no banco;
+ * - GET /admin/beta/metrics: só ADMIN.
  */
 import {
   Body,
@@ -15,11 +16,8 @@ import {
   Injectable,
   Logger,
   Module,
-  NotFoundException,
-  Param,
-  ParseUUIDPipe,
-  Patch,
   Post,
+  ServiceUnavailableException,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -32,6 +30,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { SharedLimitsService } from '../common/shared-limits.service';
 import { PrismaService } from '../database/prisma.service';
+import { MailerService } from '../mailer/mailer.service';
 import { UserWithProfile } from '../users/users.repository';
 import {
   type BetaMetrics,
@@ -49,7 +48,12 @@ const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
 export const FEEDBACK_KINDS = ['BUG', 'IDEA', 'PRAISE', 'OTHER'] as const;
-export const FEEDBACK_STATUSES = ['NEW', 'READ', 'DONE'] as const;
+const FEEDBACK_KIND_LABEL: Record<(typeof FEEDBACK_KINDS)[number], string> = {
+  BUG: 'Algo deu errado',
+  IDEA: 'Ideia ou sugestão',
+  PRAISE: 'Gostei',
+  OTHER: 'Outro assunto',
+};
 
 function requireAdmin(user: UserWithProfile, what: string) {
   if (user.accountType !== 'ADMIN') throw new ForbiddenException(`Só a administração da Lumina vê ${what}.`);
@@ -94,12 +98,6 @@ export class FeedbackDto {
   page?: string;
 }
 
-export class FeedbackStatusDto {
-  @ApiProperty({ enum: FEEDBACK_STATUSES })
-  @IsIn(FEEDBACK_STATUSES)
-  status!: (typeof FEEDBACK_STATUSES)[number];
-}
-
 // -------------------------------------------------------------- Serviços
 
 @Injectable()
@@ -123,57 +121,38 @@ export class ProductEventsService {
 
 @Injectable()
 export class FeedbackService {
+  private readonly logger = new Logger(FeedbackService.name);
+
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly mailer: MailerService,
+    private readonly config: ConfigService,
     private readonly limits: SharedLimitsService,
   ) {}
 
-  async create(userId: string, dto: FeedbackDto) {
-    if (!(await this.limits.allow('feedback', userId, 10, HOUR))) {
+  /** Manda por e-mail para a equipe. Se não sair, a pessoa fica sabendo (nada se perde calado). */
+  async send(user: UserWithProfile, dto: FeedbackDto): Promise<{ sent: true }> {
+    const to = this.config.get<string>('FEEDBACK_EMAIL_TO')?.trim();
+    if (!to) {
+      this.logger.error('FEEDBACK_EMAIL_TO não configurado: feedback recusado.');
+      throw new ServiceUnavailableException('O feedback está indisponível agora. Tente de novo mais tarde.');
+    }
+    if (!(await this.limits.allow('feedback', user.id, 10, HOUR))) {
       throw new HttpException('Você mandou muitos feedbacks seguidos. Tente de novo daqui a pouco.', HttpStatus.TOO_MANY_REQUESTS);
     }
     const page = cleanEventProps({ page: dto.page })?.page ?? null;
-    const saved = await this.prisma.feedback.create({ data: { userId, kind: dto.kind, message: dto.message, page }, select: { id: true, createdAt: true } });
-    return saved;
-  }
-
-  async list(status?: string) {
-    const where = status && (FEEDBACK_STATUSES as readonly string[]).includes(status) ? { status } : {};
-    const [items, counts] = await Promise.all([
-      this.prisma.feedback.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        take: 200,
-        select: {
-          id: true,
-          createdAt: true,
-          kind: true,
-          message: true,
-          page: true,
-          status: true,
-          handledAt: true,
-          user: { select: { email: true, accountType: true, profile: { select: { firstName: true, lastName: true } } } },
-        },
-      }),
-      this.prisma.feedback.groupBy({ by: ['status'], _count: { _all: true } }),
-    ]);
-    return {
-      items: items.map(({ user, ...item }) => ({
-        ...item,
-        author: user ? { name: [user.profile?.firstName, user.profile?.lastName].filter(Boolean).join(' ') || null, email: user.email, accountType: user.accountType } : null,
-      })),
-      counts: Object.fromEntries(FEEDBACK_STATUSES.map((s) => [s, counts.find((c) => c.status === s)?._count._all ?? 0])),
-    };
-  }
-
-  async setStatus(id: string, adminId: string, status: (typeof FEEDBACK_STATUSES)[number]) {
-    const found = await this.prisma.feedback.findUnique({ where: { id }, select: { id: true } });
-    if (!found) throw new NotFoundException('Feedback não encontrado.');
-    return this.prisma.feedback.update({
-      where: { id },
-      data: { status, handledAt: status === 'NEW' ? null : new Date(), handledById: status === 'NEW' ? null : adminId },
-      select: { id: true, status: true, handledAt: true },
-    });
+    const name = [user.profile?.firstName, user.profile?.lastName].filter(Boolean).join(' ') || null;
+    try {
+      await this.mailer.sendFeedbackEmail(to, {
+        kind: FEEDBACK_KIND_LABEL[dto.kind],
+        message: dto.message,
+        page,
+        author: { name, email: user.email, accountType: user.accountType },
+      });
+    } catch (error) {
+      this.logger.error(`Feedback não enviado: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ServiceUnavailableException('Não conseguimos enviar seu feedback agora. Tente de novo em alguns minutos.');
+    }
+    return { sent: true };
   }
 }
 
@@ -268,19 +247,7 @@ export class BetaController {
 
   @Post('feedback')
   sendFeedback(@CurrentUser() user: UserWithProfile, @Body() dto: FeedbackDto) {
-    return this.feedback.create(user.id, dto);
-  }
-
-  @Get('admin/feedback')
-  listFeedback(@CurrentUser() user: UserWithProfile, @Query('status') status?: string) {
-    requireAdmin(user, 'os feedbacks');
-    return this.feedback.list(status);
-  }
-
-  @Patch('admin/feedback/:id')
-  setFeedbackStatus(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Body() dto: FeedbackStatusDto) {
-    requireAdmin(user, 'os feedbacks');
-    return this.feedback.setStatus(id, user.id, dto.status);
+    return this.feedback.send(user, dto);
   }
 
   @Get('admin/beta/metrics')
