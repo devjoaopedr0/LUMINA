@@ -77,18 +77,20 @@ Quando a prova for de uma trilha que ainda não existe (ex.: UECE), é preciso a
 
 Formatos que o banco ainda não tem (somatória, Certo/Errado) entram como discursiva até existir o formato próprio.
 
-### Situação dos exames em 17/12/2026
+### Situação dos exames em 18/12/2026
 
 | Exame | Edições cadastradas | Questões publicadas |
 |---|---|---|
-| ENEM | 8 | 93 |
-| FUVEST | 10 | 78 |
+| ENEM | 8 | 87 de 90 (2024, 2º dia, caderno azul; faltam 121, 127 e 129) |
+| FUVEST | 10 | 79 (2027, 1ª fase; a 23 foi anulada) |
 | UNICAMP | 8 | 0 |
 | UERJ | 10 | 0 |
 | UECE | 10 | 0 |
 | UNESP | 0 (criar a edição antes de importar) | 0 |
 
-Limpeza feita em 17/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11 foram apagadas, e "FUVEST 2027" virou "FUVEST" (ano 2027).
+Limpeza feita em 17 e 18/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11 foram apagadas; "FUVEST 2027" virou "FUVEST" (ano 2027); e as três questões de teste ("7 x 8" e as de ENEM 2022 e 2023) saíram do banco.
+
+**Questão anulada.** O banco de múltipla escolha não tem como mostrar uma questão sem resposta certa. Questão anulada pela banca fica arquivada, com a nota explicando o motivo (ex.: FUVEST 2027, questão 23).
 
 ## Próximo passo sugerido
 

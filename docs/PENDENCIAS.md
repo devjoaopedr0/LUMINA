@@ -2,7 +2,7 @@
 
 Atualizado em 18/12/2026, em ordem de prioridade. O site, o app e a API estão no ar em `https://luminaeduapp.com.br`, e `/api/health` responde 200. A Vercel direta recusa quem não passa pelo Worker. A `main` está em `34c8dae`: Fases 2–5 do beta (PRs #72 a #77) mergeadas entre 14 e 18/12. A API em produção já é a do #77 (conferido em 18/12: `POST /api/feedback` pede login e a lista antiga de feedback do admin responde 404).
 
-O PR #78 (trilhas no cadastro, matérias do professor, filtros de várias opções, formatação das questões e preparo para provas novas) foi mergeado em 18/12 e está no ar: `GET /api/public/exam-coverage` responde 200 e o app publicado já traz o código novo. As duas migrations dele (`20261216120000_trilha_de_estudo` e `20261217120000_campos_multiplos`) **já estão aplicadas** em produção; a API atual ignora as colunas novas. A `20261215120000_feedback_por_email` foi aplicada em 18/12: a tabela antiga `feedbacks` não existe mais e todas as migrations estão em dia.
+O PR #78 (trilhas no cadastro, matérias do professor, filtros de várias opções, formatação das questões e preparo para provas novas) foi mergeado em 18/12 e está no ar: `GET /api/public/exam-coverage` responde 200 e o app publicado já traz o código novo. As duas migrations dele (`20261216120000_trilha_de_estudo` e `20261217120000_campos_multiplos`) **já estão aplicadas** em produção; a API do #78 usa as colunas novas. A `20261215120000_feedback_por_email` foi aplicada em 18/12: a tabela antiga `feedbacks` não existe mais e todas as migrations estão em dia.
 
 Situação de cada funcionalidade: `docs/FUNCIONALIDADES_GERAIS.txt`.
 
@@ -59,11 +59,12 @@ Detalhes em `docs/IMPORTACAO_PROVAS.md` › Pendente.
   - reenviar as páginas 11, 16, 20 e 25;
   - conferir e publicar 121, 127 e 129;
   - a 148 foi transcrita errado.
-- **ENEM 2024, caderno 5 (rascunho):** conferir os 4 pares duplicados com o PDF e importar as 11 que faltam.
-- **FUVEST 2027:** completar a tabela da 21 e decidir a resposta da 23.
+- **ENEM 2024, 2º dia: duplicadas retiradas (18/12).** Eram 91 publicadas para um dia de 90 questões: 87 do azul e 4 cópias ligadas só ao Caderno 5 (as do azul 100, 109, 135 e 153). As 4 cópias foram arquivadas com nota; duas estão num gabarito de professor (`answer_key_items`), que continua funcionando. Também saiu o código de rodapé do PDF ("*020325AZ4*", "*020325AZ20*") da alternativa E das questões 100 e 153 do azul. Agora são 87 de 90, uma por número; faltam a 121, a 127 e a 129 (rascunhos).
+- **ENEM 2024, caderno 5 (rascunho):** importar as 11 que faltam (os 4 pares duplicados foram resolvidos em 18/12).
+- **FUVEST 2027 concluída (18/12):** 79 de 80 publicadas. A 21 ganhou a tabela "Técnicas de produção e organização produtiva da mineração de prata (1550-1699)" e o crédito, copiados do PDF oficial (pág. 9), e foi publicada com a resposta A. A 23 foi anulada pela FUVEST (gabarito retificado de 04/11/2026): o enunciado oficial dá "35° Leste" para Porto de Galinhas, que fica a oeste, e nenhuma alternativa confere. Ela foi arquivada com essa nota, porque o banco não tem como mostrar questão sem resposta.
 - **Provas novas:** passo a passo e prioridade em `docs/VESTIBULARES_PROXIMOS.md`. Uma prova publicada aparece sozinha no filtro e nas trilhas (#78). A UNESP ainda não tem edição cadastrada.
 - **Limpeza de 17/12 (feita):** apagadas as provas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11; "FUVEST 2027" virou "FUVEST" (ano 2027), com as 80 questões.
-- **Questão de teste publicada:** "Quanto é 7 x 8?" (conta de professor, sem prova). Decidir se sai.
+- **Questões de teste apagadas (18/12):** "Quanto é 7 x 8?" (sem prova) e duas marcadas como ENEM 2022 ("A sequência 2, 4, 8, 16, ... é do tipo:") e ENEM 2023 ("Considere a função f(x) = 2^x..."), sobras das questões de exemplo, sem caderno. Cada uma tinha só as 4 alternativas; nada dependia delas (nenhuma resposta, simulado ou caderno). O banco publicado ficou com ENEM 2024 2º dia (87, depois de retirar as duplicadas) e FUVEST 2027 1ª fase (79).
 - **Dados dos enunciados** (varredura de 16/12): 32 citam figura ou tabela sem imagem, a ENEM 148 não tem 5 alternativas e há erros de leitura do PDF (ex.: "in formato"). A exibição já separa a referência do comando sem mudar o banco (#78).
 - **Auditar a numeração dos outros cadernos do ENEM:** a importação de 13/11 ligou o caderno 5 ao azul com o número errado.
 - **Testar no navegador:**
