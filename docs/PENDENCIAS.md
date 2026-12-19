@@ -10,14 +10,13 @@ Situação de cada funcionalidade: `docs/FUNCIONALIDADES_GERAIS.txt`.
 
 Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou decisão sua.
 
-**Situação em 18/12/2026:** o lado do código do P0 está concluído (Fases 1–5). Restam três bloqueios que não dependem do repositório: backups do Supabase, monitoramento de erros e a decisão jurídica sobre Termos e menores. O beta fechado não deve abrir antes deles.
+**Situação em 18/12/2026:** o lado do código do P0 está concluído (Fases 1–5). Restam dois bloqueios que não dependem do repositório: backups do Supabase e monitoramento de erros. O beta fechado não deve abrir antes deles. A parte jurídica (responsável e contato nos Termos, Política de Privacidade e regra para menores) saiu da lista em 18/12: está sendo resolvida pelo responsável do projeto.
 
 | Fase | Item | Situação | Você |
 |---|---|---|---|
 | 1 | Conferir os backups do banco (plano e retenção no Supabase) | Pendente | Acesso ao painel do Supabase |
 | 1 | Monitoramento de erros no app e na API | Pendente | Conta no Sentry (ou similar) e a DSN |
 | 1 | Saúde separando o essencial do opcional | **Feito em 14/12**: `GET /health` continua público e só testa o banco; `GET /health/details` (só admin) mostra banco, IA, e-mail e armazenamento, cada um como essencial ou opcional | — |
-| 1 | Responsável e contato nos Termos; autorização dos pais para menores | Pendente | Decisão jurídica |
 | 2 | Primeiro acesso guiado e "Próximo passo" explicado no painel | **Feito (PR #77, mergeado em 18/12)**, conferido no navegador com a conta de aluno em 15/12; inclui feedback por e-mail e link do Discord (`VITE_DISCORD_INVITE_URL`) | Criar o convite do Discord e definir `VITE_DISCORD_INVITE_URL` no deploy |
 | 3 | Eventos de uso e painel de ativação e retenção | **Feito (PR #74)**, migration aplicada; tela `/app/beta` conferida com a conta de admin em 16/12 (sem contas de teste nos cadastros, marcos chegando, troca de período) | — |
 | 3 | Feedback dentro do app | **Feito (PRs #74 e #77)**; desde 15/12 vai por e-mail (`FEEDBACK_EMAIL_TO`) e não fica no banco. A API nova está no ar desde 18/12 e a tabela antiga foi apagada no mesmo dia (só tinha o feedback "[teste]" de 15/12) | `FEEDBACK_EMAIL_TO` no deploy e um feedback de teste em produção; ligar a caixa `contato@` (P2 item 7) |
@@ -41,7 +40,6 @@ Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou
 
 | # | Item | Situação |
 |---|---|---|
-| 6 | Política de Privacidade e responsável nos Termos | Falta `LEGAL_ENTITY` em `lumina-app/src/content/legal.ts` e a revisão jurídica. |
 | 7 | Caixa `contato@luminaeduapp.com.br` | Pelo Cloudflare Email Routing: trocar o MX nulo pelos MX da Cloudflare e editar o SPF da raiz. |
 
 ## P3 — Antes de cobrar
@@ -57,9 +55,9 @@ Detalhes em `docs/IMPORTACAO_PROVAS.md` › Pendente.
 - **ENEM 2024, 2º dia, azul:**
   - as 75 questões antigas estão sem imagem (33 citam figura);
   - reenviar as páginas 11, 16, 20 e 25;
-  - conferir e publicar 121, 127 e 129;
+  - 121 e 127 publicadas em 19/12 com o gabarito oficial (A e E), depois de conferir as figuras; a 129, anulada pelo INEP, foi arquivada em 18/12;
   - a 148 foi transcrita errado.
-- **ENEM 2024, 2º dia: duplicadas retiradas (18/12).** Eram 91 publicadas para um dia de 90 questões: 87 do azul e 4 cópias ligadas só ao Caderno 5 (as do azul 100, 109, 135 e 153). As 4 cópias foram arquivadas com nota; duas estão num gabarito de professor (`answer_key_items`), que continua funcionando. Também saiu o código de rodapé do PDF ("*020325AZ4*", "*020325AZ20*") da alternativa E das questões 100 e 153 do azul. Agora são 87 de 90, uma por número; faltam a 121, a 127 e a 129 (rascunhos).
+- **ENEM 2024, 2º dia: duplicadas retiradas (18/12).** Eram 91 publicadas para um dia de 90 questões: 87 do azul e 4 cópias ligadas só ao Caderno 5 (as do azul 100, 109, 135 e 153). As 4 cópias foram arquivadas com nota; duas estão num gabarito de professor (`answer_key_items`), que continua funcionando. Também saiu o código de rodapé do PDF ("*020325AZ4*", "*020325AZ20*") da alternativa E das questões 100 e 153 do azul. Agora são 87 de 90, uma por número. A 129, anulada no gabarito oficial, foi arquivada com nota; a 121 (A) e a 127 (E) foram publicadas em 19/12 com o gabarito oficial. Ficam 89 de 90, uma por número; só a anulada fica de fora.
 - **ENEM 2024, caderno 5 (rascunho):** importar as 11 que faltam (os 4 pares duplicados foram resolvidos em 18/12).
 - **FUVEST 2027 concluída (18/12):** 79 de 80 publicadas. A 21 ganhou a tabela "Técnicas de produção e organização produtiva da mineração de prata (1550-1699)" e o crédito, copiados do PDF oficial (pág. 9), e foi publicada com a resposta A. A 23 foi anulada pela FUVEST (gabarito retificado de 04/11/2026): o enunciado oficial dá "35° Leste" para Porto de Galinhas, que fica a oeste, e nenhuma alternativa confere. Ela foi arquivada com essa nota, porque o banco não tem como mostrar questão sem resposta.
 - **Provas novas:** passo a passo e prioridade em `docs/VESTIBULARES_PROXIMOS.md`. Uma prova publicada aparece sozinha no filtro e nas trilhas (#78). A UNESP ainda não tem edição cadastrada.
