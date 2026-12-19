@@ -193,7 +193,7 @@ Duas funções novas aparecem no relatório de custo: `EXAM_IMPORT` (leitura das
 ## Pendente
 
 - **75 questões publicadas do azul de 2024 estão sem nenhuma imagem.** São as questões antigas ligadas pela numeração na religação. Destas, 33 citam figura, gráfico ou tirinha: 91, 92, 94, 96, 100, 101, 103, 113, 114, 115, 118, 119, 122, 124, 125, 130, 134, 136, 138, 141, 142, 144, 147, 150, 152, 155, 163, 164, 167, 172, 173, 175, 176.
-- Azul 2024: conferir 121 e 127 no editor e publicar. A 129, anulada no gabarito oficial, foi arquivada em 18/12.
+- Azul 2024: concluído em 19/12. 121 (A) e 127 (E) publicadas com o gabarito oficial, figuras conferidas; a 129, anulada, foi arquivada em 18/12. São 89 de 90.
 - Caderno 5 do ENEM 2024 (rascunho): importar as 11 que faltam. Os 4 pares duplicados foram resolvidos em 18/12: as cópias (azul 100, 109, 135 e 153) foram arquivadas e ficou a do azul.
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").
 - Professores parceiros (`PARTNER`): ficam para uma etapa seguinte.
