@@ -27,6 +27,29 @@ export interface ImportFigure {
   alternative?: string | null;
 }
 
+/** Onde entra uma figura que a leitura não marcou: o enunciado ou uma alternativa. */
+export type FigureTarget = 'STEM' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+
+/** Próximo N livre para uma figura nova da questão (o servidor aceita até 20). */
+export function nextFigureIndex(figures: Pick<ImportFigure, 'index'>[]): number | null {
+  const next = figures.reduce((max, f) => Math.max(max, f.index), 0) + 1;
+  return next <= 20 ? next : null;
+}
+
+/**
+ * Põe a imagem num parágrafo próprio onde está o cursor do enunciado. Sem
+ * foco no campo (cursor nunca posto), vai para o fim.
+ */
+export function insertAtCursor(stem: string, markdown: string, field: Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd'> | null): string {
+  const touched = field && typeof field.selectionStart === 'number' && !(field.selectionStart === 0 && field.selectionEnd === 0 && stem.length > 0);
+  const at = touched ? Math.min(field.selectionEnd ?? stem.length, stem.length) : stem.length;
+  const before = stem.slice(0, at).replace(/[ \t]+$/, '');
+  const after = stem.slice(at).replace(/^[ \t]+/, '');
+  const lead = !before ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+  const tail = !after ? '\n' : after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+  return `${before}${lead}${markdown}${tail}${after}`;
+}
+
 /** Texto do botão de recorte: alternativa em imagem diz a letra. */
 export function figureLabel(figure: Pick<ImportFigure, 'index' | 'alternative'>): string {
   return figure.alternative ? `Recortar alternativa ${figure.alternative}` : `Recortar figura ${figure.index}`;

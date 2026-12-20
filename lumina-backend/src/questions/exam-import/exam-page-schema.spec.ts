@@ -160,6 +160,17 @@ describe('alternativas em imagem', () => {
     expect(stem).toEqual({ stem: 'Enunciado\n\n![g](asset:s1)', alternative: null, replacedPrevious: false });
     expect(placeFigure('Enunciado\n\n![g](asset:s1)', alternatives, 1, '![g](asset:s2)', 's1').stem).toBe('Enunciado\n\n![g](asset:s2)');
   });
+
+  it('figura que a leitura não marcou vai para o destino escolhido', () => {
+    const alternatives = [{ id: 'a', text: '' }, { id: 'b', text: 'Gráfico B' }, { id: 'c', text: '[Figura 4]' }];
+    expect(placeFigure('Enunciado.', alternatives, 7, '![A](asset:n1)', null, 'A')).toEqual({ stem: 'Enunciado.', alternative: { id: 'a', text: '![A](asset:n1)' }, replacedPrevious: false });
+    expect(placeFigure('Enunciado.', alternatives, 7, '![B](asset:n2)', null, 'B').alternative).toEqual({ id: 'b', text: 'Gráfico B\n\n![B](asset:n2)' });
+    expect(placeFigure('Enunciado.', alternatives, 4, '![C](asset:n3)', null, 'C').alternative).toEqual({ id: 'c', text: '![C](asset:n3)' });
+    // Enunciado: mesmo com marcador numa alternativa, o destino STEM manda.
+    expect(placeFigure('Enunciado.', alternatives, 4, '![g](asset:n4)', null, 'STEM')).toEqual({ stem: 'Enunciado.\n\n![g](asset:n4)', alternative: null, replacedPrevious: false });
+    // Letra sem alternativa: segue a regra de sempre (marcador ou fim do enunciado).
+    expect(placeFigure('Enunciado.', alternatives, 9, '![x](asset:n5)', null, 'E').stem).toBe('Enunciado.\n\n![x](asset:n5)');
+  });
 });
 
 describe('conferência do texto da página', () => {
