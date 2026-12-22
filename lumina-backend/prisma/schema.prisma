@@ -425,7 +425,7 @@ model UserProfile {
   preferredStudyPeriod String?   @map("preferred_study_period") @db.VarChar(20)
   studySessionMinutes  Int?      @map("study_session_minutes")
   weeklyStudyDays      Int?      @map("weekly_study_days")
-  /// Trilhas escolhidas no cadastro, uma ou mais (ENEM, FUVEST, UNICAMP, UNESP, UERJ, OUTRO; src/users/study-tracks.ts).
+  /// Trilhas escolhidas no cadastro, uma ou mais (ENEM, FUVEST, UNICAMP, UNESP, UERJ, UECE, ITA, IME, OUTRO; src/users/study-tracks.ts).
   studyTracks          String[]  @default([]) @map("study_tracks")
   /// Nome digitado quando uma das trilhas é OUTRO (vestibular ou concurso que a Lumina ainda não atende).
   studyTrackOther      String?   @map("study_track_other") @db.VarChar(80)
