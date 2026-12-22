@@ -10,6 +10,7 @@ test.describe('campos de várias opções', () => {
 
     await expect(page.getByText('Quais vestibulares você quer trilhar agora?')).toBeVisible();
     await expect(page.getByText('Questões da Unicamp no banco em breve.', { exact: false })).toBeVisible();
+    for (const name of [/^UECE/, /^ITA/, /^IME/]) await expect(page.getByRole('checkbox', { name })).toBeVisible();
 
     await page.getByLabel('Nome', { exact: true }).fill('Marina');
     await page.getByLabel('Sobrenome').fill('Teste');
@@ -30,6 +31,23 @@ test.describe('campos de várias opções', () => {
     await page.getByRole('button', { name: 'Criar minha conta' }).click();
 
     await expect.poll(() => api.calls.find((c) => c.method === 'POST' && c.path === '/auth/register')?.body).toMatchObject({ studyTracks: ['ENEM', 'OUTRO'], studyTrackOther: 'ESA', accountType: 'STUDENT_INDEPENDENT' });
+  });
+
+  test('UECE, ITA e IME são trilhas, com as questões do banco', async ({ page, api }) => {
+    api.on('GET', '/public/exam-coverage', [{ exam: 'UECE', questions: 691, years: [2026] }, { exam: 'ITA', questions: 411, years: [2026] }, { exam: 'IME', questions: 234, years: [2025] }]);
+    await api.signIn({ studyTracks: [] });
+    newStudent(api);
+    api.on('PATCH', '/users/me/profile', ({ body }) => makeUser({ ...(body as object) }));
+    await page.goto('/app');
+
+    for (const name of ['UECE', 'ITA', 'IME']) await page.getByRole('checkbox', { name, exact: true }).check();
+    await expect(page.getByText('691 questões da UECE no banco', { exact: false })).toBeVisible();
+    await expect(page.getByText('411 questões do ITA no banco', { exact: false })).toBeVisible();
+    await expect(page.getByText('234 questões do IME no banco', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Salvar trilhas' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Escolha suas trilhas' })).toHaveCount(0);
+    expect(api.calls.find((c) => c.method === 'PATCH' && c.path === '/users/me/profile')?.body).toEqual({ studyTracks: ['UECE', 'ITA', 'IME'], studyTrackOther: null });
   });
 
   test('o professor marca mais de uma matéria', async ({ page, api }) => {

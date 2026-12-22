@@ -54,7 +54,6 @@ Detalhes em `docs/IMPORTACAO_PROVAS.md` › Pendente.
 
 - **Provas de 2020 em diante publicadas (22/12):** ENEM, FUVEST, UERJ, UECE, ITA e IME. Números por ano em `docs/VESTIBULARES_PROXIMOS.md`; método e erros da leitura em `docs/IMPORTACAO_PROVAS.md`.
 - **Faltam:** UECE 2020 a 2022, 2026.2 e 2027.1; UERJ 2026, 1º exame (não encontrado); segundas fases; Unicamp e Unesp.
-- **Trilhas no cadastro:** acrescentar UECE, ITA e IME, que já têm questões.
 - **FUVEST 2027 concluída (18/12):** 79 de 80 publicadas. A 21 ganhou a tabela "Técnicas de produção e organização produtiva da mineração de prata (1550-1699)" e o crédito, copiados do PDF oficial (pág. 9), e foi publicada com a resposta A. A 23 foi anulada pela FUVEST (gabarito retificado de 04/11/2026): o enunciado oficial dá "35° Leste" para Porto de Galinhas, que fica a oeste, e nenhuma alternativa confere. Ela foi arquivada com essa nota, porque o banco não tem como mostrar questão sem resposta.
 - **Provas novas:** passo a passo e prioridade em `docs/VESTIBULARES_PROXIMOS.md`. Uma prova publicada aparece sozinha no filtro e nas trilhas (#78). A UNESP ainda não tem edição cadastrada.
 - **Limpeza de 17/12 (feita):** apagadas as provas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11; "FUVEST 2027" virou "FUVEST" (ano 2027), com as 80 questões.

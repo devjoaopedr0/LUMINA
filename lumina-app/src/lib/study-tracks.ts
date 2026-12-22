@@ -10,7 +10,7 @@
  */
 import type { ExamCoverage } from '@/lib/api';
 
-export type StudyTrack = 'ENEM' | 'FUVEST' | 'UNICAMP' | 'UNESP' | 'UERJ' | 'OUTRO';
+export type StudyTrack = 'ENEM' | 'FUVEST' | 'UNICAMP' | 'UNESP' | 'UERJ' | 'UECE' | 'ITA' | 'IME' | 'OUTRO';
 
 export interface StudyTrackOption {
   value: StudyTrack;
@@ -27,6 +27,9 @@ export const STUDY_TRACKS: StudyTrackOption[] = [
   { value: 'UNICAMP', label: 'Unicamp', examName: 'UNICAMP', extras: 'Calendário das fases e revisão de véspera.' },
   { value: 'UNESP', label: 'Unesp', examName: 'UNESP', extras: 'Calendário das fases e revisão de véspera.' },
   { value: 'UERJ', label: 'Uerj', examName: 'UERJ', extras: 'Calendário do Exame Discursivo e revisão de véspera.' },
+  { value: 'UECE', label: 'UECE', examName: 'UECE', extras: 'Treino com as provas da 1ª fase.' },
+  { value: 'ITA', label: 'ITA', examName: 'ITA', extras: 'Treino com as provas da 1ª fase.' },
+  { value: 'IME', label: 'IME', examName: 'IME', extras: 'Treino com as provas da 1ª fase.' },
   { value: 'OUTRO', label: 'Outro vestibular ou concurso', extras: 'Ainda sem material próprio: você estuda com a base do ENEM e nos conta qual é, para entrar na fila.' },
 ];
 
@@ -55,7 +58,7 @@ export function studyTrackSupport(track: StudyTrackOption, coverage: ExamCoverag
   if (!coverage) return track.extras;
   const n = trackQuestionCount(track, coverage);
   const name = track.label.replace(/ \(.*\)$/, '');
-  const of = name === 'ENEM' ? 'do' : 'da';
+  const of = ['ENEM', 'ITA', 'IME'].includes(name) ? 'do' : 'da';
   if (n > 0) return `${n} ${n === 1 ? 'questão' : 'questões'} ${of} ${name} no banco. ${track.extras}`;
   return `${track.extras} Questões ${of} ${name} no banco em breve.`;
 }

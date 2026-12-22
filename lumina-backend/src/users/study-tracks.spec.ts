@@ -7,7 +7,8 @@ describe('trilhas de estudo', () => {
     expect(normalizeStudyTracks(['FUVEST', 'ENEM', 'ENEM'], 'x')).toEqual({ studyTracks: ['ENEM', 'FUVEST'], studyTrackOther: null });
     expect(normalizeStudyTracks(['OUTRO', 'UERJ'], '  Concurso da\nPM  ')).toEqual({ studyTracks: ['UERJ', 'OUTRO'], studyTrackOther: 'Concurso da PM' });
     expect(normalizeStudyTracks(['OUTRO'], '   ')).toEqual({ studyTracks: ['OUTRO'], studyTrackOther: null });
-    expect(normalizeStudyTracks(['ITA'], null)).toEqual({ studyTracks: [], studyTrackOther: null });
+    expect(normalizeStudyTracks(['IME', 'ITA', 'UECE'], null)).toEqual({ studyTracks: ['UECE', 'ITA', 'IME'], studyTrackOther: null });
+    expect(normalizeStudyTracks(['ESA'], null)).toEqual({ studyTracks: [], studyTrackOther: null });
     expect(normalizeStudyTracks(null, 'ESA')).toEqual({ studyTracks: [], studyTrackOther: null });
     expect(normalizeStudyTracks(['OUTRO'], 'a'.repeat(120)).studyTrackOther).toHaveLength(80);
   });

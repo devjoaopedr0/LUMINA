@@ -15,8 +15,6 @@ Lista de prioridade para o que entra depois na Lumina. Atualizada em 22/12/2026,
 | Unicamp | Não | Sim (1ª e 2ª fase) | Não |
 | Unesp | Não | Sim (1ª e 2ª fase) | Não |
 
-UECE, ITA e IME têm questões publicadas, mas ainda não são opção de trilha no cadastro.
-
 Essas são as opções da escolha de trilha no cadastro (`lumina-app/src/lib/study-tracks.ts`), mais "Outro vestibular ou concurso" com o nome digitado. Quem escolhe Unicamp, Unesp ou Outro vê que as questões dessa prova ainda não estão no banco.
 
 A resposta "Outro" é o melhor dado para esta lista: depois de algumas semanas de beta, contar os nomes digitados (`user_profiles.study_track_other`) e reordenar.
@@ -44,7 +42,7 @@ Datas não entram aqui: cada prova só vai para `exam-catalog.ts` como confirmad
 
 | Prova | Por quê | Observação |
 |---|---|---|
-| **UECE, o que falta** | Público do Ceará; 1ª fase de 2023.1 a 2026.1 já no banco | Faltam 2020 a 2022, 2026.2 e 2027.1, a 2ª fase e a opção de trilha |
+| **UECE, o que falta** | Público do Ceará; 1ª fase de 2023.1 a 2026.1 já no banco | Faltam 2020 a 2022, 2026.2 e 2027.1 e a 2ª fase |
 | **Encceja** | Grande público, conclusão do ensino médio | Múltipla escolha e redação; direitos como o ENEM (INEP) |
 | **UEL e UEM (PR)** | Provas próprias de múltipla escolha, bom volume | Conferir formato de cada ano |
 | **UFPR** | Vestibular próprio | 1ª fase objetiva, 2ª discursiva |
@@ -77,7 +75,7 @@ Passo a passo, com uma conta da equipe do banco (`QUESTION_MANAGE`) ou admin:
 6. **Revisão e publicação.** "Enviar para revisão" e aprovar na fila "Questões e revisão". Só a questão publicada conta para o filtro e as trilhas.
 7. **Direitos.** Antes de publicar uma banca que não seja o ENEM, confira a política de reprodução dela (seção "Como a prioridade foi decidida").
 
-Quando a prova for de uma trilha que ainda não existe (ex.: UECE), é preciso acrescentá-la em dois lugares, com o mesmo valor: `lumina-backend/src/users/study-tracks.ts` e `lumina-app/src/lib/study-tracks.ts` (com `examName` igual ao nome do exame). Se a prova tiver datas, acrescente também em `lumina-backend/src/exam-calendar/exam-catalog.ts`, só com edital publicado.
+Quando a prova for de uma trilha que ainda não existe (ex.: UFPR), é preciso acrescentá-la em dois lugares, com o mesmo valor: `lumina-backend/src/users/study-tracks.ts` e `lumina-app/src/lib/study-tracks.ts` (com `examName` igual ao nome do exame). Se a prova tiver datas, acrescente também em `lumina-backend/src/exam-calendar/exam-catalog.ts`, só com edital publicado.
 
 Formatos que o banco ainda não tem (somatória, Certo/Errado) entram como discursiva até existir o formato próprio.
 
@@ -103,6 +101,5 @@ Limpeza feita em 17 e 18/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID
 
 ## Próximo passo sugerido
 
-1. Oferecer UECE, ITA e IME como trilha no cadastro: as questões já estão publicadas.
-2. Importar as 1ª fases de Unicamp e Unesp (fecha a promessa do cadastro).
-3. Medir o "Outro" no beta e decidir a próxima banca com esses números.
+1. Importar as 1ª fases de Unicamp e Unesp (fecha a promessa do cadastro).
+2. Medir o "Outro" no beta e decidir a próxima banca com esses números.

@@ -41,10 +41,10 @@ console.log('formatação das questões: ok');
 {
   const { STUDY_TRACKS, studyTrackLabel, studyTrackOption, studyTrackSupport, trackBankExams } = await import('../src/lib/study-tracks.ts');
   const coverage = [{ exam: 'ENEM', questions: 93, years: [2024] }, { exam: 'FUVEST', questions: 78, years: [2027] }];
-  assert.deepEqual(STUDY_TRACKS.map((t) => t.value), ['ENEM', 'FUVEST', 'UNICAMP', 'UNESP', 'UERJ', 'OUTRO']);
+  assert.deepEqual(STUDY_TRACKS.map((t) => t.value), ['ENEM', 'FUVEST', 'UNICAMP', 'UNESP', 'UERJ', 'UECE', 'ITA', 'IME', 'OUTRO']);
   assert.equal(studyTrackLabel('OUTRO', ' ESA '), 'ESA');
   assert.equal(studyTrackLabel('OUTRO', ''), 'Outro vestibular ou concurso');
-  assert.equal(studyTrackLabel('ITA'), null);
+  assert.equal(studyTrackLabel('ESA'), null);
   const enem = studyTrackOption('ENEM')!;
   const unicamp = studyTrackOption('UNICAMP')!;
   assert.match(studyTrackSupport(enem, coverage), /^93 questões do ENEM no banco\./);
@@ -56,6 +56,11 @@ console.log('formatação das questões: ok');
   assert.match(studyTrackSupport(unicamp, withUnicamp), /^1 questão da Unicamp no banco\./);
   assert.deepEqual(trackBankExams(['UNICAMP', 'ENEM', 'UERJ', 'OUTRO'], withUnicamp), ['Unicamp', 'ENEM']);
   assert.deepEqual(trackBankExams(['ENEM'], null), []);
+  const novas = [{ exam: 'UECE', questions: 691, years: [2026] }, { exam: 'ITA', questions: 411, years: [2026] }, { exam: 'IME', questions: 234, years: [2025] }];
+  assert.match(studyTrackSupport(studyTrackOption('UECE')!, novas), /^691 questões da UECE no banco\./);
+  assert.match(studyTrackSupport(studyTrackOption('ITA')!, novas), /^411 questões do ITA no banco\./);
+  assert.match(studyTrackSupport(studyTrackOption('IME')!, novas), /^234 questões do IME no banco\./);
+  assert.deepEqual(trackBankExams(['UECE', 'ITA', 'IME'], novas), ['UECE', 'ITA', 'IME']);
   console.log('trilhas do cadastro: ok');
 }
 
