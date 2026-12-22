@@ -13,8 +13,8 @@ Cada item tem um responsável. Os itens **bloqueantes** impedem a abertura.
 | Item | Bloqueante | Situação | Onde |
 |---|---|---|---|
 | Backups do banco conferidos (plano, retenção e um teste de restauração) | Sim | Pendente | Painel do Supabase |
-| Responsável legal e contato nos Termos (`LEGAL_ENTITY`) | Sim | Pendente | `lumina-app/src/content/legal.ts` |
-| Regra para menores de idade (autorização dos responsáveis) | Sim | Pendente | Decisão jurídica |
+| Responsável legal e contato nos Termos (`LEGAL_ENTITY`) | Sim | Em andamento com o responsável do projeto (fora das pendências desde 18/12) | `lumina-app/src/content/legal.ts` |
+| Regra para menores de idade (autorização dos responsáveis) | Sim | Em andamento com o responsável do projeto (fora das pendências desde 18/12) | Decisão jurídica |
 | Monitoramento de erros (Sentry ou similar) | Não, mas recomendado | Pendente | Conta e DSN |
 | Primeiro acesso guiado e "Próximo passo" (Fase 2) | Não | Feito (PR #77, mergeado em 18/12); conferido no navegador com a conta de aluno em 15/12 | — |
 | Login real com Google testado | Sim, se o Google ficar ligado | Pendente | Uma conta Google de verdade |
