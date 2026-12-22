@@ -3496,7 +3496,7 @@ export const apiPutImportPage = (token: string, paperId: string, pageNumber: num
 export const importPagePath = (paperId: string, pageNumber: number) => `${paperPath(paperId)}/pages/${pageNumber}/image`;
 export const apiReadImportPage = (token: string, paperId: string, pageNumber: number): Promise<import("@/lib/exam-import").PageReadResult> =>
   request(`${paperPath(paperId)}/pages/${pageNumber}/read`, { method: 'POST', headers: authHeaders(token) });
-export const apiImportFigure = (token: string, paperId: string, number: number, payload: { index: number; dataBase64: string; mimeType: string; alt?: string }): Promise<{ assetId: string; stem: string }> =>
+export const apiImportFigure = (token: string, paperId: string, number: number, payload: { index: number; dataBase64: string; mimeType: string; alt?: string; target?: import('@/lib/exam-import').FigureTarget }): Promise<{ assetId: string; stem: string }> =>
   request(`${paperPath(paperId)}/questions/${number}/figures`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiReadAnswerKeyImages = (token: string, paperId: string, images: string[]): Promise<{ answers: Record<string, string>; notes: string | null }> =>
   request(`${paperPath(paperId)}/answer-key/read`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ images }) });

@@ -72,6 +72,14 @@ export class ExamFigureUploadDto {
   @IsString()
   @MaxLength(300)
   alt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Onde a figura entra quando a leitura não marcou lugar para ela: STEM (enunciado) ou a letra da alternativa. Sem isto, vale o marcador [Figura N].',
+    enum: ['STEM', 'A', 'B', 'C', 'D', 'E', 'F'],
+  })
+  @IsOptional()
+  @IsIn(['STEM', 'A', 'B', 'C', 'D', 'E', 'F'])
+  target?: 'STEM' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 }
 
 export class AnswerKeyReadDto {

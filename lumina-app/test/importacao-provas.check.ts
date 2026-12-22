@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { answerKeyFromPdfText, boxToQuad, figureLabel, importSummary, missingNumbers, pagesToRead, pagesToUpload, runPool } from '../src/lib/exam-import.ts';
+import { answerKeyFromPdfText, boxToQuad, figureLabel, importSummary, insertAtCursor, missingNumbers, nextFigureIndex, pagesToRead, pagesToUpload, runPool } from '../src/lib/exam-import.ts';
 
 // Páginas: lê as pendentes e as que falharam, na ordem; envia só as que faltam.
 assert.deepEqual(
@@ -76,3 +76,16 @@ assert.equal(figureLabel({ index: 3, alternative: 'B' }), 'Recortar alternativa 
 assert.equal(figureLabel({ index: 1, alternative: null }), 'Recortar figura 1');
 
 console.log('importação de provas: ok');
+
+// Imagem no enunciado: parágrafo próprio onde está o cursor; sem cursor, no fim.
+const img = '![g](asset:a1)';
+assert.equal(insertAtCursor('Texto antes. Texto depois.', img, { selectionStart: 12, selectionEnd: 12 }), 'Texto antes.\n\n![g](asset:a1)\n\nTexto depois.');
+assert.equal(insertAtCursor('Primeiro.\n\nSegundo.', img, { selectionStart: 11, selectionEnd: 11 }), 'Primeiro.\n\n![g](asset:a1)\n\nSegundo.');
+assert.equal(insertAtCursor('Só texto.', img, null), 'Só texto.\n\n![g](asset:a1)\n');
+assert.equal(insertAtCursor('Só texto.', img, { selectionStart: 0, selectionEnd: 0 }), 'Só texto.\n\n![g](asset:a1)\n');
+assert.equal(insertAtCursor('', img, { selectionStart: 0, selectionEnd: 0 }), '![g](asset:a1)\n');
+
+// Figura nova na importação: próximo N livre, até 20.
+assert.equal(nextFigureIndex([]), 1);
+assert.equal(nextFigureIndex([{ index: 1 }, { index: 6 }]), 7);
+assert.equal(nextFigureIndex([{ index: 20 }]), null);

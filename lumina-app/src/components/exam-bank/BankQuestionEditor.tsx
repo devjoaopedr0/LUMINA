@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, History, ImagePlus, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { AlternativeText, QuestionStem } from '@/components/question/QuestionStem';
@@ -44,6 +44,7 @@ import {
   type QuestionType,
 } from '@/lib/question-formats';
 import { positionLetter } from '@/lib/question-labels';
+import { insertAtCursor } from '@/lib/exam-import';
 
 const input = 'w-full rounded-xl border border-surface-line bg-white px-3 py-2 text-sm';
 const label = 'mb-1 block text-xs font-semibold text-graphite-600';
@@ -109,7 +110,23 @@ function formFrom(q: Question): BankQuestionForm {
 }
 
 /** noKey: sem marcar a correta (o aluno não sabe o gabarito). */
-export function AlternativesEditor({ value, onChange, noKey = false, questionId }: { value: AlternativeForm[]; onChange: (v: AlternativeForm[]) => void; noKey?: boolean; /** Com o id, a alternativa em imagem ou com fórmula ganha prévia. */ questionId?: string }) {
+export function AlternativesEditor({
+  value,
+  onChange,
+  noKey = false,
+  questionId,
+  onImage,
+  uploading = false,
+}: {
+  value: AlternativeForm[];
+  onChange: (v: AlternativeForm[]) => void;
+  noKey?: boolean;
+  /** Com o id, a alternativa em imagem ou com fórmula ganha prévia. */
+  questionId?: string;
+  /** Com isto, cada alternativa pode receber uma imagem (gráfico, figura, estrutura). */
+  onImage?: (index: number, file: File) => void;
+  uploading?: boolean;
+}) {
   const set = (i: number, patch: Partial<AlternativeForm>) => onChange(value.map((a, k) => (k === i ? { ...a, ...patch } : patch.isCorrect ? { ...a, isCorrect: false } : a)));
   return (
     <div className="flex flex-col gap-2">
@@ -121,6 +138,13 @@ export function AlternativesEditor({ value, onChange, noKey = false, questionId 
               {positionLetter(i + 1)}
             </label>
             <textarea className={`${input} min-h-[42px]`} rows={1} value={alt.text} onChange={(e) => set(i, { text: e.target.value })} placeholder="Texto da alternativa" />
+            {onImage ? (
+              <label className={`mt-2 cursor-pointer text-graphite-400 hover:text-graphite ${uploading ? 'pointer-events-none opacity-50' : ''}`} title="Usar imagem nesta alternativa">
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">Imagem na alternativa {positionLetter(i + 1)}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onImage(i, f); }} />
+              </label>
+            ) : null}
             <button type="button" className="mt-2 text-graphite-400 hover:text-alert" onClick={() => onChange(value.filter((_, k) => k !== i))} aria-label="Remover alternativa" disabled={value.length <= 2}>
               <Trash2 className="h-4 w-4" />
             </button>
@@ -249,6 +273,7 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
   const [edition, setEdition] = useState<BankEdition | null>(null);
   const [revisions, setRevisions] = useState<BankRevision[] | null>(null);
   const [uploading, setUploading] = useState(false);
+  const stemRef = useRef<HTMLTextAreaElement | null>(null);
   const token = getAccessToken() ?? '';
 
   const editions = useMemo(
@@ -304,18 +329,27 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
     }
   }
 
-  async function upload(file: File) {
+  /**
+   * Anexa a imagem e devolve o Markdown dela. alternative: índice da
+   * alternativa que vira (ou ganha) a imagem; sem ele, a imagem entra no
+   * enunciado onde está o cursor (ou no fim, se o campo não foi tocado).
+   */
+  async function upload(file: File, alternative?: number) {
     if (!question) return;
     setUploading(true);
     setError('');
     try {
-      const alt = window.prompt('Descreva a imagem (para leitores de tela e para a IA):', '') ?? '';
-      const asset = await apiExamBankAddAsset(token, question.id, { mimeType: file.type, dataBase64: await fileToBase64(file), alt });
-      // O Markdown da imagem entra no fim do enunciado; dá para mover depois.
-      set({ stem: `${form.stem.trimEnd()}\n\n${asset.markdown}\n` });
+      const where = alternative === undefined ? 'a imagem' : `a imagem da alternativa ${positionLetter(alternative + 1)}`;
+      const alt = window.prompt(`Descreva ${where} (para leitores de tela e para a IA):`, '') ?? '';
+      const asset = await apiExamBankAddAsset(token, question.id, { mimeType: file.type, dataBase64: await fileToBase64(file), alt: alt.slice(0, 300) });
+      if (alternative !== undefined) {
+        setForm((f) => ({ ...f, alternatives: f.alternatives.map((a, k) => (k === alternative ? { ...a, text: a.text.trim() ? `${a.text.trimEnd()}\n\n${asset.markdown}` : asset.markdown } : a)) }));
+      } else {
+        setForm((f) => ({ ...f, stem: insertAtCursor(f.stem, asset.markdown, stemRef.current) }));
+      }
       const fresh = await apiGetQuestion(token, question.id, true);
       setQuestion(fresh);
-      setNotice('Imagem anexada. Salve para gravar a posição dela no enunciado.');
+      setNotice(alternative === undefined ? 'Imagem anexada no ponto do cursor. Salve para gravar.' : `Imagem anexada na alternativa ${positionLetter(alternative + 1)}. Salve para gravar.`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Não foi possível anexar a imagem.');
     } finally {
@@ -327,7 +361,8 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
     if (!question || !window.confirm('Remover esta imagem da questão?')) return;
     try {
       await apiExamBankRemoveAsset(token, question.id, assetId);
-      set({ stem: form.stem.replace(new RegExp(`!\\[[^\\]]*\\]\\(asset:${assetId}\\)\\n?`, 'g'), '') });
+      const image = new RegExp(`!\\[[^\\]]*\\]\\(asset:${assetId}\\)\\n?`, 'g');
+      setForm((f) => ({ ...f, stem: f.stem.replace(image, ''), alternatives: f.alternatives.map((a) => ({ ...a, text: a.text.replace(image, '').trim() })) }));
       setQuestion(await apiGetQuestion(token, question.id, true));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Não foi possível remover a imagem.');
@@ -420,7 +455,7 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <label>
           <span className={label}>Enunciado — Markdown: **negrito**, fórmulas $x^2$, tabelas | a | b | e imagens</span>
-          <textarea className={`${input} font-mono`} rows={12} value={form.stem} onChange={(e) => set({ stem: e.target.value })} />
+          <textarea ref={stemRef} className={`${input} font-mono`} rows={12} value={form.stem} onChange={(e) => set({ stem: e.target.value })} />
         </label>
         <div>
           <span className={label}>Como o aluno vê</span>
@@ -433,10 +468,10 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className={`inline-flex cursor-pointer items-center gap-2 rounded-full border border-surface-line px-3 py-1.5 text-xs font-semibold ${!question ? 'pointer-events-none opacity-50' : ''}`}>
           {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-          Anexar imagem
+          Imagem no enunciado
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={!question || uploading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
         </label>
-        {!question ? <span className="text-xs text-graphite-400">Salve o rascunho para anexar imagens.</span> : null}
+        {!question ? <span className="text-xs text-graphite-400">Salve o rascunho para anexar imagens.</span> : <span className="text-xs text-graphite-400">Entra onde está o cursor no enunciado. Para uma alternativa em imagem, use o ícone ao lado dela.</span>}
         {question?.assets?.map((a) => (
           <span key={a.id} className="inline-flex items-center gap-1 rounded-full bg-graphite/5 px-2 py-1 text-xs">
             {a.alt || 'imagem'}
@@ -449,7 +484,7 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
         <h3 className="text-sm font-bold">{form.type === 'MULTIPLE_CHOICE' ? 'Alternativas (marque a correta)' : form.type === 'COMPOSITE' ? 'Subitens' : 'Gabarito'}</h3>
         <div className="mt-2">
           {form.type === 'MULTIPLE_CHOICE' ? (
-            <AlternativesEditor value={form.alternatives} onChange={(alternatives) => set({ alternatives })} questionId={question?.id} />
+            <AlternativesEditor value={form.alternatives} onChange={(alternatives) => set({ alternatives })} questionId={question?.id} onImage={question ? (i, f) => void upload(f, i) : undefined} uploading={uploading} />
           ) : form.type === 'COMPOSITE' ? (
             <div className="flex flex-col gap-3">
               {form.parts.map((part, i) => (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Check, Crop, FileText, FileUp, Loader2, RefreshCw, ScanText, Send, Sparkles, Square, Wand2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Crop, FileText, FileUp, ImagePlus, Loader2, RefreshCw, ScanText, Send, Sparkles, Square, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { BankQuestionEditor } from '@/components/exam-bank/BankQuestionEditor';
@@ -23,11 +23,13 @@ import { paperLabel, parseAnswerKeyText, type AnswerKeyReport, type BankBoard } 
 import {
   figureLabel,
   importSummary,
+  nextFigureIndex,
   missingNumbers,
   PAGE_STATUS_LABEL,
   pagesToRead,
   pagesToUpload,
   runPool,
+  type FigureTarget,
   type ImportFigure,
   type ImportQuestion,
   type ImportStatus,
@@ -79,7 +81,8 @@ export function ExamImport() {
   const stopRef = useRef(false);
   const [sourceUrl, setSourceUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [figure, setFigure] = useState<{ question: ImportQuestion; figure: ImportFigure } | null>(null);
+  // target: figura que a leitura não marcou (botão "Nova figura"); a equipe diz onde ela entra.
+  const [figure, setFigure] = useState<{ question: ImportQuestion; figure: ImportFigure; target?: FigureTarget } | null>(null);
   const [editing, setEditing] = useState<ImportQuestion | null>(null);
   const [lastRead, setLastRead] = useState<string[]>([]);
   const [keyFile, setKeyFile] = useState<File | null>(null);
@@ -268,8 +271,8 @@ export function ExamImport() {
     }
   }
 
-  async function saveFigure(question: ImportQuestion, fig: ImportFigure, dataUrl: string, alt: string) {
-    await apiImportFigure(token, paperId, question.number, { index: fig.index, dataBase64: dataUrl, mimeType: 'image/jpeg', alt: alt || fig.description });
+  async function saveFigure(question: ImportQuestion, fig: ImportFigure, dataUrl: string, alt: string, target?: FigureTarget) {
+    await apiImportFigure(token, paperId, question.number, { index: fig.index, dataBase64: dataUrl, mimeType: 'image/jpeg', alt: alt || fig.description, ...(target ? { target } : {}) });
     await load();
   }
 
@@ -433,16 +436,41 @@ export function ExamImport() {
                       {pending.map((f) => (
                         <Button key={f.index} type="button" size="sm" variant="outline" onClick={() => setFigure({ question: q, figure: f })}><Crop className="h-4 w-4" />{figureLabel(f)}</Button>
                       ))}
+                      {nextFigureIndex(q.figures) ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          title="Para gráfico, tabela ou desenho que a leitura transcreveu como texto ou deixou de fora"
+                          onClick={() => setFigure({ question: q, target: 'STEM', figure: { index: nextFigureIndex(q.figures)!, pageNumber: q.pageNumber, box: null, description: '', required: false, kind: 'figura', alternative: null, done: false } })}
+                        >
+                          <ImagePlus className="h-4 w-4" />Nova figura
+                        </Button>
+                      ) : null}
                       <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(q)}>Revisar e editar</Button>
                     </div>
                     {figure?.question.questionId === q.questionId ? (
                       <div className="mt-3">
+                        {figure.target ? (
+                          <label className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-graphite-600">
+                            Onde a figura entra
+                            <select
+                              className="rounded-lg border border-surface-line bg-white px-2 py-1 text-xs"
+                              value={figure.target}
+                              onChange={(e) => setFigure({ ...figure, target: e.target.value as FigureTarget })}
+                            >
+                              <option value="STEM">No fim do enunciado</option>
+                              {q.type === 'MULTIPLE_CHOICE' ? (['A', 'B', 'C', 'D', 'E'] as const).map((l) => <option key={l} value={l}>Alternativa {l}</option>) : null}
+                            </select>
+                            <span className="font-normal text-graphite-400">Para mudar a posição no enunciado, use Revisar e editar depois.</span>
+                          </label>
+                        ) : null}
                         <FigureCropper
                           key={`${q.questionId}-${figure.figure.index}`}
                           pages={[...new Set([figure.figure.pageNumber, q.pageNumber])].map((n) => ({ path: importPagePath(paperId, n), label: `Página ${n}` }))}
                           start={{ page: 0, box: figure.figure.box }}
                           defaultAlt={figure.figure.description}
-                          onFigure={(dataUrl, alt) => saveFigure(q, figure.figure, dataUrl, alt)}
+                          onFigure={(dataUrl, alt) => saveFigure(q, figure.figure, dataUrl, alt, figure.target)}
                           onClose={() => setFigure(null)}
                         />
                       </div>

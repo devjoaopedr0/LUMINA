@@ -440,7 +440,7 @@ export class ExamImportService {
     const bankId = await this.bank.bankId(userId);
     const link = await this.prisma.examPaperQuestion.findUnique({
       where: { paperId_number: { paperId, number } },
-      select: { question: { select: { id: true, workspaceId: true, stem: true, metadata: true, alternatives: { select: { id: true, text: true } }, _count: { select: { assets: true } } } } },
+      select: { question: { select: { id: true, workspaceId: true, stem: true, metadata: true, alternatives: { select: { id: true, text: true }, orderBy: { position: 'asc' } }, _count: { select: { assets: true } } } } },
     });
     if (!link || link.question.workspaceId !== bankId) throw new NotFoundException('Questão não encontrada no caderno.');
     if (link.question._count.assets >= 20) throw new BadRequestException('Limite de 20 imagens por questão.');
@@ -456,11 +456,15 @@ export class ExamImportService {
       });
       const markdown = `![${alt}](asset:${asset.id})`;
       const previousAssetId = (meta?.figures.find((f) => f.index === dto.index) as { assetId?: string } | undefined)?.assetId ?? null;
-      const placed = placeFigure(link.question.stem, link.question.alternatives, dto.index, markdown, previousAssetId);
+      const placed = placeFigure(link.question.stem, link.question.alternatives, dto.index, markdown, previousAssetId, dto.target ?? null);
       if (placed.alternative) await tx.questionAlternative.update({ where: { id: placed.alternative.id }, data: { text: placed.alternative.text } });
       // O recorte anterior da mesma figura sai: a imagem nova ficou no lugar dele.
       if (previousAssetId && placed.replacedPrevious) await tx.questionAsset.deleteMany({ where: { id: previousAssetId, questionId: link.question.id } });
-      const figures = (meta?.figures ?? []).map((f) => (f.index === dto.index ? { ...f, assetId: asset.id } : f));
+      const known = meta?.figures ?? [];
+      // Figura nova (a leitura não tinha marcado): entra na lista já recortada, com o destino escolhido.
+      const figures = known.some((f) => f.index === dto.index)
+        ? known.map((f) => (f.index === dto.index ? { ...f, assetId: asset.id } : f))
+        : [...known, { index: dto.index, pageNumber: 0, box: null, description: alt, required: false, kind: 'figura', alternative: dto.target && dto.target !== 'STEM' ? dto.target : null, assetId: asset.id }];
       const metadata = { ...((link.question.metadata ?? {}) as object), ...(meta ? { examImport: { ...meta, figures } } : {}) };
       await tx.question.update({ where: { id: link.question.id }, data: { stem: placed.stem, metadata: metadata as Prisma.InputJsonValue } });
       return { assetId: asset.id, markdown, stem: placed.stem, alternativeId: placed.alternative?.id ?? null };
@@ -522,6 +526,9 @@ export function insertAsset(stem: string, index: number, markdown: string): stri
   return `${stem.trimEnd()}\n\n${markdown}`;
 }
 
+const ALTERNATIVE_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+export type FigureTarget = 'STEM' | (typeof ALTERNATIVE_LETTERS)[number];
+
 /** Imagem já recortada antes (`![…](asset:ID)`), para trocar num novo recorte. */
 function assetImage(assetId: string): RegExp {
   return new RegExp(String.raw`!\[[^\]]*\]\(asset:${assetId}\)`);
@@ -538,9 +545,25 @@ export function placeFigure(
   index: number,
   markdown: string,
   previousAssetId: string | null = null,
+  target: FigureTarget | null = null,
 ): { stem: string; alternative: { id: string; text: string } | null; replacedPrevious: boolean } {
   const tidy = (text: string) => text.replace(/\n{3,}/g, '\n\n').trim();
   const previous = previousAssetId ? assetImage(previousAssetId) : null;
+  // Destino escolhido pela equipe (figura que a leitura não marcou).
+  if (target && target !== 'STEM') {
+    const alt = alternatives[ALTERNATIVE_LETTERS.indexOf(target)];
+    if (alt) {
+      if (previous?.test(alt.text)) return { stem, alternative: { id: alt.id, text: alt.text.replace(previous, markdown) }, replacedPrevious: true };
+      if (figureMarker(index).test(alt.text)) return { stem, alternative: { id: alt.id, text: tidy(alt.text.replace(figureMarker(index), `\n\n${markdown}\n\n`)) }, replacedPrevious: false };
+      // Alternativa vazia vira a imagem; com texto, a imagem entra embaixo dele.
+      const text = alt.text.trim() ? `${alt.text.trimEnd()}\n\n${markdown}` : markdown;
+      return { stem, alternative: { id: alt.id, text }, replacedPrevious: false };
+    }
+  }
+  if (target === 'STEM') {
+    if (previous?.test(stem)) return { stem: stem.replace(previous, markdown), alternative: null, replacedPrevious: true };
+    return { stem: insertAsset(stem, index, markdown), alternative: null, replacedPrevious: false };
+  }
   for (const alt of alternatives) {
     if (figureMarker(index).test(alt.text)) {
       return { stem, alternative: { id: alt.id, text: tidy(alt.text.replace(figureMarker(index), `\n\n${markdown}\n\n`)) }, replacedPrevious: false };
