@@ -190,10 +190,40 @@ Duas funções novas aparecem no relatório de custo: `EXAM_IMPORT` (leitura das
   - `lib/exam-auto-import.ts` (recortar, ler gabarito e publicar as prontas);
   - `lib/pdf-pages.ts`, que carrega o pdfjs só nessa tela.
 
+## Abastecimento de 19 a 22/12/2026
+
+Provas de 2020 em diante de ENEM, FUVEST, UERJ, UECE, ITA e IME, com o gabarito oficial. Os números por ano estão em [VESTIBULARES_PROXIMOS.md](VESTIBULARES_PROXIMOS.md). Os PDFs ficam fora do repositório, em `C:\LUMINA-dados\vestibulares`, por banca, ano, prova e gabarito.
+
+Regras seguidas:
+
+- Só publica depois de comparar com o PDF e aplicar o gabarito oficial definitivo.
+- Anulada, ou com duas respostas aceitas, não é publicada: o banco só admite uma alternativa correta.
+- Fora do ENEM, a nota de publicação cita banca, ano, fase e link da fonte.
+- O que é figura na prova entra como imagem, inclusive nas alternativas.
+
+### O que a leitura automática erra
+
+Estes erros passaram pela conferência do sistema e só apareceram na comparação com o PDF:
+
+- falta a frase final com o comando, ou a fonte do texto;
+- as alternativas se repetem dentro do enunciado;
+- alternativas em duas colunas são lidas na ordem errada (A, D, B, E, C);
+- a página de espanhol sobrescreve as questões 1 a 5 de inglês;
+- questões do fim da prova não são criadas;
+- palavras partidas ou com letras espaçadas, vindas do texto do PDF;
+- fórmulas quebradas: `\text`, `\frac` e `\rightarrow` viram tabulação ou quebra de linha, e o aluno vê o código. Em 22/12 foram achadas e corrigidas 37 questões com fórmula, tabela ou alternativa defeituosa;
+- duas alternativas iguais por erro de leitura (ENEM 2024, questão 180, corrigida).
+
+### Melhorias para o importador
+
+- Recusar a publicação quando uma fórmula não abre no KaTeX, quando há duas alternativas iguais ou quando falta o comando.
+- Comparar o enunciado com o texto do PDF e listar o que ficou de fora.
+- Aceitar mais de uma alternativa correta e mostrar questão anulada.
+- `figureMarkerProblems` confunde a descrição "Figura N" de uma imagem já recortada com marcador pendente.
+- `addFigure` deixa a imagem antiga sem dono quando a figura é trocada.
+- Tabela periódica: provas de química contam com a que vem impressa, e o app não mostra nenhuma.
+
 ## Pendente
 
-- **75 questões publicadas do azul de 2024 estão sem nenhuma imagem.** São as questões antigas ligadas pela numeração na religação. Destas, 33 citam figura, gráfico ou tirinha: 91, 92, 94, 96, 100, 101, 103, 113, 114, 115, 118, 119, 122, 124, 125, 130, 134, 136, 138, 141, 142, 144, 147, 150, 152, 155, 163, 164, 167, 172, 173, 175, 176.
-- Azul 2024: concluído em 19/12. 121 (A) e 127 (E) publicadas com o gabarito oficial, figuras conferidas; a 129, anulada, foi arquivada em 18/12. São 89 de 90.
-- Caderno 5 do ENEM 2024 (rascunho): importar as 11 que faltam. Os 4 pares duplicados foram resolvidos em 18/12: as cópias (azul 100, 109, 135 e 153) foram arquivadas e ficou a do azul.
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").
 - Professores parceiros (`PARTNER`): ficam para uma etapa seguinte.
