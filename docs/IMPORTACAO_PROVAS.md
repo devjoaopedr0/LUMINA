@@ -238,6 +238,16 @@ O que ainda deu trabalho, além da lista acima:
 - a última alternativa que continua na página seguinte cai no enunciado da próxima questão;
 - "Texto comum às questões x e y" precisa ir para cada questão, sem o número delas.
 
+### UECE e UERJ, o que faltava (23/12/2026)
+
+- **UECE, 1ª fase:** 2020.1, 2020.2, 2021.1, 2022.1, 2022.2, 2026.2 e 2027.1, com espanhol e francês. **UERJ 2026:** 1º Exame de Qualificação. O gabarito usado é o da DSEA/UERJ emitido no dia da prova (08/06/2025), já com a 38 anulada; não achamos versão posterior.
+- **UECE, 2ª fase:** 7 edições, de 2023.1 a 2026.1, 63 cadernos objetivos por matéria, 1.680 questões: 1.654 publicadas e 26 anuladas, em rascunho. Cada caderno é uma prova própria (`2023.1 · 2ª fase · Biologia`).
+- **Conferência final:** resposta de todas igual à do gabarito oficial; fórmulas abrem no KaTeX; 461 figuras da UECE e da UERJ gravadas; nenhuma repetida.
+- **Profundidade da leitura na 2ª fase:** exatas e línguas foram lidas por inteiro. Em Filosofia, Sociologia, Geografia e História, cada palavra foi comparada com o PDF por script e a leitura questão a questão foi do começo e do fim de cada questão.
+- **Alternativas iguais no original:** 5 questões saíram da banca com duas alternativas idênticas (2023.1 Geo/Hist 32; 2023.2 Geo/Hist 5; 2024.1 Fís/Quím 16; 2024.2 Inglês 19; 2026.1 Português 9). Nenhuma delas é a correta; ficaram como na prova.
+- **Hífen no fim da linha:** no PDF ele vem como U+FFFE e sumia de palavras compostas ("bemestar"). Foram corrigidas 32 questões já publicadas de UECE, Unicamp, Unesp e ITA.
+- **`R$` antes de fórmula:** o app lê como dinheiro. Escrever `$\frac{R\sqrt{2}}{2}$`, com o R dentro da fórmula.
+
 ## Pendente
 
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").
