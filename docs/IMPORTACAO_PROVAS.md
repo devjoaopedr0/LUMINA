@@ -192,7 +192,7 @@ Duas funções novas aparecem no relatório de custo: `EXAM_IMPORT` (leitura das
 
 ## Abastecimento de 19 a 22/12/2026
 
-Provas de 2020 em diante de ENEM, FUVEST, UERJ, UECE, ITA e IME, com o gabarito oficial. Os números por ano estão em [VESTIBULARES_PROXIMOS.md](VESTIBULARES_PROXIMOS.md). Os PDFs ficam fora do repositório, em `C:\LUMINA-dados\vestibulares`, por banca, ano, prova e gabarito.
+Provas de 2020 em diante de ENEM, FUVEST, UERJ, UECE, ITA e IME, com o gabarito oficial (Unicamp e Unesp estão mais abaixo). Os números por ano estão em [VESTIBULARES_PROXIMOS.md](VESTIBULARES_PROXIMOS.md). Os PDFs ficam fora do repositório, em `C:\LUMINA-dados\vestibulares`, por banca, ano, prova e gabarito.
 
 Regras seguidas:
 
@@ -222,6 +222,31 @@ Estes erros passaram pela conferência do sistema e só apareceram na comparaç�
 - `figureMarkerProblems` confunde a descrição "Figura N" de uma imagem já recortada com marcador pendente.
 - `addFigure` deixa a imagem antiga sem dono quando a figura é trocada.
 - Tabela periódica: provas de química contam com a que vem impressa, e o app não mostra nenhuma.
+
+### Unicamp e Unesp (22/12/2026)
+
+- **1ª fase de 2020 a 2027**, 22 cadernos: Unicamp com 4 alternativas (90 questões em 2020 e 72 nos outros anos), Unesp com 5 (90 questões). Na Unesp de 2021 e 2022 são dois cadernos por ano (biológicas; exatas e humanidades); de 2024 a 2026, o de verão e o de meio de ano. Na Unicamp de 2021, os dois dias.
+- **Sem leitura por IA.** Texto, figuras e fórmulas saíram do próprio PDF e foram corrigidos prova por prova contra a página. Só rascunhos antigos da Unicamp 2027 e 2021 vinham da IA, e foram refeitos.
+- **Fontes.** Unicamp: site da Comvest (o gabarito de 2023 veio da prova comentada oficial). Unesp: o site da Vunesp recusa acesso automático, então os PDFs originais vieram de cópias publicadas pelo Curso Objetivo, Vestibulando Web e Estratégia, e parte de 2022 do site da Unesp. O link usado fica na nota de publicação de cada questão.
+- **Anuladas pela Comvest**, em rascunho: 2021 2º dia (48), 2022 (42), 2023 (23) e 2025 (53).
+- **Conferência final (23/12):** 1.832 publicadas; resposta de todas igual à do gabarito oficial; 1.914 fórmulas abrem; 1.151 figuras gravadas; nenhuma repetida.
+
+O que ainda deu trabalho, além da lista acima:
+
+- crédito impresso na vertical, ao lado da foto, entra no recorte; ele vira texto;
+- eixos e rótulos de gráfico vêm como texto solto, e a imagem sai sem eles;
+- a última alternativa que continua na página seguinte cai no enunciado da próxima questão;
+- "Texto comum às questões x e y" precisa ir para cada questão, sem o número delas.
+
+### UECE e UERJ, o que faltava (23/12/2026)
+
+- **UECE, 1ª fase:** 2020.1, 2020.2, 2021.1, 2022.1, 2022.2, 2026.2 e 2027.1, com espanhol e francês. **UERJ 2026:** 1º Exame de Qualificação. O gabarito usado é o da DSEA/UERJ emitido no dia da prova (08/06/2025), já com a 38 anulada; não achamos versão posterior.
+- **UECE, 2ª fase:** 7 edições, de 2023.1 a 2026.1, 63 cadernos objetivos por matéria, 1.680 questões: 1.654 publicadas e 26 anuladas, em rascunho. Cada caderno é uma prova própria (`2023.1 · 2ª fase · Biologia`).
+- **Conferência final:** resposta de todas igual à do gabarito oficial; fórmulas abrem no KaTeX; 461 figuras da UECE e da UERJ gravadas; nenhuma repetida.
+- **Profundidade da leitura na 2ª fase:** exatas e línguas foram lidas por inteiro. Em Filosofia, Sociologia, Geografia e História, cada palavra foi comparada com o PDF por script e a leitura questão a questão foi do começo e do fim de cada questão.
+- **Alternativas iguais no original:** 5 questões saíram da banca com duas alternativas idênticas (2023.1 Geo/Hist 32; 2023.2 Geo/Hist 5; 2024.1 Fís/Quím 16; 2024.2 Inglês 19; 2026.1 Português 9). Nenhuma delas é a correta; ficaram como na prova.
+- **Hífen no fim da linha:** no PDF ele vem como U+FFFE e sumia de palavras compostas ("bemestar"). Foram corrigidas 32 questões já publicadas de UECE, Unicamp, Unesp e ITA.
+- **`R$` antes de fórmula:** o app lê como dinheiro. Escrever `$\frac{R\sqrt{2}}{2}$`, com o R dentro da fórmula.
 
 ## Pendente
 
