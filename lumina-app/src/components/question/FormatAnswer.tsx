@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, RotateCcw, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { AnswerText } from '@/components/question/QuestionStem';
 import { ApiError, apiAnswerQuestionResponse, apiSelfAssessAttempt, type AttemptResult } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import {
   buildResponse,
   describeExpected,
+  describeRubric,
   scoreSummary,
   SELF_ASSESSMENT,
   twoDigits,
@@ -184,7 +186,17 @@ export function FormatAnswer({ questionId, type, format, onAnswered, answerLabel
           {type !== 'TRUE_FALSE' && describeExpected(type, result.expected, format) ? (
             <div className="mt-2">
               <p className="text-xs font-semibold text-graphite-600">{type === 'DISCURSIVE' ? 'Resposta esperada' : 'Resposta correta'}</p>
-              <p className="mt-1 whitespace-pre-line leading-relaxed text-graphite">{describeExpected(type, result.expected, format)}</p>
+              {type === 'DISCURSIVE' ? (
+                <AnswerText questionId={questionId} text={describeExpected(type, result.expected, format)} className="mt-1 text-graphite" />
+              ) : (
+                <p className="mt-1 whitespace-pre-line leading-relaxed text-graphite">{describeExpected(type, result.expected, format)}</p>
+              )}
+            </div>
+          ) : null}
+          {type === 'DISCURSIVE' && describeRubric(result.expected) ? (
+            <div className="mt-3 border-t border-surface-line pt-3">
+              <p className="text-xs font-semibold text-graphite-600">Critérios de correção</p>
+              <AnswerText questionId={questionId} text={describeRubric(result.expected)} className="mt-1 text-graphite" />
             </div>
           ) : null}
           {result.needsSelfAssessment ? (

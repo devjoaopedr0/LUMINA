@@ -648,6 +648,8 @@ export interface Question {
   provenance?: QuestionProvenance;
   assets?: QuestionAsset[];
   partLabel?: string | null;
+  /** Texto-base da questão-mãe, quando esta é um subitem aberto sozinho. */
+  parent?: { id: string; stem: string; assets: QuestionAsset[] } | null;
   parts?: Question[];
   sourceType?: QuestionSourceType;
   sourceName?: string;

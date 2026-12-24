@@ -24,6 +24,7 @@ const QUESTION_SUMMARY = {
   exam: true,
   year: true,
   examNumber: true,
+  partLabel: true,
   stem: true,
 } as const;
 
@@ -43,6 +44,7 @@ export type ErrorNotebookWithQuestion = ErrorNotebookRow & {
     exam: string;
     year: number | null;
     examNumber: number | null;
+    partLabel: string | null;
     stem: string;
   };
 };

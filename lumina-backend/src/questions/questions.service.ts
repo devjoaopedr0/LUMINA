@@ -20,6 +20,7 @@ import {
   AlternativeFeedbackDto,
   AttemptResultDto,
   PaginatedQuestionsDto,
+  QuestionAssetDto,
   QuestionResponseDto,
   QuestionStatsDto,
   QuestionUserProgressDto,
@@ -33,13 +34,13 @@ import { QueryQuestionsDto, QuestionSort } from './dto/query-questions.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
 import { QUESTION_HINTS_PROVIDER, QuestionHintsService } from './hints/question-hints.service';
 import { HintProvider } from './hints/hint-provider.interface';
-import { QuestionWithAlternatives, QuestionsRepository } from './questions.repository';
+import { QuestionAssetInfo, QuestionWithAlternatives, QuestionsRepository } from './questions.repository';
 import { buildQuestionTutorContext, TutorMode } from './question-tutor-context';
 import { SubjectsRepository } from './subjects.repository';
 import { ExamsRepository } from './exams.repository';
 import { QuestionTextSearchRepository } from './question-text-search.repository';
 import { ENEM_MATRIX, areaForSubject, findSkill } from './enem-skills/enem-matrix';
-import { AnswerDataError, gradeResponse } from './question-formats';
+import { AnswerDataError, assetsOutsideStem, gradeResponse } from './question-formats';
 import { formatView, provenanceView, safeAnswerData, typeLabel } from './question-view';
 import { PUBLISHED_QUESTION } from './question-visibility';
 
@@ -535,7 +536,8 @@ export class QuestionsService {
   async getAsset(userId: string, questionId: string, assetId: string): Promise<{ data: Uint8Array; mimeType: string }> {
     const question = await this.findAccessible(userId, questionId);
     const asset = await this.prisma.questionAsset.findFirst({
-      where: { id: assetId, questionId: question.id },
+      // O subitem também usa as imagens cadastradas na questão-mãe.
+      where: { id: assetId, questionId: { in: question.parentId ? [question.id, question.parentId] : [question.id] } },
       select: { data: true, mimeType: true, storageKey: true },
     });
     if (!asset) throw new NotFoundException('Imagem não encontrada.');
@@ -626,7 +628,7 @@ export class QuestionsService {
         userId,
         question.id,
       );
-      return buildQuestionTutorContext(question, attempt, mode);
+      return buildQuestionTutorContext({ ...question, parentStem: question.parent?.stem ?? null }, attempt, mode);
     } catch (error) {
       if (error instanceof NotFoundException) return null;
       throw error;
@@ -1089,6 +1091,7 @@ export class QuestionsService {
     canManage = false,
     stats: QuestionStatsDto | null = null,
   ): QuestionResponseDto {
+    const outsideStem = assetsOutsideStem(question);
     return {
       id: question.id,
       type: question.type,
@@ -1097,13 +1100,12 @@ export class QuestionsService {
       answerStatus: question.answerStatus,
       format: formatView(question.type, question.answerData),
       provenance: provenanceView(question),
-      assets: (question.assets ?? []).map((asset) => ({
-        id: asset.id,
-        alt: asset.alt,
-        kind: asset.kind ?? 'FIGURE',
-        url: `/questions/${question.id}/assets/${asset.id}`,
-      })),
+      assets: assetViews(question).filter((asset) => !outsideStem.has(asset.id.toLowerCase())),
       partLabel: question.partLabel,
+      // Subitem aberto sozinho (caderno de erros, revisão): leva o texto-base da questão-mãe.
+      parent: question.parent
+        ? { id: question.parent.id, stem: question.parent.stem, assets: assetViews(question.parent) }
+        : null,
       parts: (question.parts ?? [])
         .filter((part) => canManage || part.status === QuestionStatus.PUBLISHED)
         .map((part) => this.toResponse(part, canManage)),
@@ -1147,6 +1149,7 @@ export class QuestionsService {
     return {
       ...this.toResponse(question, canManage, stats),
       answerData: question.answerData,
+      assets: assetViews(question),
       parts: (question.parts ?? []).map((part) => this.toAuthorResponse(part, canManage)),
       alternatives: question.alternatives.map((alternative) => ({
         id: alternative.id,
@@ -1157,6 +1160,15 @@ export class QuestionsService {
       })),
     };
   }
+}
+
+function assetViews(question: { id: string; assets?: QuestionAssetInfo[] }): QuestionAssetDto[] {
+  return (question.assets ?? []).map((asset) => ({
+    id: asset.id,
+    alt: asset.alt,
+    kind: asset.kind ?? 'FIGURE',
+    url: `/questions/${question.id}/assets/${asset.id}`,
+  }));
 }
 
 function sourcePdfFromMetadata(metadata: unknown): { url: string; page: number } | null {

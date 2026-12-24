@@ -26,6 +26,7 @@ describe('ErrorNotebookService', () => {
     exam: 'ENEM',
     year: 2023,
     examNumber: 47,
+    partLabel: null as string | null,
     stem: 'Considere a função f(x) = 2^x. O valor de f(3) é igual a:',
   };
 
@@ -157,6 +158,12 @@ describe('ErrorNotebookService', () => {
         'user-1',
         expect.objectContaining({ skip: 200, take: 100 }),
       );
+    });
+
+    it('identifica o subitem no cartão', async () => {
+      repository.findManyByUser.mockResolvedValue([entry({ question: { ...question, partLabel: 'b', stem: 'Explique o fenômeno.' } })]);
+      const page = await service.list('user-1', {});
+      expect(page.items[0].stem).toBe('Item b: Explique o fenômeno.');
     });
 
     it('trunca o enunciado do cartão em vez de despejar a questão inteira', async () => {

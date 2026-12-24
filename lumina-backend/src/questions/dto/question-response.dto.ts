@@ -176,6 +176,9 @@ export class QuestionResponseDto {
   @ApiPropertyOptional({ nullable: true, description: 'Rótulo do subitem (a, b, c…).' })
   partLabel?: string | null;
 
+  @ApiPropertyOptional({ nullable: true, description: 'Texto-base da questão-mãe, quando esta é um subitem.' })
+  parent?: { id: string; stem: string; assets: QuestionAssetDto[] } | null;
+
   @ApiPropertyOptional({ type: () => [QuestionResponseDto], description: 'Subitens, quando a questão tem.' })
   parts?: QuestionResponseDto[];
 

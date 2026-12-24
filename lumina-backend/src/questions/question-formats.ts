@@ -124,6 +124,37 @@ export function parseAnswerData(type: QuestionType, raw: unknown): AnswerData | 
   }
 }
 
+/** Textos da resposta discursiva (esperada e critérios), que aceitam Markdown e imagens. */
+export function discursiveTexts(answerData: unknown): string[] {
+  const data = (answerData ?? {}) as Record<string, unknown>;
+  return [data.expected, data.rubric].filter((t): t is string => typeof t === 'string');
+}
+
+const ASSET_REFERENCE = /asset:([0-9a-f-]{36})/gi;
+const citedAssets = (texts: (string | null | undefined)[]) =>
+  new Set(texts.flatMap((t) => [...(t ?? '').matchAll(ASSET_REFERENCE)].map((m) => m[1].toLowerCase())));
+
+interface AssetCiting {
+  stem: string;
+  answerData?: unknown;
+  alternatives: { text: string }[];
+  parts?: AssetCiting[];
+}
+
+/**
+ * Imagens que não entram na lista do enunciado. A tela mostra no fim dele toda
+ * imagem não citada: a figura da resposta esperada entregaria o gabarito, e a
+ * do subitem apareceria fora do lugar.
+ */
+export function assetsOutsideStem(question: AssetCiting): Set<string> {
+  const visible = citedAssets([question.stem, ...question.alternatives.map((a) => a.text)]);
+  const elsewhere = [
+    ...discursiveTexts(question.answerData),
+    ...(question.parts ?? []).flatMap((p) => [p.stem, ...p.alternatives.map((a) => a.text), ...discursiveTexts(p.answerData)]),
+  ];
+  return new Set([...citedAssets(elsewhere)].filter((id) => !visible.has(id)));
+}
+
 /** Texto comparável: sem acento, caixa, espaços extras e pontuação final. */
 export function normalizeAnswerText(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.;!?]+$/, '').trim();

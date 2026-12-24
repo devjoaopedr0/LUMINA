@@ -60,6 +60,33 @@ export function AlternativeText({ questionId, text, className = 'text-sm leading
   );
 }
 
+/** Resposta esperada, critérios e comentário: o mesmo Markdown do enunciado (fórmula, tabela, imagem). */
+export function AnswerText({ questionId, text, className = '' }: { questionId: string; text: string; className?: string }) {
+  const blocks = useMemo(() => parseRichText(text), [text]);
+  const resolveImage = (src: string, alt: string) =>
+    src.startsWith('asset:') ? (
+      <AssetImage path={`/questions/${questionId}/assets/${src.slice(6)}`} alt={alt} />
+    ) : (
+      <img src={src} alt={alt} referrerPolicy="no-referrer" className="max-h-[420px] max-w-full rounded-xl border border-surface-line object-contain" />
+    );
+  return (
+    <div className={`leading-relaxed ${className}`}>
+      <RichBlocks blocks={blocks} resolveImage={resolveImage} />
+    </div>
+  );
+}
+
+/** Texto-base da questão-mãe, quando o subitem aparece sozinho (caderno de erros, revisão). */
+export function ParentStem({ question }: { question: { partLabel?: string | null; parent?: { id: string; stem: string; assets: QuestionAsset[] } | null } }) {
+  if (!question.parent) return null;
+  return (
+    <div className="mb-4 border-b border-surface-line pb-4">
+      <QuestionStem className="text-sm" questionId={question.parent.id} stem={question.parent.stem} assets={question.parent.assets} />
+      {question.partLabel ? <p className="mt-4 text-xs font-bold uppercase tracking-wide text-graphite-500">Item {question.partLabel}</p> : null}
+    </div>
+  );
+}
+
 /** Ids das imagens citadas num texto (`asset:ID`). */
 function citedAssets(texts: string[]): Set<string> {
   return new Set(texts.flatMap((t) => [...t.matchAll(/asset:([0-9a-f-]{36})/gi)].map((m) => m[1])));

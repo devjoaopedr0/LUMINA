@@ -39,6 +39,11 @@ export interface ErrorNotebookQuery {
   due?: string;
 }
 
+/** Subitem em lista: "Item a: …", para não parecer uma questão sem contexto. */
+export function partPreview(question: { stem: string; partLabel?: string | null }): string {
+  return question.partLabel ? `Item ${question.partLabel}: ${question.stem}` : question.stem;
+}
+
 function truncate(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max)}…` : value;
 }
@@ -246,7 +251,7 @@ export class ErrorNotebookService {
       exam: row.question.exam,
       year: row.question.year,
       examNumber: row.question.examNumber,
-      stem: truncate(row.question.stem, STEM_PREVIEW),
+      stem: truncate(partPreview(row.question), STEM_PREVIEW),
       reason: row.reason,
       notes: row.notes ? truncate(row.notes, NOTES_PREVIEW) : null,
       status: row.status,

@@ -20,6 +20,8 @@ export interface TutorQuestion {
   year: number | null;
   difficulty: string;
   stem: string;
+  /** Texto-base da questão-mãe, quando esta é um subitem. */
+  parentStem?: string | null;
   imageUrl?: string | null;
   explanation: string | null;
   alternatives: {
@@ -96,6 +98,7 @@ export function buildQuestionTutorContext(
       : null,
     `Dificuldade: ${question.difficulty}`,
     format && question.type ? `Formato: ${QUESTION_TYPE_LABEL[question.type]}` : null,
+    question.parentStem?.trim() ? `Texto-base da questão:\n${question.parentStem.trim()}` : null,
     `Enunciado:\n${question.stem}`,
     ...(format ? formatItems(format) : ['Alternativas:', ...alternativesBlock(question, answered)]),
   ].filter((line): line is string => line !== null);

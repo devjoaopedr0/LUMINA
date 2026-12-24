@@ -3,7 +3,7 @@
  * ciclo de publicação, o que falta para publicar e o histórico de mudanças.
  */
 import { QuestionStatus, QuestionType } from '@prisma/client';
-import { AnswerDataError, parseAnswerData } from '../question-formats';
+import { AnswerDataError, discursiveTexts, parseAnswerData } from '../question-formats';
 
 /** Para onde cada situação pode ir. */
 export const STATUS_TRANSITIONS: Record<QuestionStatus, QuestionStatus[]> = {
@@ -50,7 +50,15 @@ export interface PublishCandidate {
  * imagem recortada. Questão com marcador sobrando chega ao aluno sem a figura
  * (e, na alternativa em imagem, sem a alternativa): não publica.
  */
-export function figureMarkerProblems(question: { stem: string; alternatives: { text?: string }[]; partLabel?: string | null; parts?: { stem: string; alternatives: { text?: string }[]; partLabel?: string | null }[] }): string[] {
+interface FigureCandidate {
+  stem: string;
+  alternatives: { text?: string }[];
+  answerData?: unknown;
+  partLabel?: string | null;
+  parts?: FigureCandidate[];
+}
+
+export function figureMarkerProblems(question: FigureCandidate): string[] {
   const marker = /\[(?:figura|imagem|gráfico|grafico)\s*(\d+)\]/i;
   const problems: string[] = [];
   const where = question.partLabel ? `Subitem ${question.partLabel}: ` : '';
@@ -60,6 +68,8 @@ export function figureMarkerProblems(question: { stem: string; alternatives: { t
     const found = marker.exec(a.text ?? '');
     if (found) problems.push(`${where}falta recortar a figura ${found[1]} da alternativa ${String.fromCharCode(65 + i)}.`);
   });
+  const inAnswer = marker.exec(discursiveTexts(question.answerData).join('\n'));
+  if (inAnswer) problems.push(`${where}falta recortar a figura ${inAnswer[1]} da resposta esperada.`);
   for (const part of question.parts ?? []) problems.push(...figureMarkerProblems(part));
   return problems;
 }

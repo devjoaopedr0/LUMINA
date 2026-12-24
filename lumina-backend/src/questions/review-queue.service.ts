@@ -9,6 +9,7 @@ import {
   ReviewQueueItemDto,
   ReviewQueueResponseDto,
 } from './dto/review-queue.dto';
+import { partPreview } from './error-notebook.service';
 import { reviewToday } from './review-day';
 
 const DEFAULT_QUEUE_LIMIT = 20;
@@ -24,6 +25,7 @@ const QUESTION_SELECT = {
   difficulty: true,
   exam: true,
   year: true,
+  partLabel: true,
   stem: true,
 } as const;
 
@@ -287,7 +289,7 @@ function toErrorItem(row: ErrorQueueRow): ReviewQueueItemDto {
     difficulty: row.question.difficulty,
     exam: row.question.exam,
     year: row.question.year,
-    stem: truncate(row.question.stem, STEM_PREVIEW),
+    stem: truncate(partPreview(row.question), STEM_PREVIEW),
     lastAttemptAt: null,
   };
 }
@@ -338,7 +340,7 @@ function toMarkedItem(row: MarkedQueueRow): ReviewQueueItemDto {
     difficulty: row.question.difficulty,
     exam: row.question.exam,
     year: row.question.year,
-    stem: truncate(row.question.stem, STEM_PREVIEW),
+    stem: truncate(partPreview(row.question), STEM_PREVIEW),
     lastAttemptAt: row.lastAttemptAt?.toISOString() ?? null,
   };
 }

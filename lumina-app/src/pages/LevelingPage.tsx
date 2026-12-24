@@ -76,7 +76,7 @@ function StepQuestions({ step, onAnswered }: { step: LevelingStep; onAnswered: (
             {step.results[q.id] === true ? ' · certa' : step.results[q.id] === false ? ' · errada (pode refazer)' : ''}
           </p>
           <QuestionStem className="mt-2" questionId={q.id} stem={q.stem} assets={q.assets} alternatives={q.alternatives} />
-          <QuestionResolution questionId={q.id} alternatives={q.alternatives} explanation={q.explanation} onAnswered={onAnswered} allowSimilarQuestion={false} />
+          <QuestionResolution questionId={q.id} alternatives={q.alternatives} explanation={q.explanation} type={q.type} format={q.format} onAnswered={onAnswered} allowSimilarQuestion={false} />
         </li>
       ))}
     </ol>

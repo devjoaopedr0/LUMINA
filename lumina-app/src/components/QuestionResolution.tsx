@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { QuestionWhiteboardButton } from "@/components/whiteboard/QuestionWhiteboardButton";
 import { FormatAnswer } from "@/components/question/FormatAnswer";
-import { AlternativeText, QuestionStem } from "@/components/question/QuestionStem";
+import { AlternativeText, AnswerText, QuestionStem } from "@/components/question/QuestionStem";
 import type { QuestionFormat, QuestionType } from "@/lib/question-formats";
 import {
   apiAnswerQuestion,
@@ -210,13 +210,14 @@ export function QuestionResolution({
           onAnswered={(attempt) => {
             if (attempt.attemptId) setLastAttemptId(attempt.attemptId);
             setResult(attempt);
-            onAnswered?.(attempt);
+            // A discursiva só está respondida depois da autoavaliação.
+            if (!attempt.needsSelfAssessment) onAnswered?.(attempt);
           }}
         />
         {result && !result.needsSelfAssessment && explanation && (
           <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
             <p className="text-xs font-semibold text-primary-700">Gabarito comentado</p>
-            <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-graphite-600">{explanation}</p>
+            <AnswerText questionId={questionId} text={explanation} className="mt-1 text-sm text-graphite-600" />
           </div>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">

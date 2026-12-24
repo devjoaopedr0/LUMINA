@@ -53,7 +53,7 @@ import {
 } from "@/lib/error-notebook";
 import { CLASSE_DIFICULDADE, origemDaQuestao, ROTULO_DIFICULDADE } from "@/lib/question-labels";
 
-import { QuestionStem } from "@/components/question/QuestionStem";
+import { ParentStem, QuestionStem } from "@/components/question/QuestionStem";
 const LIMITE_PAGINA = 20;
 const SITUACOES: { valor: SituacaoFiltro; label: string }[] = [
   { valor: "ABERTA", label: "Abertas" },
@@ -420,11 +420,14 @@ function EntradaCaderno({ entrada, hoje, aoSalvar, aoRemover, aoResponder }: Ent
         <div className="mt-5 border-t border-surface-line pt-5" data-notebook-resolution>
           {questao ? (
             <>
+              <ParentStem question={questao} />
               <QuestionStem className="text-sm" questionId={questao.id} stem={questao.stem} assets={questao.assets} alternatives={questao.alternatives} />
               <QuestionResolution
                 questionId={questao.id}
                 alternatives={questao.alternatives}
                 explanation={questao.explanation}
+                type={questao.type}
+                format={questao.format}
                 answerLabel="Tentar de novo"
                 onAnswered={aoResponder}
                 allowSimilarQuestion={questao.sourceType !== "GENERATED"}

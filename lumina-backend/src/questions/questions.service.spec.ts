@@ -1130,6 +1130,26 @@ describe('QuestionsService', () => {
       await expect(service.selfAssess('user-1', 'question-1', 'tentativa-1', { score: 0 })).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('a figura da resposta esperada não aparece para quem ainda não respondeu', async () => {
+      const [figura, resolucao, doItem] = ['1', '2', '3'].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+      const asset = (id: string) => ({ id, alt: 'Figura', mimeType: 'image/png', kind: 'FIGURE' });
+      const part = { ...baseQuestion, id: 'item-a', partLabel: 'a', type: 'DISCURSIVE', status: 'PUBLISHED', stem: `Veja ![g](asset:${doItem})`, answerData: { expected: `![r](asset:${resolucao})` }, alternatives: [], assets: [] };
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, type: 'COMPOSITE', stem: 'Texto-base', alternatives: [], assets: [figura, resolucao, doItem].map(asset), parts: [part] });
+      questionAttemptsRepository.countsByQuestionIds.mockResolvedValue(new Map());
+      const view = await service.findById('user-1', 'question-1', false);
+      expect(view.assets?.map((a) => a.id)).toEqual([figura]);
+      expect(JSON.stringify(view)).not.toContain(resolucao);
+    });
+
+    it('o subitem aberto sozinho leva o texto-base e usa as imagens da questão-mãe', async () => {
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, id: 'item-a', parentId: 'mae-1', partLabel: 'a', type: 'DISCURSIVE', answerData: { expected: 'X' }, alternatives: [], parent: { id: 'mae-1', stem: 'Leia o texto.', assets: [] } });
+      questionAttemptsRepository.countsByQuestionIds.mockResolvedValue(new Map());
+      await expect(service.findById('user-1', 'item-a', false)).resolves.toMatchObject({ partLabel: 'a', parent: { id: 'mae-1', stem: 'Leia o texto.', assets: [] } });
+      prisma.questionAsset = { findFirst: vi.fn().mockResolvedValue({ data: new Uint8Array([1]), mimeType: 'image/png', storageKey: null }) };
+      await service.getAsset('user-1', 'item-a', 'img-1');
+      expect(prisma.questionAsset.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'img-1', questionId: { in: ['item-a', 'mae-1'] } } }));
+    });
+
     it('subitens: a questão-mãe não é respondida diretamente', async () => {
       questionsRepository.findById.mockResolvedValue({ ...baseQuestion, type: 'COMPOSITE', alternatives: [] });
       await expect(service.answer('user-1', 'question-1', { response: {} })).rejects.toThrow('Responda cada subitem');

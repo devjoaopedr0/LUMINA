@@ -31,7 +31,7 @@ import {
   type ReviewQueueResponse,
 } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
-import { QuestionStem } from "@/components/question/QuestionStem";
+import { ParentStem, QuestionStem } from "@/components/question/QuestionStem";
 import { stemPreview } from "@/lib/question-text";
 import {
   CLASSE_DIFICULDADE,
@@ -241,11 +241,14 @@ function ReviewItemCard({ item, agora, aoResponder, aoAtualizar }: ReviewItemCar
         <div className="mt-5 border-t border-surface-line pt-5">
           {questao ? (
             <>
+              <ParentStem question={questao} />
               <QuestionStem className="text-sm" questionId={questao.id} stem={questao.stem} assets={questao.assets} alternatives={questao.alternatives} />
               <QuestionResolution
                 questionId={questao.id}
                 alternatives={questao.alternatives}
                 explanation={questao.explanation}
+                type={questao.type}
+                format={questao.format}
                 answerLabel="Registrar revisão"
                 onAnswered={(resultado) => void responder(resultado)}
               />

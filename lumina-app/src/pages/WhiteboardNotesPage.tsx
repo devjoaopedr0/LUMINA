@@ -10,7 +10,7 @@ import { apiDeleteWhiteboard, apiGetQuestion, apiWhiteboards, type Question } fr
 import { getAccessToken } from '@/lib/auth';
 import { noteFilters, noteSubtitle, type NoteFilter, type WhiteboardSummary } from '@/lib/whiteboards';
 
-import { QuestionStem } from "@/components/question/QuestionStem";
+import { ParentStem, QuestionStem } from "@/components/question/QuestionStem";
 const FILTER_LABEL: Record<NoteFilter, string> = { ALL: 'Todas', QUESTION: 'Questões', VIDEO: 'Videoaulas' };
 
 /** A questão de novo, com o quadro dela ao lado: dá para refazer e rever o raciocínio. */
@@ -40,8 +40,9 @@ function QuestionNote({ note, onClose }: { note: WhiteboardSummary; onClose: () 
             {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : !question ? <p role="status" className="text-sm text-graphite-500">Carregando a questão…</p> : (
               <>
                 <p className="text-xs font-semibold text-graphite-400">{question.subject} · {question.topic}</p>
+                <ParentStem question={question} />
                 <QuestionStem className="mt-2" questionId={question.id} stem={question.stem} assets={question.assets} alternatives={question.alternatives} />
-                <QuestionResolution questionId={question.id} alternatives={question.alternatives} explanation={question.explanation} allowSimilarQuestion={false} />
+                <QuestionResolution questionId={question.id} alternatives={question.alternatives} explanation={question.explanation} type={question.type} format={question.format} allowSimilarQuestion={false} />
               </>
             )}
           </Card>

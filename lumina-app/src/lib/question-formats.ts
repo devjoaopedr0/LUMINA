@@ -139,6 +139,12 @@ export function describeExpected(type: QuestionType, expected: unknown, format?:
   }
 }
 
+/** Critérios de correção da discursiva; vazio quando a questão não tem. */
+export function describeRubric(expected: unknown): string {
+  const rubric = (expected as { rubric?: unknown } | null | undefined)?.rubric;
+  return typeof rubric === 'string' ? rubric : '';
+}
+
 /** 13 → [1, 4, 8]: as proposições que formam a soma. */
 export function sumParts(sum: number): number[] {
   const parts: number[] = [];
