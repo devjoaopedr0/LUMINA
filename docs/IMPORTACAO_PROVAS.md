@@ -241,7 +241,7 @@ O que ainda deu trabalho, além da lista acima:
 ### UECE e UERJ, o que faltava (23 e 24/12/2026)
 
 - **UECE, 1ª fase:** 2020.1, 2020.2, 2021.1, 2022.1, 2022.2, 2026.2 e 2027.1, com espanhol e francês. **UERJ 2026:** 1º Exame de Qualificação. O gabarito usado é o da DSEA/UERJ emitido no dia da prova (08/06/2025), já com a 38 anulada; não achamos versão posterior.
-- **UECE, 2ª fase:** 12 edições, de 2020.1 a 2026.1, 108 cadernos objetivos por matéria, 2.880 questões: 2.838 publicadas e 42 anuladas, em rascunho. Cada caderno é uma prova própria (`2023.1 · 2ª fase · Biologia`).
+- **UECE, 2ª fase:** 13 edições, de 2020.1 a 2026.2, 116 cadernos objetivos por matéria, 3.100 questões: 3.054 publicadas e 46 anuladas, em rascunho. Os PDFs de 2026.2 vêm da cópia pública do Colégio Farias Brito (a área da CEV exige login) e o gabarito é o definitivo, do Comunicado 189/2026-CEV; em Física e Química o caderno é o do gabarito 3, nos demais o 1. Cada caderno é uma prova própria (`2023.1 · 2ª fase · Biologia`).
 - **Conferência final:** resposta de todas igual à do gabarito oficial; fórmulas abrem no KaTeX; 473 figuras da UECE e da UERJ gravadas; nenhuma repetida.
 - **Profundidade da leitura na 2ª fase:** exatas foram lidas por inteiro, e línguas também, de 2023.1 em diante. Em Filosofia, Sociologia, Geografia e História, e em línguas e português de 2020.1 a 2022.2, cada palavra foi comparada com o PDF por script e a leitura questão a questão foi do começo e do fim de cada questão.
 - **Alternativas iguais no original:** 5 questões saíram da banca com duas alternativas idênticas (2023.1 Geo/Hist 32; 2023.2 Geo/Hist 5; 2024.1 Fís/Quím 16; 2024.2 Inglês 19; 2026.1 Português 9). Nenhuma delas é a correta; ficaram como na prova.

@@ -9,7 +9,7 @@ Lista de prioridade para o que entra depois na Lumina. Atualizada em 22/12/2026,
 | ENEM | Sim (2020 a 2025, os dois dias) | Sim (1º e 2º dia) | Simulado ENEM, TRI, redação por competência, Sisu |
 | Fuvest | Sim (1ª fase, 2020 a 2027) | Sim (1ª e 2ª fase) | Não |
 | Uerj | Sim (Exame de Qualificação, 2020 a 2027) | Sim (Exame Discursivo) | Não |
-| UECE | Sim (1ª fase, 2020.1 a 2027.1; 2ª fase objetiva, 2020.1 a 2026.1) | Não | Não |
+| UECE | Sim (1ª fase, 2020.1 a 2027.1; 2ª fase objetiva, 2020.1 a 2026.2) | Não | Não |
 | ITA | Sim (1ª fase, 2020 a 2026) | Não | Não |
 | IME | Sim (1ª fase, 2020 a 2025) | Não | Não |
 | Unicamp | Sim (1ª fase, 2020 a 2027) | Sim (1ª e 2ª fase) | Não |
@@ -41,7 +41,7 @@ Datas não entram aqui: cada prova só vai para `exam-catalog.ts` como confirmad
 
 | Prova | Por quê | Observação |
 |---|---|---|
-| **UECE, o que falta** | Público do Ceará; 1ª fase de 2020.1 a 2027.1 e 2ª fase de 2020.1 a 2026.1 já no banco | Falta a 2ª fase de 2026.2 e 2027.1, que fica em área com login no site da CEV |
+| **UECE, o que falta** | Público do Ceará; 1ª fase de 2020.1 a 2027.1 e 2ª fase de 2020.1 a 2026.2 já no banco | Falta a 2ª fase de 2027.1: publicar só depois do gabarito definitivo, previsto para 30/12/2026. Os cadernos de francês de 2026.2 e 2027.1 não foram achados |
 | **Encceja** | Grande público, conclusão do ensino médio | Múltipla escolha e redação; direitos como o ENEM (INEP) |
 | **UEL e UEM (PR)** | Provas próprias de múltipla escolha, bom volume | Conferir formato de cada ano |
 | **UFPR** | Vestibular próprio | 1ª fase objetiva, 2ª discursiva |
@@ -88,13 +88,13 @@ Publicadas por ano. "Fora" são as anuladas pela banca e as que ela aceitou com 
 | FUVEST, 1ª fase | 2020: 90 · 2021: 90 · 2022: 89 · 2023: 90 · 2024: 89 · 2025: 90 · 2026: 89 · 2027: 79 | 4 |
 | UERJ, Qualificação | 2020: 140 · 2021: 74 · 2022: 74 · 2023: 73 · 2024: 138 · 2025: 139 · 2026: 139 · 2027: 138 | 7 |
 | UECE, 1ª fase | 2020: 189 · 2021: 97 (só 2021.1) · 2022: 198 · 2023: 197 · 2024: 195 · 2025: 199 · 2026: 197 · 2027: 99 (só 2027.1) | 38 |
-| UECE, 2ª fase | 2020: 474 · 2021: 236 (só 2021.1) · 2022: 474 · 2023: 470 · 2024: 470 · 2025: 475 · 2026: 239 (só 2026.1) | 42 |
+| UECE, 2ª fase | 2020: 474 · 2021: 236 (só 2021.1) · 2022: 474 · 2023: 470 · 2024: 470 · 2025: 475 · 2026: 455 (2026.2 sem francês) | 46 |
 | ITA, 1ª fase | 2020: 67 · 2021: 68 · 2022: 66 · 2023: 58 · 2024: 59 · 2025: 46 · 2026: 47 | 15 |
 | IME, 1ª fase | 2020: 40 · 2021: 38 · 2022: 38 · 2023: 39 · 2024: 40 · 2025: 39 | 6 |
 | UNICAMP, 1ª fase | 2020: 90 · 2021: 143 (dois dias, provas diferentes) · 2022: 71 · 2023: 71 · 2024: 72 · 2025: 71 · 2026: 72 · 2027: 72 | 4 |
 | UNESP, 1ª fase | 2020: 90 · 2021: 180 · 2022: 180 · 2023: 90 · 2024: 180 · 2025: 180 · 2026: 180 · 2027: 90 | 0 |
 
-Total no banco: 9.408 questões oficiais publicadas.
+Total no banco: 9.624 questões oficiais publicadas.
 
 Limpeza feita em 17 e 18/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11 foram apagadas; "FUVEST 2027" virou "FUVEST" (ano 2027); e as três questões de teste ("7 x 8" e as de ENEM 2022 e 2023) saíram do banco.
 
