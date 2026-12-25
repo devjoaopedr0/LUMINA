@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, History, ImagePlus, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { AlternativeText, QuestionStem } from '@/components/question/QuestionStem';
+import { AlternativeText, AnswerText, QuestionStem } from '@/components/question/QuestionStem';
 import {
   ApiError,
   apiExamBankAddAsset,
@@ -164,7 +164,7 @@ export function AlternativesEditor({
 }
 
 /** noKey: só o texto das afirmações e proposições, sem V/F nem marcação. */
-export function AnswerFields({ type, value, onChange, noKey = false }: { type: QuestionType; value: AnswerEditor; onChange: (v: AnswerEditor) => void; noKey?: boolean }) {
+export function AnswerFields({ type, value, onChange, questionId, noKey = false }: { questionId?: string | null; type: QuestionType; value: AnswerEditor; onChange: (v: AnswerEditor) => void; noKey?: boolean }) {
   const set = (patch: Partial<AnswerEditor>) => onChange({ ...value, ...patch });
   switch (type) {
     case 'TRUE_FALSE':
@@ -236,6 +236,12 @@ export function AnswerFields({ type, value, onChange, noKey = false }: { type: Q
         <div className="flex flex-col gap-2">
           <label><span className={label}>Resposta esperada (o aluno compara e se avalia)</span><textarea className={input} rows={4} value={value.expected} onChange={(e) => set({ expected: e.target.value })} /></label>
           <label><span className={label}>Critérios de correção (opcional)</span><textarea className={input} rows={2} value={value.rubric} onChange={(e) => set({ rubric: e.target.value })} /></label>
+          {/[$*|_]|!\[/.test(`${value.expected}${value.rubric}`) ? (
+            <div className="rounded-xl border border-surface-line bg-white p-3 text-sm">
+              <p className="text-xs font-semibold text-graphite-600">Como o aluno vê a resposta</p>
+              <AnswerText questionId={questionId ?? ''} text={[value.expected, value.rubric].filter(Boolean).join('\n\n')} className="mt-1" />
+            </div>
+          ) : null}
         </div>
       );
     case 'ESSAY':
@@ -504,7 +510,7 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
                     {part.type === 'MULTIPLE_CHOICE' ? (
                       <AlternativesEditor value={part.alternatives} onChange={(alternatives) => updatePart(i, { alternatives })} />
                     ) : (
-                      <AnswerFields type={part.type} value={part.answer} onChange={(answer) => updatePart(i, { answer })} />
+                      <AnswerFields type={part.type} value={part.answer} onChange={(answer) => updatePart(i, { answer })} questionId={questionId} />
                     )}
                   </div>
                 </div>
@@ -516,7 +522,7 @@ export function BankQuestionEditor({ boards, questionId, onSaved, onClose }: Pro
               <p className="text-xs text-graphite-500">Subitens removidos são arquivados: as respostas antigas dos alunos continuam no histórico.</p>
             </div>
           ) : (
-            <AnswerFields type={form.type} value={form.answer} onChange={(answer) => set({ answer })} />
+            <AnswerFields type={form.type} value={form.answer} onChange={(answer) => set({ answer })} questionId={questionId} />
           )}
         </div>
       </div>

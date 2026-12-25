@@ -22,6 +22,13 @@ const question: TutorQuestion = {
 };
 
 describe('buildQuestionTutorContext', () => {
+  it('no subitem, leva o texto-base da questão-mãe', () => {
+    const context = buildQuestionTutorContext({ ...question, parentStem: 'Leia o poema.', stem: 'Explique o último verso.' }, null);
+    expect(context).toContain('Texto-base da questão:\nLeia o poema.');
+    expect(context).toContain('Enunciado:\nExplique o último verso.');
+    expect(buildQuestionTutorContext(question, null)).not.toContain('Texto-base');
+  });
+
   it('descreve a questão sem entregar o gabarito antes da resposta', () => {
     const context = buildQuestionTutorContext(question, null);
 

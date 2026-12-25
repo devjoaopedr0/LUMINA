@@ -49,6 +49,8 @@ export type QuestionWithAlternatives = Question & {
   alternatives: QuestionAlternative[];
   assets?: QuestionAssetInfo[];
   parts?: (Question & { alternatives: QuestionAlternative[]; assets?: QuestionAssetInfo[] })[];
+  /** Questão-mãe do subitem, com o texto-base. */
+  parent?: { id: string; stem: string; assets?: QuestionAssetInfo[] } | null;
 } & QuestionProvenanceRelations;
 
 export interface CreateQuestionData {
@@ -90,6 +92,7 @@ const WITH_ALTERNATIVES = {
 export const QUESTION_DETAIL_INCLUDE = {
   alternatives: { orderBy: { position: 'asc' as const } },
   assets: ASSET_INFO,
+  parent: { select: { id: true, stem: true, assets: ASSET_INFO } },
   parts: {
     where: { status: { notIn: ['ARCHIVED' as const, 'REJECTED' as const] } },
     orderBy: { partLabel: 'asc' as const },

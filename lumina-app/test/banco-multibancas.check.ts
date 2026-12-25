@@ -4,6 +4,7 @@ import {
   answerEditorFrom,
   buildResponse,
   describeExpected,
+  describeRubric,
   editorSum,
   emptyAnswerEditor,
   scoreSummary,
@@ -41,6 +42,8 @@ assert.equal(describeExpected('SUMMATION', 13), 'Soma 13 (01 + 04 + 08)');
 assert.equal(describeExpected('TRUE_FALSE', [true, false], vf), 'I: V · II: F');
 assert.equal(describeExpected('NUMERIC', { value: 9.8, unit: 'm/s²' }), '9,8 m/s²');
 assert.equal(describeExpected('DISCURSIVE', { expected: 'Fotossíntese', rubric: null }), 'Fotossíntese');
+assert.equal(describeRubric({ expected: 'Fotossíntese', rubric: 'Citar a luz.' }), 'Citar a luz.');
+assert.equal(describeRubric({ expected: 'Fotossíntese', rubric: null }), '');
 assert.equal(scoreSummary('TRUE_FALSE', 0.5, vf), 'Acertou 1 de 2 afirmações.');
 assert.equal(scoreSummary('DISCURSIVE', null), 'Compare com a resposta esperada e avalie a sua.');
 assert.equal(scoreSummary('DISCURSIVE', 0.5), 'Você marcou: acertei em parte.');

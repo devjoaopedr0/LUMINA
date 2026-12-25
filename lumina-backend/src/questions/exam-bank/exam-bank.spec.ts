@@ -206,5 +206,8 @@ describe('figura sem recorte', () => {
       'falta recortar a figura 2 da alternativa B.',
     ]);
     expect(figureMarkerProblems({ stem: 'Veja ![g](asset:1)', alternatives: [{ text: '![a](asset:2)' }] })).toEqual([]);
+    expect(figureMarkerProblems({ stem: 'Calcule', alternatives: [], answerData: { expected: 'Veja [Figura 1]' }, partLabel: 'b' })).toEqual([
+      'Subitem b: falta recortar a figura 1 da resposta esperada.',
+    ]);
   });
 });

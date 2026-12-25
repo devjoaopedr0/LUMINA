@@ -238,12 +238,12 @@ O que ainda deu trabalho, além da lista acima:
 - a última alternativa que continua na página seguinte cai no enunciado da próxima questão;
 - "Texto comum às questões x e y" precisa ir para cada questão, sem o número delas.
 
-### UECE e UERJ, o que faltava (23/12/2026)
+### UECE e UERJ, o que faltava (23 e 24/12/2026)
 
 - **UECE, 1ª fase:** 2020.1, 2020.2, 2021.1, 2022.1, 2022.2, 2026.2 e 2027.1, com espanhol e francês. **UERJ 2026:** 1º Exame de Qualificação. O gabarito usado é o da DSEA/UERJ emitido no dia da prova (08/06/2025), já com a 38 anulada; não achamos versão posterior.
-- **UECE, 2ª fase:** 7 edições, de 2023.1 a 2026.1, 63 cadernos objetivos por matéria, 1.680 questões: 1.654 publicadas e 26 anuladas, em rascunho. Cada caderno é uma prova própria (`2023.1 · 2ª fase · Biologia`).
-- **Conferência final:** resposta de todas igual à do gabarito oficial; fórmulas abrem no KaTeX; 461 figuras da UECE e da UERJ gravadas; nenhuma repetida.
-- **Profundidade da leitura na 2ª fase:** exatas e línguas foram lidas por inteiro. Em Filosofia, Sociologia, Geografia e História, cada palavra foi comparada com o PDF por script e a leitura questão a questão foi do começo e do fim de cada questão.
+- **UECE, 2ª fase:** 13 edições, de 2020.1 a 2026.2, 116 cadernos objetivos por matéria, 3.100 questões: 3.054 publicadas e 46 anuladas, em rascunho. Os PDFs de 2026.2 vêm da cópia pública do Colégio Farias Brito (a área da CEV exige login) e o gabarito é o definitivo, do Comunicado 189/2026-CEV; em Física e Química o caderno é o do gabarito 3, nos demais o 1. Cada caderno é uma prova própria (`2023.1 · 2ª fase · Biologia`).
+- **Conferência final:** resposta de todas igual à do gabarito oficial; fórmulas abrem no KaTeX; 473 figuras da UECE e da UERJ gravadas; nenhuma repetida.
+- **Profundidade da leitura na 2ª fase:** exatas foram lidas por inteiro, e línguas também, de 2023.1 em diante. Em Filosofia, Sociologia, Geografia e História, e em línguas e português de 2020.1 a 2022.2, cada palavra foi comparada com o PDF por script e a leitura questão a questão foi do começo e do fim de cada questão.
 - **Alternativas iguais no original:** 5 questões saíram da banca com duas alternativas idênticas (2023.1 Geo/Hist 32; 2023.2 Geo/Hist 5; 2024.1 Fís/Quím 16; 2024.2 Inglês 19; 2026.1 Português 9). Nenhuma delas é a correta; ficaram como na prova.
 - **Hífen no fim da linha:** no PDF ele vem como U+FFFE e sumia de palavras compostas ("bemestar"). Foram corrigidas 32 questões já publicadas de UECE, Unicamp, Unesp e ITA.
 - **`R$` antes de fórmula:** o app lê como dinheiro. Escrever `$\frac{R\sqrt{2}}{2}$`, com o R dentro da fórmula.
@@ -252,3 +252,20 @@ O que ainda deu trabalho, além da lista acima:
 
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").
 - Professores parceiros (`PARTNER`): ficam para uma etapa seguinte.
+
+## Segundas fases discursivas (situação em 25/12/2026)
+
+Regra: só entra questão com resposta esperada **da própria banca**. Correção de cursinho não serve de gabarito.
+
+| Banca | Resposta esperada oficial | Situação |
+|---|---|---|
+| Unicamp | Provas comentadas de 2020 a 2026 e "Respostas esperadas" de 2027 (comvest.unicamp.br, `vest2027/F2/resp_esperadas`) | 2026 e 2027 em rascunho: 50 questões e 100 itens em cada ano. 2020–2025 reunidas, por cadastrar |
+| UERJ | Padrões de resposta por matéria: 2020, 2024, 2025, 2026 e 2027 (vestibular.uerj.br). De 2021 a 2023 a prova foi única | Reunidas, por cadastrar |
+| Fuvest | Respostas ou abordagens esperadas de 2023 a 2027. De 2020 a 2022 não achadas | Reunidas, por cadastrar. O arquivo de 2027 veio de cópia: conferir com fuvest.br |
+| Unesp, ITA e IME | Não achadas (só correções de cursinhos) | Não cadastrar sem fonte oficial |
+
+- **Formato:** cada questão é `COMPOSITE`, com o texto-base na questão-mãe e um subitem `DISCURSIVE` por item (a, b), com a resposta esperada em `answerData.expected`. As figuras ficam na questão-mãe, inclusive as da resposta.
+- **Questões comuns:** no 2º dia da Unicamp 2026 os cadernos repetem questões. Elas foram cadastradas uma vez, no caderno de Biológicas; o de Exatas tem só as próprias (7 a 13) e o de Humanas também (4 a 18). Em 2027 é igual: Exatas tem 7 a 13, e Humanas, 3, 4 e 6 a 18 (a 5 de Humanas é a 3 de Biológicas).
+- **Correções sobre o texto da Comvest (2026), conferidas pela conta ou pela figura da própria resposta:** Biológicas 6b, produto no lugar de soma dos logaritmos; Exatas 13b, ângulo de 30° na interface 2 (o texto dizia 60°); unidades e erros de digitação evidentes. A fórmula que falta no enunciado de Exatas 8b veio do caderno original. Em Biológicas 2b, a palavra que falta na resposta oficial está marcada com [...].
+- **Correções sobre o texto da Comvest (2027), conferidas do mesmo jeito:** Biológicas 5a, cm² (o texto dizia cm³); 5b, 15/8 (dizia 15/9); 12a, 25,8% (dizia 26,8%); Exatas 13a, a massa convertida é a inicial menos a final (a conta estava com o sinal trocado; o resultado é o mesmo). As marcas de pontuação "(1,0)" saíram das respostas, e erros de digitação evidentes foram corrigidos.
+- **Antes de publicar:** o app no ar precisa ter o código da discursiva (texto-base no subitem, resposta formatada, figura da resposta fora do enunciado).

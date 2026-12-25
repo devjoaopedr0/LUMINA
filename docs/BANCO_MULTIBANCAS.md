@@ -101,7 +101,7 @@ Campos que registram de onde a questão veio:
 | `GET /questions/:id/assets/:assetId` | Imagem, com a mesma regra de acesso da questão. |
 | `GET /exam-bank/duplicates`, `POST /exam-bank/questions/:id/merge` | Duplicatas e mescla. |
 | `POST /questions/:id/attempt` | `selectedPosition` (múltipla escolha) ou `response` (demais formatos). |
-| `PATCH /questions/:id/attempts/:attemptId/self-assessment` | Autoavaliação da discursiva (0, 0,5 ou 1), uma vez. Só então conta no progresso, no caderno de erros e no domínio. |
+| `PATCH /questions/:id/attempts/:attemptId/self-assessment` | Autoavaliação da discursiva (0, 0,5 ou 1), uma vez. Só então conta no progresso, no caderno de erros e no domínio. A resposta esperada e os critérios aceitam Markdown (fórmula, tabela, `asset:`); a figura citada só neles não aparece antes da resposta. O subitem aberto sozinho traz o texto-base em `parent`. |
 
 `GET /questions` ganhou os filtros `type`, `status` (só a equipe vê além de `PUBLISHED`), `boardId` e `seriesId`.
 
