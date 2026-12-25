@@ -257,6 +257,15 @@ O que ainda deu trabalho, além da lista acima:
 - **Textos compartilhados:** as questões 9 a 13 e 46 a 50 levam o texto-base com as linhas numeradas, porque os enunciados citam as linhas.
 - **Quebra de linha na tela:** o app juntava as linhas de cada parágrafo, então poemas e linhas numeradas de todo o banco apareciam corridos (cerca de 1.800 questões com versos e 1.360 com linhas numeradas). O texto no banco estava certo; a correção foi só na exibição do enunciado.
 
+## ENEM PPL e reaplicação, 2020 a 2025 (25/12/2026)
+
+- **Fonte:** Inep, Caderno 1 Azul (1º dia) e Caderno 7 Azul (2º dia) de cada ano, com os gabaritos dos mesmos cadernos. Em 2025 há também a aplicação de Belém, Ananindeua e Marituba.
+- **Resultado:** 7 edições e 1.293 publicadas. Duas foram anuladas pelo Inep e ficaram em rascunho: 2020, questão 96, e 2021, questão 34 (falta um trecho no enunciado impresso).
+- **No banco:** cada edição é uma aplicação própria ("PPL" ou "Belém") dentro do ENEM do mesmo ano, então o filtro por ano traz o regular e o PPL juntos.
+- **Leitura:** pelo texto do próprio PDF, sem IA; figuras, tabelas e fórmulas foram conferidas com a página. A resposta de cada questão foi comparada com o gabarito oficial depois de gravada.
+- **PDF de 2021:** a tabela de caracteres das fontes vem errada e o texto copiado sai ilegível. A leitura foi feita numa cópia com a tabela refeita a partir do código de cada letra; o PDF original não foi alterado.
+- **Erros da própria prova** ("Dispoível", "attempt to and fault", altura de "1,45 cm") ficaram como no original.
+
 ## Pendente
 
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").

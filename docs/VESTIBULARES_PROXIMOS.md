@@ -74,7 +74,7 @@ Concurso civil pede disciplinas que a Lumina não tem (Direito, Informática, Co
 
 ### Ordem sugerida
 
-1. ENEM PPL e reaplicações (o ENEM 2026 regular entrou em 25/12).
+1. ENEM: concluído em 25/12, com o regular de 2020 a 2026 e o PPL/reaplicação de 2020 a 2025. O PPL de 2026 entra quando o Inep publicar.
 2. Encceja (ensino médio).
 3. EsPCEx, ESA e EEAR, como trilha militar.
 4. UFPR e UEL.
@@ -92,7 +92,6 @@ Antes de publicar qualquer banca nova, falta a decisão do usuário sobre direit
 | **Unesp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027 | Resposta esperada oficial não encontrada |
 | **Uerj, Exame Discursivo** | Já tem calendário e o Exame de Qualificação | Cadastrar 2020 e 2024 a 2027 (padrões de resposta já reunidos) |
 | **Fuvest 2ª fase** | Já temos a 1ª | Cadastrar 2023 a 2027 (respostas oficiais já reunidas) |
-| **ENEM PPL e reaplicação** | Maior público; os anos regulares de 2020 a 2026 já estão no banco | Provas e gabaritos oficiais de 2020 a 2025 reunidos em 25/12, mais a aplicação de Belém, Ananindeua e Marituba (2025): 7 edições, 1.293 questões válidas e 2 anuladas (2020, 96; 2021, 34). Falta importar. A edição de 2026 ainda não saiu no Inep |
 
 ## Prioridade 2: novas trilhas com bom encaixe
 
@@ -141,7 +140,8 @@ Publicadas por ano. "Fora" são as anuladas pela banca e as que ela aceitou com 
 
 | Exame | Publicadas por ano | Fora |
 |---|---|---|
-| ENEM (com espanhol) | 2020: 183 · 2021: 184 · 2022: 184 · 2023: 184 · 2024: 184 · 2025: 182 · 2026: 184 | 10 |
+| ENEM regular (com espanhol) | 2020: 183 · 2021: 184 · 2022: 184 · 2023: 184 · 2024: 184 · 2025: 182 · 2026: 184 | 10 |
+| ENEM PPL e reaplicação (com espanhol) | 2020: 184 · 2021: 184 · 2022: 185 · 2023: 185 · 2024: 185 · 2025: 185 · 2025, Belém, Ananindeua e Marituba: 185 | 2 |
 | FUVEST, 1ª fase | 2020: 90 · 2021: 90 · 2022: 89 · 2023: 90 · 2024: 89 · 2025: 90 · 2026: 89 · 2027: 79 | 4 |
 | UERJ, Qualificação | 2020: 140 · 2021: 74 · 2022: 74 · 2023: 73 · 2024: 138 · 2025: 139 · 2026: 139 · 2027: 138 | 7 |
 | UECE, 1ª fase | 2020: 189 · 2021: 97 (só 2021.1) · 2022: 198 · 2023: 197 · 2024: 195 · 2025: 199 · 2026: 197 · 2027: 99 (só 2027.1) | 38 |
@@ -152,7 +152,7 @@ Publicadas por ano. "Fora" são as anuladas pela banca e as que ela aceitou com 
 | UNICAMP, 2ª fase (discursiva) | 2026: 50 · 2027: 50 | 0 |
 | UNESP, 1ª fase | 2020: 90 · 2021: 180 · 2022: 180 · 2023: 90 · 2024: 180 · 2025: 180 · 2026: 180 · 2027: 90 | 0 |
 
-Total no banco: 9.908 questões oficiais publicadas.
+Total no banco: 11.201 questões oficiais publicadas.
 
 Limpeza feita em 17 e 18/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11 foram apagadas; "FUVEST 2027" virou "FUVEST" (ano 2027); e as três questões de teste ("7 x 8" e as de ENEM 2022 e 2023) saíram do banco.
 
