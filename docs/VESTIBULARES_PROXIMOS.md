@@ -92,7 +92,7 @@ Antes de publicar qualquer banca nova, falta a decisão do usuário sobre direit
 | **Unesp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027 | Resposta esperada oficial não encontrada |
 | **Uerj, Exame Discursivo** | Já tem calendário e o Exame de Qualificação | Cadastrar 2020 e 2024 a 2027 (padrões de resposta já reunidos) |
 | **Fuvest 2ª fase** | Já temos a 1ª | Cadastrar 2023 a 2027 (respostas oficiais já reunidas) |
-| **ENEM PPL e reaplicação** | Maior público; os anos regulares de 2020 a 2026 já estão no banco | Baixar e importar os cadernos |
+| **ENEM PPL e reaplicação** | Maior público; os anos regulares de 2020 a 2026 já estão no banco | Provas e gabaritos oficiais de 2020 a 2025 reunidos em 25/12, mais a aplicação de Belém, Ananindeua e Marituba (2025): 7 edições, 1.293 questões válidas e 2 anuladas (2020, 96; 2021, 34). Falta importar. A edição de 2026 ainda não saiu no Inep |
 
 ## Prioridade 2: novas trilhas com bom encaixe
 
