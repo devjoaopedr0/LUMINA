@@ -1104,7 +1104,7 @@ export class QuestionsService {
       partLabel: question.partLabel,
       // Subitem aberto sozinho (caderno de erros, revisão): leva o texto-base da questão-mãe.
       parent: question.parent
-        ? { id: question.parent.id, stem: question.parent.stem, assets: assetViews(question.parent) }
+        ? { id: question.parent.id, stem: question.parent.stem, assets: parentAssetViews(question.parent) }
         : null,
       parts: (question.parts ?? [])
         .filter((part) => canManage || part.status === QuestionStatus.PUBLISHED)
@@ -1169,6 +1169,12 @@ function assetViews(question: { id: string; assets?: QuestionAssetInfo[] }): Que
     kind: asset.kind ?? 'FIGURE',
     url: `/questions/${question.id}/assets/${asset.id}`,
   }));
+}
+
+/** Imagens do texto-base: sem as da resposta esperada, que entregariam o gabarito, nem as dos subitens. */
+function parentAssetViews(parent: NonNullable<QuestionWithAlternatives['parent']>): QuestionAssetDto[] {
+  const outsideStem = assetsOutsideStem({ stem: parent.stem, alternatives: [], parts: parent.parts });
+  return assetViews(parent).filter((asset) => !outsideStem.has(asset.id.toLowerCase()));
 }
 
 function sourcePdfFromMetadata(metadata: unknown): { url: string; page: number } | null {

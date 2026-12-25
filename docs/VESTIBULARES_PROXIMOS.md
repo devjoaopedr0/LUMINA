@@ -1,6 +1,6 @@
 # Próximos vestibulares e concursos
 
-Lista de prioridade para o que entra depois na Lumina. Atualizada em 22/12/2026, depois da importação das provas de 2020 em diante.
+Lista de prioridade para o que entra depois na Lumina. Atualizada em 25/12/2026, depois da importação das provas de 2020 em diante.
 
 ## O que a Lumina atende hoje
 
@@ -12,7 +12,7 @@ Lista de prioridade para o que entra depois na Lumina. Atualizada em 22/12/2026,
 | UECE | Sim (1ª fase, 2020.1 a 2027.1; 2ª fase objetiva, 2020.1 a 2026.2) | Não | Não |
 | ITA | Sim (1ª fase, 2020 a 2026) | Não | Não |
 | IME | Sim (1ª fase, 2020 a 2025) | Não | Não |
-| Unicamp | Sim (1ª fase, 2020 a 2027) | Sim (1ª e 2ª fase) | Não |
+| Unicamp | Sim (1ª fase, 2020 a 2027; 2ª fase, 2026 e 2027) | Sim (1ª e 2ª fase) | Não |
 | Unesp | Sim (1ª fase, 2020 a 2027) | Sim (1ª e 2ª fase) | Não |
 
 Essas são as opções da escolha de trilha no cadastro (`lumina-app/src/lib/study-tracks.ts`), mais "Outro vestibular ou concurso" com o nome digitado. Quem escolhe Outro vê que as questões dessa prova ainda não estão no banco.
@@ -28,13 +28,72 @@ A resposta "Outro" é o melhor dado para esta lista: depois de algumas semanas d
 
 Datas não entram aqui: cada prova só vai para `exam-catalog.ts` como confirmada depois de sair o edital.
 
+## Levantamento de demanda (25/12/2026)
+
+Inscritos na edição mais recente encontrada. Os números vêm de notícias e páginas das bancas; os marcados com * vieram de portal de cursinho ou agregador e devem ser conferidos antes de citar em público.
+
+### Vestibulares e exames que ainda não temos
+
+| Prova | Inscritos | Encaixe |
+|---|---|---|
+| **ENEM 2026** | 5.055.818 | Pronto: é a edição que falta de uma prova que já temos. Gabarito oficial em 18/11/2026, uma questão de Matemática anulada; reaplicação em 15 e 16/12 |
+| **Encceja** | 744.164 (2025), 629.821 no ensino médio* | Múltipla escolha e redação; mesma fonte do ENEM (Inep) |
+| **UEMA** | 45.526 (2025)* | Conferir formato |
+| **UFPR** | 43.290 (2027) | 1ª fase objetiva; 2ª discursiva |
+| **UEA** | 35.506 (2025)* | Conferir formato |
+| **PAS/UnB** | 24.121 na 1ª etapa (2026) e cerca de 18 mil na 2ª | Certo/Errado com desconto: formato novo |
+| **UFRGS** | 22.742 (2026) | Conferir formato |
+| **UEL** | 18.486 (2027) | Objetiva; alguns cursos têm discursiva |
+| **UnB** | 16,8 mil (2026) | Certo/Errado: formato novo |
+| **SSA 3/UPE** | 15.369 (2027) | Seriado: pede trilha por etapa |
+| **UEM** | 11.840 (inverno de 2026)* | Somatória: formato novo |
+| **UFSC** | Não achado | Somatória: formato novo |
+| **Medicina (Einstein, Santa Casa, Famerp, Famema)** | Não achado | Santa Casa, Famerp e Famema são da Vunesp, a mesma banca da Unesp |
+
+### Concursos militares
+
+| Prova | Inscritos | Observação |
+|---|---|---|
+| **ESA** | 72.008 (2026)* | Nível médio; o maior dos militares achados |
+| **EsPCEx** | 23.392 (2026)*, contra 30.875 em 2025 | Nível médio |
+| **EEAR** | 18.932 (2027.1)* | Nível médio |
+| **Colégio Naval** | 13.315 (2026)* | Nível fundamental |
+| **AFA, EFOMM, EPCAR, Escola Naval** | Não achado | Conteúdo de exatas próximo de ITA e IME |
+
+### Concursos civis
+
+| Concurso | Inscritos na última edição | Próxima |
+|---|---|---|
+| **CNU (CPNU)** | 2.114.145 (2024) e cerca de 761.500 (2025, FGV) | 3ª edição em estudo |
+| **Banco do Brasil** | Mais de 1,6 milhão (2022)* | Esperado para 2027, sem confirmação |
+| **Caixa** | 1.201.097 (2024, Cesgranrio)* | Esperado para 2027, sem confirmação |
+| **Transpetro** | 451.754 (2026)* | Sem previsão achada |
+| **INSS, PRF, Polícia Penal Federal** | Não achado | Governo citou novos concursos em 2027; faltam autorizações |
+| **PM do Ceará (soldado)** | Não achado | Última seleção (2025) feita pela CEV/UECE, banca que já conhecemos |
+
+Concurso civil pede disciplinas que a Lumina não tem (Direito, Informática, Conhecimentos Bancários, legislação). Dá para começar pelo que é comum: Português, Matemática e Raciocínio Lógico.
+
+### Ordem sugerida
+
+1. ENEM 2026, depois ENEM PPL e reaplicações.
+2. Encceja (ensino médio).
+3. EsPCEx, ESA e EEAR, como trilha militar.
+4. UFPR e UEL.
+5. Medicina com banca Vunesp.
+6. Formatos novos: Certo/Errado (UnB e PAS) e somatória (UEM e UFSC).
+7. Concursos civis, começando pelas matérias comuns do Banco do Brasil e da Caixa, só se o "Outro" do cadastro mostrar procura.
+
+Antes de publicar qualquer banca nova, falta a decisão do usuário sobre direitos: as autorizações dadas até hoje citam FUVEST, UERJ, UECE, ITA, IME, Unicamp e Unesp.
+
 ## Prioridade 1: completar o que já aparece no cadastro
 
 | Prova | Por quê | O que falta |
 |---|---|---|
-| **Unicamp e Unesp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027 e o calendário | Discursivas: o app já aceita subitens; falta reunir a resposta esperada oficial |
-| **Uerj, Exame Discursivo** | Já tem calendário e o Exame de Qualificação | Discursivas: o app já aceita subitens; falta reunir a resposta esperada oficial |
-| **Fuvest 2ª fase** | Já temos a 1ª | Discursivas: o app já aceita subitens; falta reunir a resposta esperada oficial |
+| **ENEM 2026** | Maior público; prova e gabarito oficiais já saíram | Baixar e importar os cadernos |
+| **Unicamp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027; 2ª fase de 2026 e 2027 publicada | Cadastrar 2020 a 2025 (respostas oficiais já reunidas) |
+| **Unesp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027 | Resposta esperada oficial não encontrada |
+| **Uerj, Exame Discursivo** | Já tem calendário e o Exame de Qualificação | Cadastrar 2020 e 2024 a 2027 (padrões de resposta já reunidos) |
+| **Fuvest 2ª fase** | Já temos a 1ª | Cadastrar 2023 a 2027 (respostas oficiais já reunidas) |
 | **ENEM PPL e reaplicação** | Maior público; os anos regulares de 2020 a 2025 já estão no banco | Baixar e importar os cadernos |
 
 ## Prioridade 2: novas trilhas com bom encaixe
@@ -78,7 +137,7 @@ Quando a prova for de uma trilha que ainda não existe (ex.: UFPR), é preciso a
 
 Formatos que o banco ainda não tem (somatória, Certo/Errado) entram como discursiva até existir o formato próprio.
 
-### Situação dos exames em 24/12/2026
+### Situação dos exames em 25/12/2026
 
 Publicadas por ano. "Fora" são as anuladas pela banca e as que ela aceitou com duas respostas; ficam em rascunho ou arquivadas.
 
@@ -92,9 +151,10 @@ Publicadas por ano. "Fora" são as anuladas pela banca e as que ela aceitou com 
 | ITA, 1ª fase | 2020: 67 · 2021: 68 · 2022: 66 · 2023: 58 · 2024: 59 · 2025: 46 · 2026: 47 | 15 |
 | IME, 1ª fase | 2020: 40 · 2021: 38 · 2022: 38 · 2023: 39 · 2024: 40 · 2025: 39 | 6 |
 | UNICAMP, 1ª fase | 2020: 90 · 2021: 143 (dois dias, provas diferentes) · 2022: 71 · 2023: 71 · 2024: 72 · 2025: 71 · 2026: 72 · 2027: 72 | 4 |
+| UNICAMP, 2ª fase (discursiva) | 2026: 50 · 2027: 50 | 0 |
 | UNESP, 1ª fase | 2020: 90 · 2021: 180 · 2022: 180 · 2023: 90 · 2024: 180 · 2025: 180 · 2026: 180 · 2027: 90 | 0 |
 
-Total no banco: 9.624 questões oficiais publicadas.
+Total no banco: 9.724 questões oficiais publicadas.
 
 Limpeza feita em 17 e 18/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11 foram apagadas; "FUVEST 2027" virou "FUVEST" (ano 2027); e as três questões de teste ("7 x 8" e as de ENEM 2022 e 2023) saíram do banco.
 
