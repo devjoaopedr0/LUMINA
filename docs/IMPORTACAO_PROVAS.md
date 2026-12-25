@@ -259,12 +259,13 @@ Regra: só entra questão com resposta esperada **da própria banca**. Correçã
 
 | Banca | Resposta esperada oficial | Situação |
 |---|---|---|
-| Unicamp | Provas comentadas de 2020 a 2026 e "Respostas esperadas" de 2027 (comvest.unicamp.br, `vest2027/F2/resp_esperadas`) | 2026 em rascunho: 50 questões, 100 itens. 2020–2025 e 2027 reunidas, por cadastrar |
+| Unicamp | Provas comentadas de 2020 a 2026 e "Respostas esperadas" de 2027 (comvest.unicamp.br, `vest2027/F2/resp_esperadas`) | 2026 e 2027 em rascunho: 50 questões e 100 itens em cada ano. 2020–2025 reunidas, por cadastrar |
 | UERJ | Padrões de resposta por matéria: 2020, 2024, 2025, 2026 e 2027 (vestibular.uerj.br). De 2021 a 2023 a prova foi única | Reunidas, por cadastrar |
 | Fuvest | Respostas ou abordagens esperadas de 2023 a 2027. De 2020 a 2022 não achadas | Reunidas, por cadastrar. O arquivo de 2027 veio de cópia: conferir com fuvest.br |
 | Unesp, ITA e IME | Não achadas (só correções de cursinhos) | Não cadastrar sem fonte oficial |
 
 - **Formato:** cada questão é `COMPOSITE`, com o texto-base na questão-mãe e um subitem `DISCURSIVE` por item (a, b), com a resposta esperada em `answerData.expected`. As figuras ficam na questão-mãe, inclusive as da resposta.
-- **Questões comuns:** no 2º dia da Unicamp 2026 os cadernos repetem questões. Elas foram cadastradas uma vez, no caderno de Biológicas; o de Exatas tem só as próprias (7 a 13) e o de Humanas também (4 a 18).
+- **Questões comuns:** no 2º dia da Unicamp 2026 os cadernos repetem questões. Elas foram cadastradas uma vez, no caderno de Biológicas; o de Exatas tem só as próprias (7 a 13) e o de Humanas também (4 a 18). Em 2027 é igual: Exatas tem 7 a 13, e Humanas, 3, 4 e 6 a 18 (a 5 de Humanas é a 3 de Biológicas).
 - **Correções sobre o texto da Comvest (2026), conferidas pela conta ou pela figura da própria resposta:** Biológicas 6b, produto no lugar de soma dos logaritmos; Exatas 13b, ângulo de 30° na interface 2 (o texto dizia 60°); unidades e erros de digitação evidentes. A fórmula que falta no enunciado de Exatas 8b veio do caderno original. Em Biológicas 2b, a palavra que falta na resposta oficial está marcada com [...].
+- **Correções sobre o texto da Comvest (2027), conferidas do mesmo jeito:** Biológicas 5a, cm² (o texto dizia cm³); 5b, 15/8 (dizia 15/9); 12a, 25,8% (dizia 26,8%); Exatas 13a, a massa convertida é a inicial menos a final (a conta estava com o sinal trocado; o resultado é o mesmo). As marcas de pontuação "(1,0)" saíram das respostas, e erros de digitação evidentes foram corrigidos.
 - **Antes de publicar:** o app no ar precisa ter o código da discursiva (texto-base no subitem, resposta formatada, figura da resposta fora do enunciado).
