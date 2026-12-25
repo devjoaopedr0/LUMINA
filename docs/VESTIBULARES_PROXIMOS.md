@@ -88,7 +88,7 @@ Antes de publicar qualquer banca nova, falta a decisão do usuário sobre direit
 
 | Prova | Por quê | O que falta |
 |---|---|---|
-| **Unicamp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027; 2ª fase de 2026 e 2027 publicada | Cadastrar 2020 a 2025 (respostas oficiais já reunidas) |
+| **Unicamp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027; 2ª fase de 2026 e 2027 publicada; 2025 em rascunho | Aprovar 2025 e cadastrar 2020 a 2024 (respostas oficiais já reunidas) |
 | **Unesp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027 | Resposta esperada oficial não encontrada |
 | **Uerj, Exame Discursivo** | Já tem calendário e o Exame de Qualificação | Cadastrar 2020 e 2024 a 2027 (padrões de resposta já reunidos) |
 | **Fuvest 2ª fase** | Já temos a 1ª | Cadastrar 2023 a 2027 (respostas oficiais já reunidas) |
