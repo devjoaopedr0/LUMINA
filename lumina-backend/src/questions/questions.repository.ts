@@ -50,7 +50,12 @@ export type QuestionWithAlternatives = Question & {
   assets?: QuestionAssetInfo[];
   parts?: (Question & { alternatives: QuestionAlternative[]; assets?: QuestionAssetInfo[] })[];
   /** Questão-mãe do subitem, com o texto-base. */
-  parent?: { id: string; stem: string; assets?: QuestionAssetInfo[] } | null;
+  parent?: {
+    id: string;
+    stem: string;
+    assets?: QuestionAssetInfo[];
+    parts?: { stem: string; answerData: Prisma.JsonValue | null; alternatives: { text: string }[] }[];
+  } | null;
 } & QuestionProvenanceRelations;
 
 export interface CreateQuestionData {
@@ -92,7 +97,15 @@ const WITH_ALTERNATIVES = {
 export const QUESTION_DETAIL_INCLUDE = {
   alternatives: { orderBy: { position: 'asc' as const } },
   assets: ASSET_INFO,
-  parent: { select: { id: true, stem: true, assets: ASSET_INFO } },
+  // Os irmãos vêm só para saber quais imagens são da resposta deles.
+  parent: {
+    select: {
+      id: true,
+      stem: true,
+      assets: ASSET_INFO,
+      parts: { select: { stem: true, answerData: true, alternatives: { select: { text: true } } } },
+    },
+  },
   parts: {
     where: { status: { notIn: ['ARCHIVED' as const, 'REJECTED' as const] } },
     orderBy: { partLabel: 'asc' as const },
