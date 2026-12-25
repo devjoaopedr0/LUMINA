@@ -6,7 +6,7 @@ Lista de prioridade para o que entra depois na Lumina. Atualizada em 25/12/2026,
 
 | Trilha | Questões no banco | Calendário e véspera | Formato próprio |
 |---|---|---|---|
-| ENEM | Sim (2020 a 2025, os dois dias) | Sim (1º e 2º dia) | Simulado ENEM, TRI, redação por competência, Sisu |
+| ENEM | Sim (2020 a 2026, os dois dias) | Sim (1º e 2º dia) | Simulado ENEM, TRI, redação por competência, Sisu |
 | Fuvest | Sim (1ª fase, 2020 a 2027) | Sim (1ª e 2ª fase) | Não |
 | Uerj | Sim (Exame de Qualificação, 2020 a 2027) | Sim (Exame Discursivo) | Não |
 | UECE | Sim (1ª fase, 2020.1 a 2027.1; 2ª fase objetiva, 2020.1 a 2026.2) | Não | Não |
@@ -36,7 +36,6 @@ Inscritos na edição mais recente encontrada. Os números vêm de notícias e p
 
 | Prova | Inscritos | Encaixe |
 |---|---|---|
-| **ENEM 2026** | 5.055.818 | Pronto: é a edição que falta de uma prova que já temos. Gabarito oficial em 18/11/2026, uma questão de Matemática anulada; reaplicação em 15 e 16/12 |
 | **Encceja** | 744.164 (2025), 629.821 no ensino médio* | Múltipla escolha e redação; mesma fonte do ENEM (Inep) |
 | **UEMA** | 45.526 (2025)* | Conferir formato |
 | **UFPR** | 43.290 (2027) | 1ª fase objetiva; 2ª discursiva |
@@ -75,7 +74,7 @@ Concurso civil pede disciplinas que a Lumina não tem (Direito, Informática, Co
 
 ### Ordem sugerida
 
-1. ENEM 2026, depois ENEM PPL e reaplicações.
+1. ENEM: concluído em 25/12, com o regular de 2020 a 2026 e o PPL/reaplicação de 2020 a 2025. O PPL de 2026 entra quando o Inep publicar.
 2. Encceja (ensino médio).
 3. EsPCEx, ESA e EEAR, como trilha militar.
 4. UFPR e UEL.
@@ -89,12 +88,10 @@ Antes de publicar qualquer banca nova, falta a decisão do usuário sobre direit
 
 | Prova | Por quê | O que falta |
 |---|---|---|
-| **ENEM 2026** | Maior público; prova e gabarito oficiais já saíram | Baixar e importar os cadernos |
 | **Unicamp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027; 2ª fase de 2026 e 2027 publicada | Cadastrar 2020 a 2025 (respostas oficiais já reunidas) |
 | **Unesp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027 | Resposta esperada oficial não encontrada |
 | **Uerj, Exame Discursivo** | Já tem calendário e o Exame de Qualificação | Cadastrar 2020 e 2024 a 2027 (padrões de resposta já reunidos) |
 | **Fuvest 2ª fase** | Já temos a 1ª | Cadastrar 2023 a 2027 (respostas oficiais já reunidas) |
-| **ENEM PPL e reaplicação** | Maior público; os anos regulares de 2020 a 2025 já estão no banco | Baixar e importar os cadernos |
 
 ## Prioridade 2: novas trilhas com bom encaixe
 
@@ -143,7 +140,8 @@ Publicadas por ano. "Fora" são as anuladas pela banca e as que ela aceitou com 
 
 | Exame | Publicadas por ano | Fora |
 |---|---|---|
-| ENEM (com espanhol) | 2020: 183 · 2021: 184 · 2022: 184 · 2023: 184 · 2024: 184 · 2025: 182 | 9 |
+| ENEM regular (com espanhol) | 2020: 183 · 2021: 184 · 2022: 184 · 2023: 184 · 2024: 184 · 2025: 182 · 2026: 184 | 10 |
+| ENEM PPL e reaplicação (com espanhol) | 2020: 184 · 2021: 184 · 2022: 185 · 2023: 185 · 2024: 185 · 2025: 185 · 2025, Belém, Ananindeua e Marituba: 185 | 2 |
 | FUVEST, 1ª fase | 2020: 90 · 2021: 90 · 2022: 89 · 2023: 90 · 2024: 89 · 2025: 90 · 2026: 89 · 2027: 79 | 4 |
 | UERJ, Qualificação | 2020: 140 · 2021: 74 · 2022: 74 · 2023: 73 · 2024: 138 · 2025: 139 · 2026: 139 · 2027: 138 | 7 |
 | UECE, 1ª fase | 2020: 189 · 2021: 97 (só 2021.1) · 2022: 198 · 2023: 197 · 2024: 195 · 2025: 199 · 2026: 197 · 2027: 99 (só 2027.1) | 38 |
@@ -154,7 +152,7 @@ Publicadas por ano. "Fora" são as anuladas pela banca e as que ela aceitou com 
 | UNICAMP, 2ª fase (discursiva) | 2026: 50 · 2027: 50 | 0 |
 | UNESP, 1ª fase | 2020: 90 · 2021: 180 · 2022: 180 · 2023: 90 · 2024: 180 · 2025: 180 · 2026: 180 · 2027: 90 | 0 |
 
-Total no banco: 9.724 questões oficiais publicadas.
+Total no banco: 11.201 questões oficiais publicadas.
 
 Limpeza feita em 17 e 18/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11 foram apagadas; "FUVEST 2027" virou "FUVEST" (ano 2027); e as três questões de teste ("7 x 8" e as de ENEM 2022 e 2023) saíram do banco.
 

@@ -11,6 +11,7 @@
  */
 export type Inline =
   | { kind: 'text'; text: string }
+  | { kind: 'break' }
   | { kind: 'bold'; children: Inline[] }
   | { kind: 'italic'; children: Inline[] }
   | { kind: 'code'; text: string }
@@ -47,29 +48,37 @@ const DISPLAY_MATH = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g;
 /** Fórmula na linha: $…$ (sem pegar valores como "R$ 5,00 e R$ 6") ou \(…\). */
 const INLINE_TOKEN = /\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)|\*\*(.+?)\*\*|`([^`\n]+)`|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])|(?<![\w_\\])_(?![\s_])([^_\n]+?)(?<![\s\\])_(?![\w_])/g;
 
+/** Quebra de linha a manter (verso, linha numerada). Caractere que não aparece no texto e não atrapalha o negrito que passa de uma linha. */
+const LINE_BREAK = '\u0085';
+
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
+  const pushText = (value: string) =>
+    value.split(LINE_BREAK).forEach((part, i) => {
+      if (i) out.push({ kind: 'break' });
+      if (part) out.push({ kind: 'text', text: part });
+    });
   let last = 0;
   for (const m of text.matchAll(INLINE_TOKEN)) {
     const at = m.index ?? 0;
     // "R$" seguido de número é dinheiro, não matemática.
     if (m[2] !== undefined && /R$/.test(text.slice(Math.max(0, at - 1), at))) continue;
-    if (at > last) out.push({ kind: 'text', text: text.slice(last, at) });
-    if (m[1] !== undefined || m[2] !== undefined) out.push({ kind: 'math', tex: (m[1] ?? m[2]).trim() });
+    if (at > last) pushText(text.slice(last, at));
+    if (m[1] !== undefined || m[2] !== undefined) out.push({ kind: 'math', tex: (m[1] ?? m[2]).replaceAll(LINE_BREAK, ' ').trim() });
     else if (m[3] !== undefined) out.push({ kind: 'bold', children: parseInline(m[3]) });
-    else if (m[4] !== undefined) out.push({ kind: 'code', text: m[4] });
+    else if (m[4] !== undefined) out.push({ kind: 'code', text: m[4].replaceAll(LINE_BREAK, ' ') });
     else if (m[5] !== undefined) out.push({ kind: 'italic', children: parseInline(m[5]) });
     // _itálico_ (legendas e "Note e adote" da Fuvest vieram assim).
     else if (m[6] !== undefined) out.push({ kind: 'italic', children: parseInline(m[6]) });
     last = at + m[0].length;
   }
-  if (last < text.length) out.push({ kind: 'text', text: text.slice(last) });
+  if (last < text.length) pushText(text.slice(last));
   return out;
 }
 
 const LIST_ITEM = /^\s*(?:([-*•])|(\d+)[.)])\s+(.*)$/;
 
-function textBlocks(chunk: string): Block[] {
+function textBlocks(chunk: string, lineBreaks: boolean): Block[] {
   const blocks: Block[] = [];
   let paragraph: string[] = [];
   let list: { ordered: boolean; start: number; items: string[] } | null = null;
@@ -79,7 +88,7 @@ function textBlocks(chunk: string): Block[] {
     table = [];
   };
   const flushParagraph = () => {
-    if (paragraph.length) blocks.push({ kind: 'paragraph', children: parseInline(paragraph.join(' ')) });
+    if (paragraph.length) blocks.push({ kind: 'paragraph', children: parseInline(paragraph.join(lineBreaks ? LINE_BREAK : ' ')) });
     paragraph = [];
   };
   const flushList = () => {
@@ -140,24 +149,28 @@ function textBlocks(chunk: string): Block[] {
   return blocks;
 }
 
-export function parseRichText(text: string): Block[] {
+/**
+ * `lineBreaks`: a quebra simples continua quebra (enunciado: versos, linhas
+ * numeradas, referência embaixo do texto). Sem ela, vira espaço, como no Markdown.
+ */
+export function parseRichText(text: string, { lineBreaks = false }: { lineBreaks?: boolean } = {}): Block[] {
   const blocks: Block[] = [];
   let last = 0;
   const source = text.replace(/\r\n?/g, '\n');
   for (const m of source.matchAll(DISPLAY_MATH)) {
     const at = m.index ?? 0;
-    blocks.push(...textBlocks(source.slice(last, at)));
+    blocks.push(...textBlocks(source.slice(last, at), lineBreaks));
     blocks.push({ kind: 'math', tex: (m[1] ?? m[2]).trim() });
     last = at + m[0].length;
   }
-  blocks.push(...textBlocks(source.slice(last)));
+  blocks.push(...textBlocks(source.slice(last), lineBreaks));
   return blocks;
 }
 
 /** Texto puro da mensagem (para copiar ou ler em voz alta), sem marcação. */
 export function plainText(blocks: Block[]): string {
   const inline = (parts: Inline[]): string =>
-    parts.map((p) => (p.kind === 'text' || p.kind === 'code' ? p.text : p.kind === 'math' ? p.tex : inline(p.children))).join('');
+    parts.map((p) => (p.kind === 'text' || p.kind === 'code' ? p.text : p.kind === 'math' ? p.tex : p.kind === 'break' ? '\n' : inline(p.children))).join('');
   return blocks
     .map((b) => {
       if (b.kind === 'math') return b.tex;

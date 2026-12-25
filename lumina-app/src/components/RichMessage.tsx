@@ -24,6 +24,8 @@ function Inlines({ parts }: { parts: Inline[] }) {
         switch (p.kind) {
           case 'text':
             return <Fragment key={i}>{p.text}</Fragment>;
+          case 'break':
+            return <br key={i} />;
           case 'bold':
             return <strong key={i} className="font-semibold text-graphite"><Inlines parts={p.children} /></strong>;
           case 'italic':

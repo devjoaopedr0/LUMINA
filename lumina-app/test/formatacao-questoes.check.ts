@@ -35,6 +35,26 @@ assert.equal(stemPreview('Custa R$ 5,00 e R$ 6,00'), 'Custa R$ 5,00 e R$ 6,00');
 assert.equal(stemPreview('![](asset:y) Texto'), '[figura] Texto');
 assert.equal(stemPreview('a'.repeat(10), 5), 'aaaa…');
 
+// Versos: a quebra é do autor, mesmo com a linha seguinte em minúscula.
+const versos = 'I am a child of the Americas,\na light-skinned mestiza of the Caribbean,\nSpanish is in my flesh,\nripples from my tongue, lodges in my hips:\nthe language of garlic and mangoes,\nMORALES, Aurora. The Norton Anthology of Latino Literature. Nova York: Norton, 2011 (fragmento).';
+assert.equal(tidyStem(versos), versos);
+// Quebra do PDF antes de nome próprio.
+assert.equal(tidyStem('De que me servem as ondas do mar de\nCopacabana? Me deem chão liso.'), 'De que me servem as ondas do mar de Copacabana? Me deem chão liso.');
+// Linhas numeradas não se juntam.
+const numeradas = '01 As metáforas são símbolos e podem criar uma intensidade para\n02 prosperar e ampliar a perspectiva de cada um de nós nesta vida.';
+assert.equal(tidyStem(numeradas), numeradas);
+
+// No enunciado a quebra simples aparece; na conversa com a LuminIA, vira espaço.
+{
+  const { parseRichText, plainText } = await import('../src/lib/rich-text.ts');
+  const text = '**Título**\nverso um\nverso _dois\n\nComando com $x\n+1$';
+  assert.deepEqual(parseRichText('a\nb', { lineBreaks: true }), [{ kind: 'paragraph', children: [{ kind: 'text', text: 'a' }, { kind: 'break' }, { kind: 'text', text: 'b' }] }]);
+  assert.deepEqual(parseRichText('a\nb'), [{ kind: 'paragraph', children: [{ kind: 'text', text: 'a b' }] }]);
+  // Negrito que passa de uma linha continua negrito.
+  assert.deepEqual(parseRichText('**a\nb**', { lineBreaks: true }), [{ kind: 'paragraph', children: [{ kind: 'bold', children: [{ kind: 'text', text: 'a' }, { kind: 'break' }, { kind: 'text', text: 'b' }] }] }]);
+  assert.equal(plainText(parseRichText(text, { lineBreaks: true })), 'Título\nverso um\nverso _dois\n\nComando com x +1');
+}
+
 console.log('formatação das questões: ok');
 
 // Trilhas do cadastro: o que cada uma tem vem das provas com questões publicadas.
