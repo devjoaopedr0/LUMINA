@@ -252,3 +252,19 @@ O que ainda deu trabalho, além da lista acima:
 
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").
 - Professores parceiros (`PARTNER`): ficam para uma etapa seguinte.
+
+## Segundas fases discursivas (situação em 25/12/2026)
+
+Regra: só entra questão com resposta esperada **da própria banca**. Correção de cursinho não serve de gabarito.
+
+| Banca | Resposta esperada oficial | Situação |
+|---|---|---|
+| Unicamp | Provas comentadas de 2020 a 2026 e "Respostas esperadas" de 2027 (comvest.unicamp.br, `vest2027/F2/resp_esperadas`) | 2026 em rascunho: 50 questões, 100 itens. 2020–2025 e 2027 reunidas, por cadastrar |
+| UERJ | Padrões de resposta por matéria: 2020, 2024, 2025, 2026 e 2027 (vestibular.uerj.br). De 2021 a 2023 a prova foi única | Reunidas, por cadastrar |
+| Fuvest | Respostas ou abordagens esperadas de 2023 a 2027. De 2020 a 2022 não achadas | Reunidas, por cadastrar. O arquivo de 2027 veio de cópia: conferir com fuvest.br |
+| Unesp, ITA e IME | Não achadas (só correções de cursinhos) | Não cadastrar sem fonte oficial |
+
+- **Formato:** cada questão é `COMPOSITE`, com o texto-base na questão-mãe e um subitem `DISCURSIVE` por item (a, b), com a resposta esperada em `answerData.expected`. As figuras ficam na questão-mãe, inclusive as da resposta.
+- **Questões comuns:** no 2º dia da Unicamp 2026 os cadernos repetem questões. Elas foram cadastradas uma vez, no caderno de Biológicas; o de Exatas tem só as próprias (7 a 13) e o de Humanas também (4 a 18).
+- **Correções sobre o texto da Comvest (2026), conferidas pela conta ou pela figura da própria resposta:** Biológicas 6b, produto no lugar de soma dos logaritmos; Exatas 13b, ângulo de 30° na interface 2 (o texto dizia 60°); unidades e erros de digitação evidentes. A fórmula que falta no enunciado de Exatas 8b veio do caderno original. Em Biológicas 2b, a palavra que falta na resposta oficial está marcada com [...].
+- **Antes de publicar:** o app no ar precisa ter o código da discursiva (texto-base no subitem, resposta formatada, figura da resposta fora do enunciado).
