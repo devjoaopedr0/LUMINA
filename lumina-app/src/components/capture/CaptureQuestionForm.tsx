@@ -18,7 +18,7 @@ const blankAlternatives = (n: number): AlternativeForm[] => Array.from({ length:
 
 /** Prévia do enunciado: figuras já enviadas (asset:ID) ou ainda no aparelho (figura:N). */
 function StemPreview({ stem, questionId, assets = [], localImages = {} }: { stem: string; questionId?: string; assets?: QuestionAsset[]; localImages?: Record<string, string> }) {
-  const blocks = useMemo(() => parseRichText(stem), [stem]);
+  const blocks = useMemo(() => parseRichText(stem, { lineBreaks: true }), [stem]);
   const byId = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
   return (
     <div className="text-[15px] leading-relaxed text-graphite">

@@ -45,7 +45,7 @@ const RICH_ALTERNATIVE = /!\[|\$|\*\*|`|(?<!\w)_\S/;
  * imagem (`![…](asset:ID)`) ou com fórmula é desenhada como o enunciado.
  */
 export function AlternativeText({ questionId, text, className = 'text-sm leading-relaxed' }: { questionId: string; text: string; className?: string }) {
-  const blocks = useMemo(() => (RICH_ALTERNATIVE.test(text) ? parseRichText(text) : null), [text]);
+  const blocks = useMemo(() => (RICH_ALTERNATIVE.test(text) ? parseRichText(text, { lineBreaks: true }) : null), [text]);
   if (!blocks) return <span className={className}>{text}</span>;
   const resolveImage = (src: string, alt: string) =>
     src.startsWith('asset:') ? (
@@ -62,7 +62,7 @@ export function AlternativeText({ questionId, text, className = 'text-sm leading
 
 /** Resposta esperada, critérios e comentário: o mesmo Markdown do enunciado (fórmula, tabela, imagem). */
 export function AnswerText({ questionId, text, className = '' }: { questionId: string; text: string; className?: string }) {
-  const blocks = useMemo(() => parseRichText(text), [text]);
+  const blocks = useMemo(() => parseRichText(text, { lineBreaks: true }), [text]);
   const resolveImage = (src: string, alt: string) =>
     src.startsWith('asset:') ? (
       <AssetImage path={`/questions/${questionId}/assets/${src.slice(6)}`} alt={alt} />
@@ -112,7 +112,7 @@ export function QuestionStem({
   className?: string;
 }) {
   // As questões antigas vieram do PDF em bloco único: arruma só na exibição.
-  const blocks = useMemo(() => parseRichText(tidyStem(stem)), [stem]);
+  const blocks = useMemo(() => parseRichText(tidyStem(stem), { lineBreaks: true }), [stem]);
   const altKey = alternatives.map((a) => a.text).join('\u0000');
   const cited = useMemo(
     () => new Set([...blocks.flatMap((b) => (b.kind === 'image' && b.src.startsWith('asset:') ? [b.src.slice(6)] : [])), ...citedAssets(altKey.split('\u0000'))]),

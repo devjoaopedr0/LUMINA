@@ -248,6 +248,15 @@ O que ainda deu trabalho, além da lista acima:
 - **Hífen no fim da linha:** no PDF ele vem como U+FFFE e sumia de palavras compostas ("bemestar"). Foram corrigidas 32 questões já publicadas de UECE, Unicamp, Unesp e ITA.
 - **`R$` antes de fórmula:** o app lê como dinheiro. Escrever `$\frac{R\sqrt{2}}{2}$`, com o R dentro da fórmula.
 
+## ENEM 2026 (25/12/2026)
+
+- **Fonte:** Inep, Caderno 1 Azul (1º dia) e Caderno 7 Azul (2º dia), com os gabaritos dos mesmos cadernos. São 90 questões por dia, mais as 5 de espanhol em caderno separado, como nos outros anos.
+- **Resultado:** 184 publicadas. A 159 (Matemática) foi anulada pelo Inep e ficou em rascunho.
+- **Leitura:** pelo texto do próprio PDF, sem IA; cada questão foi comparada com a página. Fórmulas, índices e letras gregas foram refeitos, porque o PDF usa fontes de símbolo que o texto perde.
+- **Figuras:** 79 imagens, 15 delas em alternativas (97, 172 e 180). Os quadros de dados viraram tabela.
+- **Textos compartilhados:** as questões 9 a 13 e 46 a 50 levam o texto-base com as linhas numeradas, porque os enunciados citam as linhas.
+- **Quebra de linha na tela:** o app juntava as linhas de cada parágrafo, então poemas e linhas numeradas de todo o banco apareciam corridos (cerca de 1.800 questões com versos e 1.360 com linhas numeradas). O texto no banco estava certo; a correção foi só na exibição do enunciado.
+
 ## Pendente
 
 - Teste no navegador da geração de questões ("Gerar com a LuminIA").
@@ -268,4 +277,4 @@ Regra: só entra questão com resposta esperada **da própria banca**. Correçã
 - **Questões comuns:** no 2º dia da Unicamp 2026 os cadernos repetem questões. Elas foram cadastradas uma vez, no caderno de Biológicas; o de Exatas tem só as próprias (7 a 13) e o de Humanas também (4 a 18). Em 2027 é igual: Exatas tem 7 a 13, e Humanas, 3, 4 e 6 a 18 (a 5 de Humanas é a 3 de Biológicas).
 - **Correções sobre o texto da Comvest (2026), conferidas pela conta ou pela figura da própria resposta:** Biológicas 6b, produto no lugar de soma dos logaritmos; Exatas 13b, ângulo de 30° na interface 2 (o texto dizia 60°); unidades e erros de digitação evidentes. A fórmula que falta no enunciado de Exatas 8b veio do caderno original. Em Biológicas 2b, a palavra que falta na resposta oficial está marcada com [...].
 - **Correções sobre o texto da Comvest (2027), conferidas do mesmo jeito:** Biológicas 5a, cm² (o texto dizia cm³); 5b, 15/8 (dizia 15/9); 12a, 25,8% (dizia 26,8%); Exatas 13a, a massa convertida é a inicial menos a final (a conta estava com o sinal trocado; o resultado é o mesmo). As marcas de pontuação "(1,0)" saíram das respostas, e erros de digitação evidentes foram corrigidos.
-- **Publicação:** o código da discursiva está no ar desde 25/12 (PR #86). Depois de publicar, as 100 questões passaram pela visão do aluno: nenhuma mostra a resposta esperada nem a figura dela antes da hora. No subitem aberto sozinho (caderno de erros e revisão), a figura da resposta aparecia junto do texto-base; a correção tira de lá as imagens da resposta e as dos outros itens.
+- **Publicação:** o código da discursiva está no ar desde 25/12 (PR #86). Depois de publicar, as 100 questões passaram pela visão do aluno: nenhuma mostra a resposta esperada nem a figura dela antes da hora. No subitem aberto sozinho (caderno de erros e revisão), a figura da resposta aparecia junto do texto-base; a correção (PR #87, no ar em 25/12) tira de lá as imagens da resposta e as dos outros itens.
