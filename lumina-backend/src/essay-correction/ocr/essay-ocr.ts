@@ -42,6 +42,7 @@ Transcreva EXATAMENTE o que está escrito, linha por linha, preservando:
 - erros de ortografia, acentuação, concordância e pontuação (NÃO corrija nada);
 - palavras riscadas NÃO entram; palavras inseridas acima da linha entram no lugar indicado;
 - hífen de translineação no fim da linha.
+A folha oficial tem 30 linhas, mas a página pode ter mais. Transcreva TODAS as linhas escritas, até a última; não pare na linha 30.
 Quando não conseguir ler uma palavra, escreva [ilegível] no lugar dela — nunca invente.
 Indique se a linha começa um parágrafo (recuo no início).
 O título (se houver, acima da linha 1 ou na linha 1 separado do texto) vai em "titulo", não nas linhas.
@@ -54,6 +55,9 @@ const PROMPT = `Formato:
  "confianca": 0.0,
  "observacoes": "problemas da foto, se houver (borrão, sombra, corte)"}
 "confianca" é sua estimativa (0 a 1) de que a transcrição está fiel. Linhas em branco não entram.`;
+
+/** A folha oficial tem 30 linhas; texto digitado ou letra miúda pode ter mais. */
+export const MAX_LINES_PER_PAGE = 60;
 
 const ILLEGIBLE = /\[ileg[ií]vel\]/gi;
 
@@ -91,9 +95,12 @@ export function parseTranscription(raw: unknown, model: string, pageOffset = 0, 
         illegibleWords: (text.match(ILLEGIBLE) ?? []).length,
       };
     })
-    .filter((line) => line.text.length > 0)
-    .slice(0, 40);
+    .filter((line) => line.text.length > 0);
   const warnings: string[] = [];
+  if (lines.length > MAX_LINES_PER_PAGE) {
+    warnings.push(`A página tem ${lines.length} linhas e só as ${MAX_LINES_PER_PAGE} primeiras foram lidas. Complete o texto antes de enviar para correção.`);
+    lines.length = MAX_LINES_PER_PAGE;
+  }
   const notes = String(data.observacoes ?? '').trim();
   if (notes) warnings.push(notes.slice(0, 300));
   const modelConfidence = Math.min(1, Math.max(0, Number(data.confianca) || 0));
@@ -133,7 +140,8 @@ export async function transcribeEssayPages(vision: VisionGenerate, pages: string
       }
     }
     if (!parsed) throw new Error(`Não foi possível ler a página ${index + 1}: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
-    offset += 30;
+    // Página com mais de 30 linhas: a seguinte continua depois da última.
+    offset += Math.max(30, parsed.lines.length);
     parts.push(parsed);
   }
 
@@ -144,6 +152,8 @@ export async function transcribeEssayPages(vision: VisionGenerate, pages: string
   const modelConfidence = parts.reduce((s, p) => s + p.modelConfidence, 0) / parts.length;
   const warnings = parts.flatMap((p) => p.warnings);
   if (parts.some((p) => !p.legible)) warnings.push('O modelo indicou que a foto está ilegível em parte. Refaça a foto com mais luz e sem sombra.');
+  // Leitura que parou antes do fim (ou foto cortada) quase sempre termina no meio de uma frase.
+  if (text && !/[.!?…]["”'’)\]]*$/.test(text)) warnings.push('O texto lido termina no meio de uma frase. Confira se o final da redação apareceu na foto e complete o que faltar.');
   if (illegibleWords) warnings.push(`${illegibleWords} palavra(s) não puderam ser lidas e estão marcadas como [ilegível]. Corrija-as antes de enviar para correção.`);
   return {
     title: parts[0]?.title ?? null,

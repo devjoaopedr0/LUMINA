@@ -118,7 +118,7 @@ export function EssayCorrectionView({ correction, onRetry, retrying }: { correct
                 </div>
                 {c.level ? <p className="mt-3 text-sm italic text-graphite-500">{c.score % 40 === 0 ? 'Nível da cartilha' : `Entre os níveis ${Math.floor(c.score / 40) * 40} e ${Math.ceil(c.score / 40) * 40} (média dos avaliadores) — nível garantido`}: “{c.level}”</p> : null}
                 {c.justification ? <p className="mt-2 text-sm text-graphite-700">{c.justification}</p> : null}
-                {c.levelExplanation ? <p className="mt-2 text-sm text-graphite-600"><span className="font-semibold">Por que este nível: </span>{c.levelExplanation}</p> : null}
+                {c.levelExplanation && c.levelExplanation !== c.justification ? <p className="mt-2 text-sm text-graphite-600"><span className="font-semibold">Por que este nível: </span>{c.levelExplanation}</p> : null}
                 {c.strengths?.length ? (
                   <div className="mt-2 text-sm text-graphite-700">
                     <p className="font-semibold text-emerald-700">Pontos fortes</p>
