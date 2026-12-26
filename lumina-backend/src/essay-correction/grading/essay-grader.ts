@@ -793,7 +793,8 @@ export class EssayGrader {
         level: levelText(gradeById.get(id), score),
         justification: lead.run.competencies[id].justification,
         strengths: lead.run.competencies[id].strengths,
-        problems: lead.run.competencies[id].problems,
+        // Se o avaliador escolhido não citou nenhum problema, vale o que o outro citou.
+        problems: score < 200 ? ([lead, ...used].map((c) => c.run.competencies[id].problems).find((p) => p.length) ?? []) : [],
         levelExplanation: lead.run.competencies[id].levelExplanation,
         evidence: dedupeQuotes(used.flatMap((c) => c.run.competencies[id].evidence)).slice(0, 3),
         citations: (refs.length ? refs : [`${id.toLowerCase()}-niveis`]).map((ref) => ({ id: ref, ...(prepared.chunkInfo.get(ref) ?? { title: ref, citation: '' }) })),

@@ -543,6 +543,14 @@ describe('Corretor por competência', () => {
     expect(result).toMatchObject({ total: 0, method: 'regra', annulment: { code: 'TEXTO_INSUFICIENTE' } });
   });
 
+  it('mostra o problema citado só pelo segundo avaliador', async () => {
+    const { result } = await grade((c, e) => {
+      const answer = JSON.parse(competencyAnswer(c, c === 'C4' ? 160 : 200));
+      return JSON.stringify({ ...answer, problemas: c === 'C4' && e === 2 ? ['conectivo repetido'] : [] });
+    });
+    expect(result.competencies.find((c) => c.competency === 'C4')).toMatchObject({ score: 160, problems: ['conectivo repetido'] });
+  });
+
   it('JSON quebrado tenta de novo; sem provedor e sem modelo treinado, falha com mensagem clara', async () => {
     const broken = new Set<string>();
     const retried = await grade((c, e) => {
