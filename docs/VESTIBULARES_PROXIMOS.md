@@ -12,7 +12,7 @@ Lista de prioridade para o que entra depois na Lumina. Atualizada em 25/12/2026,
 | UECE | Sim (1ª fase, 2020.1 a 2027.1; 2ª fase objetiva, 2020.1 a 2026.2) | Não | Não |
 | ITA | Sim (1ª fase, 2020 a 2026) | Não | Não |
 | IME | Sim (1ª fase, 2020 a 2025) | Não | Não |
-| Unicamp | Sim (1ª fase, 2020 a 2027; 2ª fase, 2024 a 2027) | Sim (1ª e 2ª fase) | Não |
+| Unicamp | Sim (1ª fase, 2020 a 2027; 2ª fase, 2023 a 2027) | Sim (1ª e 2ª fase) | Não |
 | Unesp | Sim (1ª fase, 2020 a 2027) | Sim (1ª e 2ª fase) | Não |
 
 Essas são as opções da escolha de trilha no cadastro (`lumina-app/src/lib/study-tracks.ts`), mais "Outro vestibular ou concurso" com o nome digitado. Quem escolhe Outro vê que as questões dessa prova ainda não estão no banco.
@@ -88,7 +88,7 @@ Antes de publicar qualquer banca nova, falta a decisão do usuário sobre direit
 
 | Prova | Por quê | O que falta |
 |---|---|---|
-| **Unicamp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027; 2ª fase de 2024 a 2027 publicada; 2023 em rascunho | Publicar 2023 e cadastrar 2020 a 2022 (respostas oficiais já reunidas) |
+| **Unicamp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027; 2ª fase de 2023 a 2027 publicada; 2022 em rascunho | Publicar 2022 e cadastrar 2020 e 2021 (respostas oficiais já reunidas) |
 | **Unesp, 2ª fase** | Já temos a 1ª fase de 2020 a 2027 | Resposta esperada oficial não encontrada |
 | **Uerj, Exame Discursivo** | Já tem calendário e o Exame de Qualificação | Cadastrar 2020 e 2024 a 2027 (padrões de resposta já reunidos) |
 | **Fuvest 2ª fase** | Já temos a 1ª | Cadastrar 2023 a 2027 (respostas oficiais já reunidas) |
@@ -149,10 +149,10 @@ Publicadas por ano. "Fora" são as anuladas pela banca e as que ela aceitou com 
 | ITA, 1ª fase | 2020: 67 · 2021: 68 · 2022: 66 · 2023: 58 · 2024: 59 · 2025: 46 · 2026: 47 | 15 |
 | IME, 1ª fase | 2020: 40 · 2021: 38 · 2022: 38 · 2023: 39 · 2024: 40 · 2025: 39 | 6 |
 | UNICAMP, 1ª fase | 2020: 90 · 2021: 143 (dois dias, provas diferentes) · 2022: 71 · 2023: 71 · 2024: 72 · 2025: 71 · 2026: 72 · 2027: 72 | 4 |
-| UNICAMP, 2ª fase (discursiva) | 2024: 55 · 2025: 55 · 2026: 50 · 2027: 50 | 0 |
+| UNICAMP, 2ª fase (discursiva) | 2023: 52 · 2024: 55 · 2025: 55 · 2026: 50 · 2027: 50 | 0 |
 | UNESP, 1ª fase | 2020: 90 · 2021: 180 · 2022: 180 · 2023: 90 · 2024: 180 · 2025: 180 · 2026: 180 · 2027: 90 | 0 |
 
-Total no banco: 11.311 questões oficiais publicadas.
+Total no banco: 11.363 questões oficiais publicadas.
 
 Limpeza feita em 17 e 18/12: as entradas de teste DEBUG12, PROBE, PROBE12, VALID e VALID11 foram apagadas; "FUVEST 2027" virou "FUVEST" (ano 2027); e as três questões de teste ("7 x 8" e as de ENEM 2022 e 2023) saíram do banco.
 
