@@ -358,6 +358,20 @@ Calculada com as respostas do v6 já guardadas e a calibração em produção, c
 - **Na tela:** a nota aparece como "Nota estimada", com a faixa provável de ±160 pontos (`lumina-app/src/lib/essay-estimate.ts`). A "Confiança" em % saiu da tela, porque era um valor fixo por método (só reduzido por foto mal lida), não uma medida de acerto.
 - **Limites:** amostra pequena, notas humanas não oficiais e um avaliador por redação (a produção usa dois). Ao mudar o prompt, o modelo ou a calibração, meça de novo e ajuste a faixa.
 
+### Leitura de letra manuscrita (26/12/2026)
+
+Medida em 7 folhas reais dos manuais de correção do Inep (Enem 2018), contra transcrição feita à mão. O `gemini-3.5-flash-lite` erra cerca de 4% das palavras (de 0% a 21% por folha), com variação entre leituras da mesma folha.
+
+Erros que todos os modelos testados cometem, e o que o código faz:
+
+- **Palavra riscada entra no texto.** `lumina-app/src/lib/strikethrough.ts` acha o risco na folha digitalizada e apaga o trecho antes do envio. A prévia mostra o recorte de cada trecho, e o aluno toca para manter o que vale. Se a palavra certa foi escrita acima da riscada, só a riscada some; escrita em cima do próprio risco, ainda some junto, e o aluno precisa tocar em manter. Resultado da versão final em 62 folhas escaneadas (manuais do Inep e 7 redações do Enem 2012): 27 marcações, 26 riscos reais e 1 palavra válida, sublinhada pelo manual. Em 15 fotos simuladas a partir de 5 folhas (perspectiva, sombra, desfoque, papel curvo): 27 marcações, 25 reais e 2 da mesma palavra válida. Todas essas folhas serviram para o ajuste, então o número não é uma prova independente. Falta testar foto real de celular. Papel muito curvo desliga a detecção, porque a própria pauta parece risco. Três folhas com caixas coloridas do manual ficaram fora da conta. Riscos curtos ou muito inclinados escapam, de propósito: apagar palavra válida é pior. Sem pauta visível, não mexe em nada.
+  - **Palavra curta (27/12):** em "que" ou "com", o risco é curto demais para a regra do comprimento. Ele conta quando há traço contínuo em várias alturas da palavra (1,7 grossura de caneta ou mais), o que uma barra de letra não faz. Numa folha enviada pelo usuário, o detector passou de 3 para as 6 palavras riscadas. Nas 82 folhas e fotos já usadas, achou mais uma rasura verdadeira, não perdeu nenhuma e não marcou palavra válida nova. O corte foi escolhido nessas mesmas folhas, então falta uma medida independente. Um traço simples e fino sobre palavra curta ainda pode passar.
+- **Traço simples ou rasura.** A folha do Enem manda riscar a palavra errada "com um traço simples". Quando é só isso, o trecho sai da leitura e a prévia mostra uma linha discreta, com "Conferir". Mais de um traço, rabisco ou borrão é rasura: a prévia avisa e mostra cada trecho. A separação usa a altura coberta pelo risco comparada à grossura da caneta (`MAX_SINGLE_STROKE`); traço único muito grosso ou repassado fica no limite. A rasura não muda a nota.
+- **Folha em letra de forma lida sem nenhum acento.** `accentsDropped` percebe e relê uma vez. Se continuar sem acentos, avisa o aluno.
+- **Erro de ortografia "consertado" ("porén" vira "porém").** Não há correção segura por código: só a imagem diz o que o aluno escreveu. Continua valendo a conferência do aluno.
+
+Testado e descartado: instrução mais rígida, resposta em dois campos (cópia fiel e versão corrigida), imagem ampliada 2x e segunda leitura com o mesmo modelo (revela 28% dos erros). Comparar com o `gemini-4-helium` revela 75% dos erros, e ele sozinho mantém 28 de 41 erros do aluno (o atual, 12 a 15), mas a cota gratuita dele é de 20 leituras por dia.
+
 ### Segunda rodada (13/11/2026, mesmo modelo, sem cache)
 
 Mesmas 30 redações de teste, chamadas novas. O v4 fechou as 30; o v2 fechou 17 antes de a cota diária do Gemini acabar (110 chamadas). Nota bruta, sem calibração:
