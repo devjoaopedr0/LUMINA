@@ -2,6 +2,7 @@ import { AlertTriangle, BookOpen, CheckCircle2, Loader2, RefreshCw, Sparkles } f
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import type { EssayCorrection } from '@/lib/api';
+import { essayScoreRange } from '@/lib/essay-estimate';
 
 const NAMES: Record<string, string> = {
   C1: 'Domínio da escrita formal',
@@ -58,6 +59,8 @@ export function EssayCorrectionView({ correction, onRetry, retrying }: { correct
   if (correction.status !== 'COMPLETED') return null;
 
   const total = correction.totalScore ?? 0;
+  // A margem foi medida na correção por IA; nota zero por regra e modelo estatístico ficam sem faixa.
+  const range = !correction.annulment && (correction.method === 'dois-avaliadores' || correction.method === 'tres-avaliadores') ? essayScoreRange(total) : null;
   const methodText =
     correction.method === 'tres-avaliadores'
       ? `Os dois primeiros avaliadores ficaram ${correction.discrepancy?.maxCompetency ?? 0} pontos distantes numa competência e ${correction.discrepancy?.total ?? 0} no total — além do limite do Inep (80 por competência, 100 no total). Um terceiro reavaliou ${correction.discrepancy?.competencies?.length ? correction.discrepancy.competencies.join(', ') : 'as competências divergentes'}, e em cada uma a nota é a média das duas avaliações mais próximas.`
@@ -76,13 +79,16 @@ export function EssayCorrectionView({ correction, onRetry, retrying }: { correct
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold text-primary-700"><Sparkles size={16} />Correção da LuminIA</p>
-            <h2 id="correction-title" className="mt-2 text-4xl font-bold">
-              {total}
-              <span className="text-lg font-medium text-graphite-400"> / 1000</span>
+            <h2 id="correction-title" className="mt-2">
+              <span className="block text-sm font-semibold text-graphite-500">Nota estimada</span>
+              <span className="text-4xl font-bold">
+                {total}
+                <span className="text-lg font-medium text-graphite-400"> / 1000</span>
+              </span>
             </h2>
+            {range ? <p className="mt-1 text-sm font-semibold text-graphite-700">Faixa provável: {range.min} a {range.max}</p> : null}
           </div>
           <div className="text-right text-xs text-graphite-500">
-            <p>Confiança: {Math.round((correction.confidence ?? 0) * 100)}%</p>
             {correction.analysis ? (
               <p>
                 {correction.analysis.paragraphs} parágrafos · {correction.analysis.words} palavras · {correction.analysis.lines} linhas
@@ -91,6 +97,11 @@ export function EssayCorrectionView({ correction, onRetry, retrying }: { correct
             ) : null}
           </div>
         </div>
+        {range ? (
+          <p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm text-graphite-700">
+            A nota é uma estimativa da IA, não a nota do Enem. Em nossos testes, 3 de cada 4 redações receberam de um corretor humano uma nota dentro desta faixa. Use os comentários de cada competência para saber o que melhorar.
+          </p>
+        ) : null}
         <p className="mt-3 text-sm text-graphite-500">{methodText}</p>
         {correction.annulment ? (
           <div className="mt-4 rounded-xl bg-red-50 p-4 text-red-800">
