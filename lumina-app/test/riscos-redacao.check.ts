@@ -51,6 +51,29 @@ assert.ok(dark(crop, 0, 0, crop.width - 1, crop.height - 1) > 0, 'o recorte most
 assert.ok(sameStrike(found[0], { ...found[0], x0: found[0].x0 + 3, y1: found[0].y1 + 1 }));
 assert.ok(!sameStrike(found[0], { ...found[0], x0: 370, x1: 460 }));
 
+// Palavra certa escrita por cima da riscada: só a riscada some.
+const fixed = sheet();
+const mid = 4 * PITCH;
+for (let i = 0; i < 10; i++) {
+  fixed.rect(240 + i * 9, mid - 12, 240 + i * 9 + 2, mid - 3);
+  fixed.rect(240 + i * 9, mid - 26, 240 + i * 9 + 4, mid - 18);
+}
+fixed.rect(238, mid - 9, 326, mid - 7);
+const under = findStrikethroughs(fixed.img);
+assert.equal(under.length, 1);
+const kept = eraseStrikethroughs(fixed.img, under);
+assert.equal(dark(kept, 238, mid - 26, 330, mid - 18), dark(fixed.img, 238, mid - 26, 330, mid - 18), 'a palavra de cima fica');
+assert.equal(dark(kept, 238, mid - 12, 328, mid - 3), 0, 'a riscada some');
+
+// Letras emendadas pelo desfoque: o trecho entre elas é cinza, não é risco.
+const blurred = sheet();
+blurred.word(3, 240, 10);
+for (let y = 3 * PITCH - 12; y <= 3 * PITCH - 9; y++) for (let x = 238; x <= 326; x++) {
+  const i = (y * W + x) * 4;
+  if (blurred.img.data[i] > 100) blurred.img.data.set([110, 110, 110, 255], i);
+}
+assert.deepEqual(findStrikethroughs(blurred.img), []);
+
 // Sem pauta reconhecida, não mexe em nada.
 const plain = sheet(false);
 plain.word(3, 240, 10);

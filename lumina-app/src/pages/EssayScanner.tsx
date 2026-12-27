@@ -156,7 +156,12 @@ export function EssayScanner() {
 
   const scanned = useMemo(() => (flat ? enhanceDocument(flat, mode) : null), [flat, mode]);
   // A IA lê a palavra riscada como se valesse; por isso ela sai da imagem antes do envio.
-  const strikes = useMemo(() => (scanned ? findStrikethroughs(scanned).map((box) => ({ box, url: rasterToCanvas(cropStrike(scanned, box)).toDataURL() })) : []), [scanned]);
+  // Sempre na imagem realçada, qualquer que seja o filtro escolhido para o envio.
+  const strikes = useMemo(() => {
+    if (!flat) return [];
+    const image = enhanceDocument(flat, 'color');
+    return findStrikethroughs(image).map((box) => ({ box, url: rasterToCanvas(cropStrike(image, box)).toDataURL() }));
+  }, [flat]);
   const erased = useMemo(() => strikes.map((s) => s.box).filter((box) => !kept.some((k) => sameStrike(k, box))), [strikes, kept]);
   const enhanced = useMemo(() => (scanned && erased.length ? eraseStrikethroughs(scanned, erased) : scanned), [scanned, erased]);
   const enhancedUrl = useMemo(() => (enhanced ? rasterToCanvas(enhanced).toDataURL('image/jpeg', 0.85) : ''), [enhanced]);
