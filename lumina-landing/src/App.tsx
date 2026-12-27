@@ -1,36 +1,31 @@
+import { MotionConfig } from "framer-motion";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/sections/Hero";
-import { Problem } from "@/components/sections/Problem";
-import { Solution } from "@/components/sections/Solution";
-import { HowItWorks } from "@/components/sections/HowItWorks";
-import { Features } from "@/components/sections/Features";
-import { LuminiaSpotlight } from "@/components/sections/LuminiaSpotlight";
+import { Bento } from "@/components/sections/Bento";
+import { AppTour } from "@/components/sections/AppTour";
 import { Audience } from "@/components/sections/Audience";
-import { TrialCta } from "@/components/sections/TrialCta";
-import { Testimonials } from "@/components/sections/Testimonials";
+import { Offer } from "@/components/sections/Offer";
+import { HowItWorks } from "@/components/sections/HowItWorks";
 import { Faq } from "@/components/sections/Faq";
 import { FinalCta } from "@/components/sections/FinalCta";
 
 function App() {
   return (
-    <div className="min-h-screen bg-surface">
+    <MotionConfig reducedMotion="user">
       <Navbar />
       <main>
         <Hero />
-        <Problem />
-        <Solution />
-        <HowItWorks />
-        <Features />
-        <LuminiaSpotlight />
+        <Bento />
+        <AppTour />
         <Audience />
-        <TrialCta />
-        <Testimonials />
+        <Offer />
+        <HowItWorks />
         <Faq />
         <FinalCta />
       </main>
       <Footer />
-    </div>
+    </MotionConfig>
   );
 }
 

@@ -1,71 +1,34 @@
-import { GraduationCap, Presentation, Building2, ArrowRight } from "lucide-react";
+import { Building2, Check, GraduationCap, Presentation } from "lucide-react";
 import { Reveal } from "@/components/ui/Reveal";
-import { Card } from "@/components/ui/Card";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 
 const AUDIENCES = [
-  {
-    icon: GraduationCap,
-    title: "Aluno",
-    description: "Vestibulandos e estudantes independentes que querem parar de estudar no escuro.",
-    benefits: [
-      "Plano de estudos personalizado pela LuminIA",
-      "Banco de questões e simulados ilimitados no plano completo",
-      "Visão clara da própria evolução",
-    ],
-  },
-  {
-    icon: Presentation,
-    title: "Professor",
-    description: "Professores particulares e de cursinho que aplicam simulados e acompanham turmas.",
-    benefits: [
-      "Aplicação e correção de simulados em escala",
-      "Scanner de gabaritos com resultado automático",
-      "Dashboard de desempenho por turma e por aluno",
-    ],
-  },
-  {
-    icon: Building2,
-    title: "Instituição",
-    description: "Cursinhos e escolas que querem licenciar a plataforma para toda a base de alunos.",
-    benefits: [
-      "Painel administrativo com indicadores estratégicos",
-      "Licenciamento simples para toda a instituição",
-      "Dados de coorte por turma e por período",
-    ],
-  },
+  { icon: GraduationCap, title: "Para quem estuda", items: ["Cronograma e próximo passo do dia", "Questões, simulados e redação", "LuminIA para tirar dúvidas"] },
+  { icon: Presentation, title: "Para quem ensina", items: ["Gestão de turmas sem custo", "Cartão-resposta corrigido por foto", "Desempenho por turma e por aluno"] },
+  { icon: Building2, title: "Para escolas e cursinhos", items: ["Uma licença para todos os alunos", "Premium estendido à base", "Acompanhamento da coordenação"] },
 ];
 
 export function Audience() {
   return (
-    <section id="publico" className="bg-surface-card py-24 md:py-32">
+    <section id="publico" className="scroll-mt-18 bg-white pt-20 md:pt-28">
       <div className="container-lumina">
-        <SectionHeading
-          kicker="Feito para cada perfil"
-          title="Não importa seu papel na aprovação. A Lumina se adapta a você"
-          subtitle="Um único ecossistema, pensado pra quem estuda, pra quem ensina e pra quem gerencia a preparação de centenas de alunos."
-        />
-
-        <div className="mt-16 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {AUDIENCES.map((audience, i) => (
-            <Reveal key={audience.title} delay={i * 0.1}>
-              <Card className="h-full border-surface-line bg-white">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-graphite text-primary">
-                  <audience.icon className="h-6 w-6" />
-                </span>
-                <h3 className="mt-5 text-xl font-semibold text-graphite">{audience.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-graphite-500">
-                  {audience.description}
-                </p>
-                <ul className="mt-5 flex flex-col gap-2.5 border-t border-surface-line pt-5">
-                  {audience.benefits.map((benefit) => (
-                    <li key={benefit} className="flex items-start gap-2 text-sm text-graphite-700">
-                      <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-600" />
-                      <span>{benefit}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+        <Reveal>
+          <h2 className="mx-auto max-w-3xl text-center text-4xl leading-[1.05] font-medium text-ink md:text-6xl">
+            Quem estuda, quem ensina, <span className="text-primary-700">quem coordena.</span>
+          </h2>
+        </Reveal>
+        <div className="mt-12 grid gap-10 md:mt-16 md:grid-cols-3 md:gap-0 md:divide-x md:divide-surface-line">
+          {AUDIENCES.map((a) => (
+            <Reveal key={a.title} className="md:px-8 md:first:pl-0 md:last:pr-0">
+              <a.icon className="h-8 w-8 text-primary-700" />
+              <h3 className="mt-5 text-2xl font-medium text-ink">{a.title}</h3>
+              <ul className="mt-4 grid gap-3">
+                {a.items.map((item) => (
+                  <li key={item} className="flex gap-2.5 text-base text-graphite-700">
+                    <Check className="mt-1 h-4 w-4 shrink-0 text-primary-700" strokeWidth={3} />
+                    {item}
+                  </li>
+                ))}
+              </ul>
             </Reveal>
           ))}
         </div>

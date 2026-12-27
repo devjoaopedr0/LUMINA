@@ -11,10 +11,10 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
   {
     title: "Produto",
     links: [
-      { label: "Solução", href: "#solucao" },
+      { label: "Recursos", href: "#funcionalidades" },
+      { label: "Por dentro do app", href: "#por-dentro" },
       { label: "Como funciona", href: "#como-funciona" },
-      { label: "Funcionalidades", href: "#funcionalidades" },
-      { label: "LuminIA", href: "#luminia" },
+      { label: "Teste grátis", href: "#teste-gratis" },
     ],
   },
   {
@@ -43,13 +43,13 @@ const SOCIAL: Array<{ label: string; href: string; Icon: ComponentType<{ classNa
 
 export function Footer() {
   return (
-    <footer className="border-t border-surface-line bg-white pt-16">
+    <footer className="border-t border-white/10 bg-ink pt-14">
       <div className="container-lumina">
         <div className="grid grid-cols-2 gap-10 pb-12 md:grid-cols-5">
           <div className="col-span-2">
-            <Logo />
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-graphite-500">
-              A plataforma inteligente que acompanha toda a jornada de aprendizagem.
+            <Logo dark />
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/70">
+              Cronograma, questões, redação e IA para o Enem e os vestibulares.
             </p>
             {SOCIAL.length > 0 && (
               <div className="mt-5 flex items-center gap-3">
@@ -59,7 +59,7 @@ export function Footer() {
                     href={href}
                     aria-label={label}
                     {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-surface-line text-graphite-500 transition-colors hover:border-graphite/30 hover:text-graphite"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/70 transition-colors hover:border-white/50 hover:text-white"
                   >
                     <Icon className="h-4 w-4" />
                   </a>
@@ -70,11 +70,11 @@ export function Footer() {
 
           {COLUMNS.map((col) => (
             <div key={col.title}>
-              <h4 className="text-sm font-semibold text-graphite">{col.title}</h4>
+              <h4 className="text-sm font-semibold text-white">{col.title}</h4>
               <ul className="mt-4 flex flex-col gap-3">
                 {col.links.map((link) => (
                   <li key={link.label}>
-                    <a href={link.href} className="text-sm text-graphite-500 transition-colors hover:text-graphite">
+                    <a href={link.href} className="text-sm text-white/70 transition-colors hover:text-white">
                       {link.label}
                     </a>
                   </li>
@@ -84,7 +84,7 @@ export function Footer() {
           ))}
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-surface-line py-6 text-xs text-graphite-400 md:flex-row">
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 py-6 text-xs text-white/60 md:flex-row">
           <p>© {new Date().getFullYear()} Lumina. Todos os direitos reservados.</p>
           <p>Feito para quem quer estudar com direção.</p>
         </div>

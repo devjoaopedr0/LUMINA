@@ -1,6 +1,5 @@
 import { Reveal } from "@/components/ui/Reveal";
 import { Accordion } from "@/components/ui/Accordion";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 
 const FAQ_ITEMS = [
   {
@@ -37,19 +36,13 @@ const FAQ_ITEMS = [
 
 export function Faq() {
   return (
-    <section id="faq" className="py-24 md:py-32">
-      <div className="container-lumina">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,380px)_1fr] lg:gap-20">
-          <SectionHeading
-            align="left"
-            kicker="FAQ"
-            title="Perguntas frequentes"
-            subtitle="Não encontrou o que procurava? Fale com a gente pelo nosso suporte."
-          />
-
-          <Reveal delay={0.15}>
-            <Accordion items={FAQ_ITEMS} />
-          </Reveal>
+    <section id="faq" className="scroll-mt-18 bg-white pb-20 md:pb-28">
+      <div className="mx-auto max-w-[900px] px-6">
+        <Reveal>
+          <h2 className="text-center text-4xl leading-[1.05] font-medium text-ink md:text-6xl">Ficou alguma dúvida?</h2>
+        </Reveal>
+        <div className="mt-10 md:mt-14">
+          <Accordion items={FAQ_ITEMS} />
         </div>
       </div>
     </section>
