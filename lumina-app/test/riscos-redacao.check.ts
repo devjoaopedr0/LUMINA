@@ -52,6 +52,17 @@ blot.rect(238, 3 * PITCH - 16, 326, 3 * PITCH - 6);
 for (let x = 242; x < 326; x += 6) blot.rect(x, 3 * PITCH - 21, x + 2, 3 * PITCH - 3);
 assert.deepEqual(findStrikethroughs(blot.img).map((s) => s.kind), ['rasura']);
 
+// Palavra curta ("que") rabiscada some; a mesma palavra com uma barra só, como a do T, fica.
+const short = sheet();
+short.word(3, 240, 4);
+short.rect(238, 3 * PITCH - 16, 270, 3 * PITCH - 13);
+short.rect(238, 3 * PITCH - 9, 270, 3 * PITCH - 6);
+short.word(3, 400, 4);
+short.rect(398, 3 * PITCH - 13, 430, 3 * PITCH - 11);
+const scribbled = findStrikethroughs(short.img);
+assert.deepEqual(scribbled.map((s) => s.kind), ['rasura']);
+assert.ok(scribbled[0].x0 < 245 && scribbled[0].x1 < 300);
+
 const clean = eraseStrikethroughs(img, found);
 assert.equal(dark(clean, 238, 3 * PITCH - 20, 328, 3 * PITCH - 3), 0, 'a palavra riscada some');
 assert.equal(dark(clean, 100, 3 * PITCH - 20, 190, 3 * PITCH - 3), dark(img, 100, 3 * PITCH - 20, 190, 3 * PITCH - 3), 'a vizinha fica');

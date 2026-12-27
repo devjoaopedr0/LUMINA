@@ -26,6 +26,11 @@ const MIN_STRIKE = 1.35;
 const MIN_THIN_STRIKE = 1.5;
 /** Grossura média (em alturas de linha) a partir da qual o traço curto já conta como risco. */
 const THICK = 0.22;
+/** Palavra curta ("que", "com"): o risco começa neste comprimento, mas só conta se for rabisco. */
+const MIN_SHORT_STRIKE = 0.75;
+const MAX_SHORT_STRIKE = 1.6;
+/** Rabisco: alturas da palavra com traço contínuo, em grossuras de caneta. Barra de letra cobre uma só. */
+const SCRIBBLE = 1.7;
 /** Mudanças de altura por pixel: o risco é liso, a letra cursiva emendada sobe e desce. */
 const MAX_ROUGHNESS = 0.06;
 /** O risco é escuro de ponta a ponta; letras emendadas pelo desfoque da foto têm trechos cinza. */
@@ -153,18 +158,31 @@ export function findStrikethroughs(img: RasterImage): Strikethrough[] {
   const at = (x: number, y: number) => x >= 0 && x < width && y >= 0 && y < height && mask[y * width + x] === 1;
   const solid = (x: number, y: number) => x >= 0 && x < width && y >= 0 && y < height && dark[y * width + x] === 1;
   const boxes: (StrikeBox & { strokeY: number })[] = [];
+  const pen = penWidth(mask, width, height, pitch);
   for (let l = 0; l < lines.length; l++) {
     const base = lines[l];
     // O risco passa pelo meio da letra: acima da pauta e abaixo da linha anterior.
     const top = Math.max(1, base - Math.round(pitch * 0.62));
     const bottom = base - Math.max(3, Math.round(pitch * 0.14));
+    const wordBox = (x0: number, x1: number, strokeY: number) => ({ x0, x1, y0: Math.max(0, base - Math.round(pitch * 0.85)), y1: base - 2, strokeY });
+    const shorts: { x0: number; x1: number; strokeY: number; rows: Set<number> }[] = [];
     for (let y = top; y <= bottom; y++) {
       for (let x0 = 0; x0 < width; x0++) {
         if (!solid(x0, y) || solid(x0 - 1, y)) continue;
         const path = followStroke(solid, x0, y, width, Math.round(pitch * 0.3));
         const length = path.length;
-        if (length < pitch * MIN_STRIKE || length > width * MAX_STRIKE) continue;
+        if (length < pitch * MIN_SHORT_STRIKE || length > width * MAX_STRIKE) continue;
         if (path.filter((py, i) => i > 0 && py !== path[i - 1]).length > length * MAX_ROUGHNESS) continue;
+        if (length < pitch * MAX_SHORT_STRIKE) {
+          const x1 = x0 + length - 1;
+          const same = shorts.find((s) => Math.min(s.x1, x1) - Math.max(s.x0, x0) > Math.min(s.x1 - s.x0, x1 - x0) * 0.5);
+          if (same) {
+            same.x0 = Math.min(same.x0, x0);
+            same.x1 = Math.max(same.x1, x1);
+            same.rows.add(y);
+          } else shorts.push({ x0, x1, strokeY: Math.min(...path), rows: new Set([y]) });
+        }
+        if (length < pitch * MIN_STRIKE) continue;
         // Tinta que sai por cima e por baixo do traço: é o que resta das letras.
         const reach = Math.round(pitch * 0.22);
         let above = 0;
@@ -191,9 +209,10 @@ export function findStrikethroughs(img: RasterImage): Strikethrough[] {
           if (thickness / length < pitch * THICK) continue;
         }
         if (above < length * 0.3 || below < length * 0.25) continue;
-        boxes.push({ x0, x1: x0 + length - 1, y0: Math.max(0, base - Math.round(pitch * 0.85)), y1: base - 2, strokeY: Math.min(...path) });
+        boxes.push(wordBox(x0, x0 + length - 1, Math.min(...path)));
       }
     }
+    for (const s of shorts) if (s.rows.size >= pen * SCRIBBLE) boxes.push(wordBox(s.x0, s.x1, s.strokeY));
   }
   // Várias linhas de pixels do mesmo risco viram uma caixa só.
   const merged: typeof boxes = [];
@@ -235,7 +254,6 @@ export function findStrikethroughs(img: RasterImage): Strikethrough[] {
     for (let i = 0; i < limit && box.x0 > 0 && inked(box.x0 - 1); i++) box.x0--;
     for (let i = 0; i < limit && box.x1 < width - 1 && inked(box.x1 + 1); i++) box.x1++;
   }
-  const pen = penWidth(mask, width, height, pitch);
   const kindOf = (box: StrikeBox): StrikeKind => {
     // Linhas da imagem em que a tinta segue sem parar por mais de meia palavra.
     let covered = 0;
