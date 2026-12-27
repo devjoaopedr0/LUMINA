@@ -358,6 +358,18 @@ Calculada com as respostas do v6 já guardadas e a calibração em produção, c
 - **Na tela:** a nota aparece como "Nota estimada", com a faixa provável de ±160 pontos (`lumina-app/src/lib/essay-estimate.ts`). A "Confiança" em % saiu da tela, porque era um valor fixo por método (só reduzido por foto mal lida), não uma medida de acerto.
 - **Limites:** amostra pequena, notas humanas não oficiais e um avaliador por redação (a produção usa dois). Ao mudar o prompt, o modelo ou a calibração, meça de novo e ajuste a faixa.
 
+### Leitura de letra manuscrita (26/12/2026)
+
+Medida em 7 folhas reais dos manuais de correção do Inep (Enem 2018), contra transcrição feita à mão. O `gemini-3.5-flash-lite` erra cerca de 4% das palavras (de 0% a 21% por folha), com variação entre leituras da mesma folha.
+
+Erros que todos os modelos testados cometem, e o que o código faz:
+
+- **Palavra riscada entra no texto.** `lumina-app/src/lib/strikethrough.ts` acha o risco na folha digitalizada e apaga o trecho antes do envio. O aluno vê o resultado na prévia e pode desmarcar. Em 34 folhas, marcou 14 trechos: 13 riscos reais e 1 falso, causado por anotação colorida do próprio manual. Riscos curtos ou muito inclinados escapam, de propósito: apagar palavra válida é pior. Sem pauta visível, não mexe em nada.
+- **Folha em letra de forma lida sem nenhum acento.** `accentsDropped` percebe e relê uma vez. Se continuar sem acentos, avisa o aluno.
+- **Erro de ortografia "consertado" ("porén" vira "porém").** Não há correção segura por código: só a imagem diz o que o aluno escreveu. Continua valendo a conferência do aluno.
+
+Testado e descartado: instrução mais rígida, resposta em dois campos (cópia fiel e versão corrigida), imagem ampliada 2x e segunda leitura com o mesmo modelo (revela 28% dos erros). Comparar com o `gemini-4-helium` revela 75% dos erros, e ele sozinho mantém 28 de 41 erros do aluno (o atual, 12 a 15), mas a cota gratuita dele é de 20 leituras por dia.
+
 ### Segunda rodada (13/11/2026, mesmo modelo, sem cache)
 
 Mesmas 30 redações de teste, chamadas novas. O v4 fechou as 30; o v2 fechou 17 antes de a cota diária do Gemini acabar (110 chamadas). Nota bruta, sem calibração:

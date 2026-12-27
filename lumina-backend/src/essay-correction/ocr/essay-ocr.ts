@@ -44,6 +44,7 @@ Transcreva EXATAMENTE o que está escrito, linha por linha, preservando:
 - hífen de translineação no fim da linha.
 A folha oficial tem 30 linhas, mas a página pode ter mais. Transcreva TODAS as linhas escritas, até a última; não pare na linha 30.
 Quando não conseguir ler uma palavra, escreva [ilegível] no lugar dela — nunca invente.
+Espaço em branco no meio ou no fim da linha é trecho que o aluno apagou: siga para a próxima palavra, sem escrever nada no lugar.
 Indique se a linha começa um parágrafo (recuo no início).
 O título (se houver, acima da linha 1 ou na linha 1 separado do texto) vai em "titulo", não nas linhas.
 Responda APENAS com JSON válido.`;
@@ -115,6 +116,29 @@ export function parseTranscription(raw: unknown, model: string, pageOffset = 0, 
   };
 }
 
+/** Terminações que em português quase sempre levam acento ou til. */
+const NEEDS_ACCENT = /(?:cao|coes|encia|encias|ancia|ancias|avel|aveis|ivel|iveis)$/;
+const MIN_UNACCENTED = 4;
+
+/**
+ * A leitura perdeu os acentos da folha? Em letra de forma, o modelo às vezes
+ * devolve "NACOES" no lugar de "NAÇÕES" no texto inteiro, e o aluno perderia
+ * ponto por erro que não cometeu.
+ */
+export function accentsDropped(text: string): boolean {
+  let bare = 0;
+  let accented = 0;
+  for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
+    if (!NEEDS_ACCENT.test(word.normalize('NFD').replace(/\p{M}/gu, ''))) continue;
+    // Sem contar a cedilha: "informaçao" também perdeu o til.
+    if (/[\u0300-\u0326\u0328-\u036f]/.test(word.normalize('NFD'))) accented++;
+    else bare++;
+  }
+  return bare >= MIN_UNACCENTED && accented <= bare * 0.2;
+}
+
+const ACCENT_NOTE = '\nUma leitura anterior desta folha saiu sem os acentos. Olhe cada letra e copie acento, til e cedilha que estiverem no papel. Se a palavra estiver mesmo sem acento no papel, deixe sem.';
+
 export function combineConfidence(modelConfidence: number, words: number, illegibleWords: number): number {
   const illegibleShare = words ? illegibleWords / words : 1;
   // Cada 1% de palavras ilegíveis tira ~4 pontos; a autoavaliação do modelo
@@ -138,6 +162,17 @@ export async function transcribeEssayPages(vision: VisionGenerate, pages: string
       } catch (error) {
         lastError = error;
       }
+    }
+    if (parsed && accentsDropped(linesToText(parsed.lines))) {
+      // Relê uma vez. Se o aluno escreveu mesmo sem acentos, a segunda leitura confirma e a primeira fica.
+      try {
+        const again = await vision({ system: SYSTEM, prompt: prompt + ACCENT_NOTE, imageDataUrl, temperature: 0, maxTokens: 4000 });
+        const reread = again ? parseTranscription(extractJson(again.text), again.model, offset, index === 0) : null;
+        if (reread && reread.lines.length >= parsed.lines.length && !accentsDropped(linesToText(reread.lines))) parsed = reread;
+      } catch {
+        // Sem segunda leitura, vale a primeira.
+      }
+      if (accentsDropped(linesToText(parsed.lines))) parsed.warnings.push('Quase nenhuma palavra foi lida com acento. Se você acentuou no papel, corrija o texto antes de enviar.');
     }
     if (!parsed) throw new Error(`Não foi possível ler a página ${index + 1}: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
     // Página com mais de 30 linhas: a seguinte continua depois da última.

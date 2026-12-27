@@ -1,0 +1,169 @@
+import type { RasterImage } from './doc-scanner.ts';
+
+/**
+ * Apaga da folha digitalizada as palavras que o aluno riscou.
+ *
+ * Os modelos de visão leem a palavra por baixo do risco e a devolvem como se
+ * fizesse parte do texto, mesmo com instrução para ignorar. Aqui o risco é
+ * achado na imagem: um traço horizontal comprido no meio da letra, com tinta
+ * saindo por cima e por baixo dele. As linhas da pauta ficam de fora porque
+ * atravessam a folha. Sem pauta reconhecida, a imagem volta como veio.
+ */
+
+export interface StrikeBox { x0: number; y0: number; x1: number; y1: number }
+
+const MIN_PITCH = 12;
+/** Comprimento mínimo do risco, em alturas de linha: menor que isso é barra de T, H ou letra emendada. */
+const MIN_STRIKE = 1.35;
+/** Mudanças de altura por pixel: o risco é liso, a letra cursiva emendada sobe e desce. */
+const MAX_ROUGHNESS = 0.12;
+
+/** Preto e branco pelo limiar de Otsu (1 = tinta). */
+function inkMask(img: RasterImage): Uint8Array {
+  const n = img.width * img.height;
+  const gray = new Uint8Array(n);
+  const hist = new Float64Array(256);
+  for (let i = 0; i < n; i++) {
+    const v = Math.round(0.299 * img.data[i * 4] + 0.587 * img.data[i * 4 + 1] + 0.114 * img.data[i * 4 + 2]);
+    gray[i] = v;
+    hist[v]++;
+  }
+  let total = 0;
+  for (let v = 0; v < 256; v++) total += v * hist[v];
+  let count = 0;
+  let sum = 0;
+  let best = -1;
+  let threshold = 128;
+  for (let v = 0; v < 256; v++) {
+    count += hist[v];
+    if (!count || count === n) continue;
+    sum += v * hist[v];
+    const diff = sum / count - (total - sum) / (n - count);
+    const between = count * (n - count) * diff * diff;
+    if (between > best) {
+      best = between;
+      threshold = v;
+    }
+  }
+  const mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++) mask[i] = gray[i] <= threshold ? 1 : 0;
+  return mask;
+}
+
+/**
+ * Segue um traço contínuo a partir de (x, y), subindo ou descendo no máximo um
+ * pixel por coluna: o risco feito à mão raramente é reto. Devolve a altura em
+ * cada coluna, até o traço acabar.
+ */
+function followStroke(at: (x: number, y: number) => boolean, x: number, y: number, width: number, drift: number): number[] {
+  const path = [y];
+  let current = y;
+  for (let next = x + 1; next < width; next++) {
+    // Preferência por seguir reto; depois, para o lado que volta à altura inicial.
+    const back = current > y ? -1 : 1;
+    const step = [0, back, -back].find((d) => Math.abs(current + d - y) <= drift && at(next, current + d) && (at(next, current + d - 1) || at(next, current + d + 1)));
+    if (step === undefined) break;
+    current += step;
+    path.push(current);
+  }
+  return path;
+}
+
+/** Altura (y) de cada linha da pauta. */
+export function findRuledLines(mask: Uint8Array, width: number, height: number): number[] {
+  const rows: number[] = [];
+  for (let y = 1; y < height - 1; y++) {
+    let dark = 0;
+    for (let x = 0; x < width; x++) if (mask[(y - 1) * width + x] || mask[y * width + x] || mask[(y + 1) * width + x]) dark++;
+    if (dark > width * 0.75) rows.push(y);
+  }
+  const lines: number[] = [];
+  for (let i = 0; i < rows.length; ) {
+    let j = i;
+    while (j + 1 < rows.length && rows[j + 1] - rows[j] <= 2) j++;
+    lines.push(Math.round((rows[i] + rows[j]) / 2));
+    i = j + 1;
+  }
+  return lines;
+}
+
+export function findStrikethroughs(img: RasterImage): StrikeBox[] {
+  const { width, height } = img;
+  const mask = inkMask(img);
+  const lines = findRuledLines(mask, width, height);
+  if (lines.length < 5) return [];
+  const gaps = lines.slice(1).map((y, i) => y - lines[i]).sort((a, b) => a - b);
+  const pitch = gaps[Math.floor(gaps.length / 2)];
+  if (pitch < MIN_PITCH) return [];
+
+  const at = (x: number, y: number) => x >= 0 && x < width && y >= 0 && y < height && mask[y * width + x] === 1;
+  const boxes: StrikeBox[] = [];
+  for (let l = 0; l < lines.length; l++) {
+    const base = lines[l];
+    // O risco passa pelo meio da letra: acima da pauta e abaixo da linha anterior.
+    const top = Math.max(1, base - Math.round(pitch * 0.62));
+    const bottom = base - Math.max(3, Math.round(pitch * 0.14));
+    for (let y = top; y <= bottom; y++) {
+      for (let x0 = 0; x0 < width; x0++) {
+        if (!at(x0, y) || at(x0 - 1, y)) continue;
+        const path = followStroke(at, x0, y, width, Math.round(pitch * 0.3));
+        const length = path.length;
+        if (length < pitch * MIN_STRIKE || length > width * 0.6) continue;
+        if (path.filter((py, i) => i > 0 && py !== path[i - 1]).length > length * MAX_ROUGHNESS) continue;
+        // Tinta que sai por cima e por baixo do traço: é o que resta das letras.
+        const reach = Math.round(pitch * 0.22);
+        let above = 0;
+        let below = 0;
+        path.forEach((py, i) => {
+          let a = false;
+          let b = false;
+          for (let d = 4; d <= reach; d++) {
+            a ||= at(x0 + i, py - d);
+            b ||= py + d < base - 2 && at(x0 + i, py + d);
+          }
+          if (a) above++;
+          if (b) below++;
+        });
+        if (above < length * 0.3 || below < length * 0.25) continue;
+        boxes.push({ x0, x1: x0 + length - 1, y0: Math.max(0, base - Math.round(pitch * 0.85)), y1: base - 2 });
+      }
+    }
+  }
+  // Várias linhas de pixels do mesmo risco viram uma caixa só.
+  const merged: StrikeBox[] = [];
+  for (const box of boxes.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0)) {
+    const same = merged.find((m) => m.y0 === box.y0 && box.x0 <= m.x1 + pitch * 0.3 && box.x1 >= m.x0 - pitch * 0.3);
+    if (same) {
+      same.x0 = Math.min(same.x0, box.x0);
+      same.x1 = Math.max(same.x1, box.x1);
+    } else merged.push({ ...box });
+  }
+  // O risco pode não cobrir a palavra toda: segue até a tinta emendada acabar.
+  for (const box of merged) {
+    const inked = (x: number) => {
+      for (let y = box.y0; y <= box.y1 - 2; y++) if (at(x, y)) return true;
+      return false;
+    };
+    // Pouco, para não entrar na palavra seguinte quando o risco encosta nela.
+    const limit = Math.round(pitch * 0.5);
+    for (let i = 0; i < limit && box.x0 > 0 && inked(box.x0 - 1); i++) box.x0--;
+    for (let i = 0; i < limit && box.x1 < width - 1 && inked(box.x1 + 1); i++) box.x1++;
+  }
+  // Folga de 1 px para o borrão da borda do traço.
+  return merged.map((box) => ({ ...box, x0: Math.max(0, box.x0 - 1), x1: Math.min(width - 1, box.x1 + 1) }));
+}
+
+/** Cópia da imagem com as palavras riscadas cobertas pela cor do papel. */
+export function eraseStrikethroughs(img: RasterImage, boxes = findStrikethroughs(img)): RasterImage {
+  const data = new Uint8ClampedArray(img.data);
+  for (const box of boxes) {
+    // Cor do papel em volta: a média da metade mais clara da caixa.
+    const pixels: number[] = [];
+    for (let y = box.y0; y <= box.y1; y++) for (let x = box.x0; x <= box.x1; x++) pixels.push((y * img.width + x) * 4);
+    const light = (i: number) => img.data[i] + img.data[i + 1] + img.data[i + 2];
+    const paper = [...pixels].sort((a, b) => light(b) - light(a)).slice(0, Math.max(1, pixels.length >> 1));
+    const color = [0, 1, 2].map((c) => Math.round(paper.reduce((sum, i) => sum + img.data[i + c], 0) / paper.length));
+    for (const i of pixels) for (let c = 0; c < 3; c++) data[i + c] = color[c];
+  }
+  return { width: img.width, height: img.height, data };
+}
