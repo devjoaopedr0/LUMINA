@@ -23,9 +23,9 @@ const FAQ_ITEMS = [
       "Sim. Professores usam a gestão de turmas, o cartão-resposta e a correção sem custo, e cursinhos e escolas podem contratar uma licença institucional que estende o Premium a todos os alunos. Fale com a gente para montar a licença.",
   },
   {
-    question: "Meus dados de estudo estão seguros?",
+    question: "Como a Lumina usa meus dados?",
     answer:
-      "Sim. Usamos seus dados de desempenho só pra deixar sua experiência mais personalizada — nunca compartilhamos nada com terceiros sem sua autorização.",
+      "Usamos seus dados para fazer a plataforma funcionar e personalizar seus estudos. Não vendemos seus dados nem os usamos para publicidade de terceiros. Para corrigir redações e responder dúvidas, a LuminIA usa provedores de inteligência artificial, que recebem só o necessário para cada tarefa. Os detalhes estão na Política de Privacidade, no fim desta página.",
   },
   {
     question: "Posso cancelar quando quiser?",
