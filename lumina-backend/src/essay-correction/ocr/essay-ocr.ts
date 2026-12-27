@@ -97,6 +97,9 @@ export function parseTranscription(raw: unknown, model: string, pageOffset = 0, 
       };
     })
     .filter((line) => line.text.length > 0);
+  const title = typeof data.titulo === 'string' && data.titulo.trim() ? data.titulo.trim().slice(0, 160) : null;
+  // Às vezes o modelo devolve o título no campo dele e de novo como primeira linha.
+  if (title && lines.length > 1 && lines[0].text.toLowerCase() === title.toLowerCase()) lines.shift();
   const warnings: string[] = [];
   if (lines.length > MAX_LINES_PER_PAGE) {
     warnings.push(`A página tem ${lines.length} linhas e só as ${MAX_LINES_PER_PAGE} primeiras foram lidas. Complete o texto antes de enviar para correção.`);
@@ -106,7 +109,7 @@ export function parseTranscription(raw: unknown, model: string, pageOffset = 0, 
   if (notes) warnings.push(notes.slice(0, 300));
   const modelConfidence = Math.min(1, Math.max(0, Number(data.confianca) || 0));
   return {
-    title: typeof data.titulo === 'string' && data.titulo.trim() ? data.titulo.trim().slice(0, 160) : null,
+    title,
     lines,
     illegibleWords: lines.reduce((sum, l) => sum + l.illegibleWords, 0),
     warnings,
