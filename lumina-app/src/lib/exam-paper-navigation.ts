@@ -45,16 +45,59 @@ export function questionsOnPage(
 
 // ------------------------------------------------ PDF embutido e importação
 
-/** "ENEM · 2024 · 2º dia (Amarelo)"; sem dia, só "ENEM · 2024". */
-export function paperTitle(paper: { exam?: { name: string }; year: number; metadataJson: { day?: number; bookletColor?: string | null } | null }): string {
-  const parts = [paper.exam?.name ?? 'Prova', String(paper.year)];
-  const day = paper.metadataJson?.day;
-  if (day) parts.push(`${day}º dia${paper.metadataJson?.bookletColor ? ` (${paper.metadataJson.bookletColor})` : ''}`);
-  return parts.join(' · ');
+type PaperName = { exam?: { name: string }; year: number; edition?: string; bookletName?: string | null; bookletColor?: string | null; day?: number | null };
+
+const LANGUAGES = ['Espanhol', 'Francês', 'Inglês'];
+
+/**
+ * Edição por extenso. No banco ela tem no máximo 40 letras, então o fim pode vir
+ * cortado ("Filosofia e Sociologi", "Espanh"): completa pelo caderno ou pela língua.
+ */
+export function editionLabel(paper: PaperName): string {
+  if (paper.day) return `${paper.day}º dia${paper.bookletColor ? ` (${paper.bookletColor})` : ''}`;
+  const parts = (paper.edition ?? '').split(' · ').map((part) => part.trim()).filter(Boolean);
+  const cut = (paper.edition ?? '').length >= 40;
+  return parts
+    .map((part, index) => {
+      if (paper.bookletName?.startsWith(part)) return paper.bookletName;
+      if (!cut || index !== parts.length - 1) return part;
+      return LANGUAGES.find((language) => language.startsWith(part)) ?? part;
+    })
+    .join(' · ');
+}
+
+/** "UECE 2025.1 · 2ª fase · Biologia"; sem edição, só "FUVEST 2023". */
+export function paperTitle(paper: PaperName): string {
+  const name = paper.exam?.name ?? 'Prova';
+  const label = editionLabel(paper);
+  // "2025.1 · 1ª fase" e "2025-2026 · 1ª fase" já trazem o ano.
+  if (label.startsWith(String(paper.year))) return `${name} ${label}`;
+  return [`${name} ${paper.year}`, label].filter(Boolean).join(' · ');
+}
+
+/** Vestibulares do acervo, com a quantidade de provas; o ENEM vem primeiro. */
+export function examsOf<T extends PaperName>(papers: T[]): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const paper of papers) counts.set(paper.exam?.name ?? 'Prova', (counts.get(paper.exam?.name ?? 'Prova') ?? 0) + 1);
+  return [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => Number(b.name === 'ENEM') - Number(a.name === 'ENEM') || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** Provas de um vestibular por ano, do mais novo ao mais antigo. */
+export function papersByYear<T extends PaperName>(papers: T[], exam: string): { year: number; papers: T[] }[] {
+  const years = new Map<number, T[]>();
+  for (const paper of papers) {
+    if ((paper.exam?.name ?? 'Prova') !== exam) continue;
+    years.set(paper.year, [...(years.get(paper.year) ?? []), paper]);
+  }
+  return [...years]
+    .sort(([a], [b]) => b - a)
+    .map(([year, list]) => ({ year, papers: list.sort((a, b) => paperTitle(a).localeCompare(paperTitle(b), 'pt-BR', { numeric: true })) }));
 }
 
 /** Página do PDF dentro dos limites (1..total). */
-export function clampPdfPage(page: number, totalPages: number | undefined): number {
+export function clampPdfPage(page: number, totalPages: number | null | undefined): number {
   const max = totalPages && totalPages > 0 ? totalPages : Number.MAX_SAFE_INTEGER;
   if (!Number.isFinite(page)) return 1;
   return Math.min(max, Math.max(1, Math.round(page)));

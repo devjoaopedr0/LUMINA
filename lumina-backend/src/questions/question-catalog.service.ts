@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, QuestionStatus } from '@prisma/client';
 import { formatView, typeLabel } from './question-view';
+import { INEP_PREFIX } from './exam-paper-import.service';
 import { StorageService } from '../storage/storage.service';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from './question-access.service';
@@ -195,21 +196,22 @@ export class QuestionCatalogService {
    * simplesmente fora da listagem em vez de meio-visíveis. */
   async listExamPapers(userId: string) {
     await this.questionAccessService.getPersonalWorkspaceOrThrow(userId);
-    return this.prisma.examPaper.findMany({
+    const papers = await this.prisma.examPaper.findMany({
       where: { status: 'PUBLISHED' },
-      include: { exam: { select: { id: true, name: true } } },
-      orderBy: [{ year: 'desc' }, { createdAt: 'desc' }],
+      select: EXAM_PAPER_SELECT,
+      orderBy: [{ year: 'desc' }, { edition: 'asc' }],
     });
+    return papers.map(toExamPaperView);
   }
 
   async getExamPaper(userId: string, paperId: string) {
     await this.questionAccessService.getPersonalWorkspaceOrThrow(userId);
     const paper = await this.prisma.examPaper.findFirst({
       where: { id: paperId, status: 'PUBLISHED' },
-      include: { exam: { select: { id: true, name: true } } },
+      select: EXAM_PAPER_SELECT,
     });
     if (!paper) throw new NotFoundException('Prova não encontrada.');
-    return paper;
+    return toExamPaperView(paper);
   }
 
   async getExamPaperPages(userId: string, paperId: string) {
@@ -240,7 +242,8 @@ export class QuestionCatalogService {
     await this.questionAccessService.getPersonalWorkspaceOrThrow(userId);
     await this.assertPublishedExamPaper(paperId);
     const rows = await this.prisma.examPaperQuestion.findMany({
-      where: { paperId },
+      // Anulada ou ainda em rascunho não abre para o aluno: fica fora da lista.
+      where: { paperId, question: { status: 'PUBLISHED' } },
       include: { question: { select: { subject: true } } },
       orderBy: { number: 'asc' },
     });
@@ -299,6 +302,36 @@ export class QuestionCatalogService {
       similarityScore: union === 0 ? 0 : Math.round((repeated / union) * 100),
     };
   }
+}
+
+const EXAM_PAPER_SELECT = {
+  id: true,
+  examId: true,
+  exam: { select: { id: true, name: true } },
+  year: true,
+  edition: true,
+  bookletName: true,
+  bookletColor: true,
+  pdfUrl: true,
+  metadataJson: true,
+  gabaritoJson: true,
+  status: true,
+} satisfies Prisma.ExamPaperSelect;
+
+/**
+ * O que o aluno recebe de uma prova. O gabarito vira só um "tem ou não tem", e
+ * dos metadados saem os dados internos da importação (quem importou, arquivo).
+ */
+function toExamPaperView({ gabaritoJson, metadataJson, ...paper }: Prisma.ExamPaperGetPayload<{ select: typeof EXAM_PAPER_SELECT }>) {
+  const meta = (metadataJson ?? {}) as { totalPages?: unknown; day?: unknown };
+  return {
+    ...paper,
+    hasAnswerKey: gabaritoJson !== null,
+    totalPages: typeof meta.totalPages === 'number' ? meta.totalPages : null,
+    day: typeof meta.day === 'number' ? meta.day : null,
+    // O visualizador embutido só serve PDFs do INEP; os demais abrem no site de origem.
+    embeddedPdf: !!paper.pdfUrl?.startsWith(INEP_PREFIX),
+  };
 }
 
 /** Remove valores duplicados, preservando a ordem. */

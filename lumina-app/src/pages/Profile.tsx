@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent, type React
 import { ArrowLeft, CheckCircle2, LoaderCircle, Save, UploadCloud, UserRound, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AccountDataCard } from '@/components/AccountDataCard';
+import { PlanSection } from '@/components/PlanSection';
 import { InterestExportCard } from '@/components/InterestExportCard';
 import { CutoffTargetCard } from '@/components/CutoffTargetCard';
 import { EmailPreferencesCard } from '@/components/EmailPreferencesCard';
@@ -12,12 +13,15 @@ import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, apiChangePassword, apiGetUserVestibular, apiListAuthSessions, apiRevokeAuthSession, apiSetVestibular, SISU_MODALITY_OPTIONS, type AuthSession, type SisuModality } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
+import { canAccessPath } from '@/lib/navigation';
 
 import { StudyTrackPicker } from '@/components/StudyTrackPicker';
 import type { StudyTrack } from '@/lib/study-tracks';
 export function Profile() {
   const { user, updateProfile, logout, logoutAll } = useAuth();
   const isStudentAccount = user?.accountType === 'STUDENT_INDEPENDENT' || user?.accountType === 'STUDENT_INSTITUTION';
+  // Só alunos e professores têm plano.
+  const showPlan = canAccessPath('/app/plano', user?.accountType);
   const [studyTracks, setStudyTracks] = useState<StudyTrack[]>(user?.studyTracks ?? []);
   const [form, setForm] = useState({
     firstName: '', lastName: '', username: '', avatarUrl: '', phone: '', birthDate: '', bio: '', educationLevel: '', schoolYear: '', schoolName: '', desiredCourse: '', targetUniversity: '', studyTrackOther: '', sisuModality: '', preferredStudyPeriod: '', studySessionMinutes: '', weeklyStudyDays: '',
@@ -236,8 +240,9 @@ export function Profile() {
       <main className="container-lumina py-10 md:py-14">
         <div className="mb-8">
           <p className="text-sm font-semibold text-primary-700">Sua conta</p>
-          <h1 className="mt-1 text-3xl font-semibold text-graphite">Meu perfil</h1>
+          <h1 className="mt-1 text-3xl font-semibold text-graphite">{showPlan ? 'Perfil e plano' : 'Meu perfil'}</h1>
           <p className="mt-2 text-sm text-graphite-500">Mantenha seus dados atualizados para personalizar sua experiência.</p>
+          {showPlan ? <a href="#plano" className="mt-3 inline-block text-sm font-semibold text-primary-700 underline">Ir para o meu plano</a> : null}
           <button type="button" disabled={closingSessions} onClick={() => void handleLogoutAll()} className="mt-4 rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">{closingSessions ? 'Encerrando sessões...' : 'Sair de todos os dispositivos'}</button>
           <section className="mt-6 rounded-xl border border-surface-line bg-white p-4" aria-label="Sessões ativas">
             <h2 className="font-semibold text-graphite">Sessões ativas</h2>
@@ -357,6 +362,7 @@ export function Profile() {
           </Card>
         </form>
 
+        {showPlan ? <PlanSection /> : null}
         <EmailPreferencesCard />
         <AccountDataCard />
         <InterestExportCard />

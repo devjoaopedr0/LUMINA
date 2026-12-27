@@ -2725,15 +2725,15 @@ export interface ExamPaper {
   year: number;
   /** Edição dentro do ano (ex.: "D2-AMARELO"); vazio quando há um caderno só. */
   edition?: string;
+  bookletName?: string | null;
+  bookletColor?: string | null;
   pdfUrl: string | null;
-  pageImagesJson: string[] | null;
-  metadataJson: { totalPages?: number; hasGabarito?: boolean; hasCaderno?: boolean; sourceUrl?: string; day?: number; bookletColor?: string | null } | null;
-  gabaritoJson: Record<string, number> | null;
-  cadernoJson: Record<string, number> | null;
+  hasAnswerKey?: boolean;
+  totalPages?: number | null;
+  day?: number | null;
+  /** O PDF abre dentro da página (só os do INEP); os outros abrem no site de origem. */
+  embeddedPdf?: boolean;
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
-  publishedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface ExamPaperPage {

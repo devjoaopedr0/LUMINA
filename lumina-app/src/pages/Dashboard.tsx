@@ -1,8 +1,8 @@
 import { NotificationBell } from "@/components/NotificationBell";
-import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, storeHasClasses } from "@/lib/navigation";
+import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, profileNavLabel, storeHasClasses } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, MessagesSquare, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Crown, ListChecks } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, MessagesSquare, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, ListChecks } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -55,8 +55,7 @@ const NAV_ITEMS = [
   { to: "/app/beta", label: "Beta: uso", icon: ClipboardCheck },
   { to: "/app/banco-multibancas", label: "Banco Multibancas", icon: Database },
   { to: "/app/grupos/denuncias", label: "Denúncias de grupos", icon: AlertTriangle },
-  { to: "/app/plano", label: "Meu plano", icon: Crown },
-  { to: "/app/perfil", label: "Meu perfil", icon: UserRound },
+  { to: "/app/perfil", label: "Perfil e plano", icon: UserRound },
 ];
 
 const MANAGEMENT_PANELS: Partial<Record<ApiUser['accountType'], { title: string; headline: string; action: string; to: string }>> = {
@@ -108,7 +107,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           <div className="mt-3 space-y-1.5">
             {NAV_ITEMS.filter(item => isNavItemVisible(item, navContext)).map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end} onClick={onClose} className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${isActive ? "bg-primary text-graphite" : "text-white/65 hover:bg-white/10 hover:text-white"}`}>
-                <Icon className="h-[18px] w-[18px]" /><span>{label}</span><ChevronRight className="ml-auto h-4 w-4 opacity-40 transition group-hover:translate-x-0.5" />
+                <Icon className="h-[18px] w-[18px]" /><span>{to === "/app/perfil" ? profileNavLabel(user?.accountType) : label}</span><ChevronRight className="ml-auto h-4 w-4 opacity-40 transition group-hover:translate-x-0.5" />
               </NavLink>
             ))}
           </div>

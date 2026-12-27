@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, Crown, ExternalLink, Gift, Loader2, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useLocation } from 'react-router-dom';
+import { Check, Crown, ExternalLink, Gift, Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -24,7 +24,10 @@ import {
 
 const token = () => getAccessToken() ?? '';
 
-export function PlanPage() {
+/** O plano dentro de "Perfil e plano". O endereço /app/plano leva a esta seção. */
+export function PlanSection() {
+  const { hash } = useLocation();
+  const sectionRef = useRef<HTMLElement>(null);
   const [me, setMe] = useState<BillingMe | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -51,6 +54,11 @@ export function PlanPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Quem chega por /app/plano desce até aqui; repete quando o conteúdo termina de carregar.
+  useEffect(() => {
+    if (hash === '#plano') sectionRef.current?.scrollIntoView({ block: 'start' });
+  }, [hash, loading]);
 
   // A primeira cobrança pode levar alguns segundos para ser gerada no Asaas.
   useEffect(() => {
@@ -110,18 +118,10 @@ export function PlanPage() {
         : '';
 
   return (
-    <main className="min-h-screen bg-surface-card px-5 py-8 text-graphite sm:px-8">
-      <div className="mx-auto max-w-5xl">
-        <Link to="/app" className="inline-flex items-center gap-2 text-sm font-semibold">
-          <ArrowLeft size={16} />Voltar à visão geral
-        </Link>
-
-        <header className="my-8">
-          <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary-700">
-            <Crown size={20} />Planos
-          </span>
-          <h1 className="mt-3 text-3xl font-bold">Meu plano</h1>
-          <p className="mt-3 max-w-3xl text-graphite-500">
+    <section id="plano" ref={sectionRef} aria-labelledby="plano-titulo" className="mt-10 scroll-mt-6 border-t border-surface-line pt-10">
+        <header className="mb-6">
+          <h2 id="plano-titulo" className="text-2xl font-semibold text-graphite">Meu plano</h2>
+          <p className="mt-2 max-w-3xl text-sm text-graphite-500">
             Veja o que está incluído no seu plano, quanto você já usou e, se quiser, assine o Premium.
             O pagamento acontece na página segura do Asaas: a Lumina não recebe dados do seu cartão.
           </p>
@@ -150,10 +150,10 @@ export function PlanPage() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-graphite-400">Plano atual</p>
-                  <h2 className="mt-2 flex items-center gap-2 text-2xl font-bold">
+                  <h3 className="mt-2 flex items-center gap-2 text-2xl font-bold">
                     {me.tier !== 'FREE' ? <Crown className="h-6 w-6 text-primary-700" /> : null}
                     {me.tierLabel}
-                  </h2>
+                  </h3>
                   <p className="mt-2 text-sm text-graphite-500">{planOriginText(me)}</p>
                 </div>
                 {me.source === 'FOUNDER' ? (
@@ -190,7 +190,7 @@ export function PlanPage() {
 
             {billing ? (
               <Card className="bg-white p-6 sm:p-8">
-                <h2 className="text-xl font-bold">Assinatura Premium</h2>
+                <h3 className="text-xl font-bold">Assinatura Premium</h3>
                 <p className="mt-2 text-sm text-graphite-500">{billingStatusText(billing)}</p>
                 {billing.priceCents ? (
                   <p className="mt-1 text-sm text-graphite-500">
@@ -244,7 +244,7 @@ export function PlanPage() {
             ) : null}
 
             <Card className="bg-white p-6 sm:p-8">
-              <h2 className="text-xl font-bold">Gratuito × Premium</h2>
+              <h3 className="text-xl font-bold">Gratuito × Premium</h3>
               <div className="mt-5 overflow-x-auto">
                 <table className="w-full min-w-[480px] text-left text-sm">
                   <thead>
@@ -383,7 +383,6 @@ export function PlanPage() {
             </Card>
           </div>
         ) : null}
-      </div>
-    </main>
+    </section>
   );
 }
