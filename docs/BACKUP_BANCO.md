@@ -40,6 +40,8 @@ Num projeto novo do Supabase, restaure antes de rodar as migrations.
   páginas de provas). O banco guarda só o endereço deles.
 - Esquemas internos do Supabase (`auth`, `storage`, `realtime`, `vault`). O login
   da Lumina fica em `public` e está incluído.
+- A função `rls_auto_enable`, que em produção liga a proteção por linha em tabelas
+  novas e não está nas migrations. Num projeto novo, confira se ela existe.
 - Segredos do `.env` e das hospedagens.
 
 ## Detalhes técnicos
@@ -48,6 +50,11 @@ Num projeto novo do Supabase, restaure antes de rodar as migrations.
   Arquivo alterado ou cortado é recusado antes de qualquer gravação.
 - A estrutura é recriada pelas migrations, que vão dentro do arquivo. Se o banco
   tiver uma migration que não está na pasta, o script para e avisa.
+- A proteção de acesso por linha (RLS) é reaplicada tabela por tabela: em produção ela
+  está ligada em todas, e as migrations sozinhas não a ligam em todas.
 - Teste: `src/database/backup-banco.spec.ts`, só com bancos temporários. O COPY de
   entrada do comando `restaurar` foi testado contra o PGlite, não contra um
   projeto novo do Supabase.
+
+Ensaio de 27/12/2026 com o banco real (só leitura, cópia descartada): 131 tabelas e
+162.798 linhas iguais depois de restauradas; arquivo de 195 MB, em cerca de 2 minutos e meio.

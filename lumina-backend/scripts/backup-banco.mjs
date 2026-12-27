@@ -46,7 +46,8 @@ const STRUCTURE = {
   restrições: `SELECT concat_ws(' ', conrelid::regclass, conname, pg_get_constraintdef(oid)) x FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND contype <> 'n'`,
   índices: `SELECT indexdef x FROM pg_indexes WHERE schemaname = 'public'`,
   enums: `SELECT t.typname || ': ' || string_agg(e.enumlabel, ', ' ORDER BY e.enumsortorder) x FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid WHERE t.typnamespace = 'public'::regnamespace GROUP BY t.typname`,
-  funções: `SELECT pg_get_functiondef(p.oid) x FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f' AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')`,
+  // As de gatilho de evento (rls_auto_enable) não vêm das migrations: docs/BACKUP_BANCO.md.
+  funções: `SELECT pg_get_functiondef(p.oid) x FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f' AND p.prorettype <> 'event_trigger'::regtype AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')`,
   gatilhos: `SELECT pg_get_triggerdef(t.oid) x FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = 'public'::regnamespace`,
   visões: `SELECT c.relname || ' ' || pg_get_viewdef(c.oid) x FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('v', 'm') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')`,
   'acesso por linha': `SELECT concat_ws(' ', c.relname, c.relrowsecurity, c.relforcerowsecurity) x FROM pg_class c WHERE ${USER_TABLES}`,
@@ -305,6 +306,13 @@ async function restoreInto(target, file, password, log) {
   }
   for (const s of expected.sequences) await target.exec(`SELECT setval('public.${q(s.name)}', ${BigInt(s.value)})`);
   await target.exec('SET session_replication_role = origin');
+  // Em produção a proteção por linha (RLS) está ligada em todas as tabelas, mas nem
+  // sempre por migration. Sem ela, a API pública do Supabase exporia a tabela.
+  for (const entry of expected.structure['acesso por linha']) {
+    const [name, on, forced] = entry.split(' ');
+    if (on === 't') await target.exec(`ALTER TABLE public.${q(name)} ENABLE ROW LEVEL SECURITY`);
+    if (forced === 't') await target.exec(`ALTER TABLE public.${q(name)} FORCE ROW LEVEL SECURITY`);
+  }
 
   log('  conferindo linha por linha');
   const problems = [];

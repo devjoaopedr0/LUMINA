@@ -97,6 +97,8 @@ describe('backup do banco', () => {
       await db.exec(`INSERT INTO "${table}" (${cols.map((c) => `"${c.c}"`).join(', ')}) VALUES (${cols.map(literal).join(', ')})`).catch(quiet);
     }
     await db.exec('SET session_replication_role = origin');
+    // Como em produção: proteção por linha ligada em tudo, mesmo onde a migration não liga.
+    for (const table of new Set(rows.map((r) => r.t))) await db.exec(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
     made = await script.makeBackup({ url: source.url, file, password: PASSWORD, log: quiet });
   }, 120_000);
 

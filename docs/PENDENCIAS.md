@@ -14,7 +14,7 @@ Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou
 
 | Fase | Item | Situação | Você |
 |---|---|---|---|
-| 1 | Conferir os backups do banco (plano e retenção no Supabase) | Pendente | Acesso ao painel do Supabase |
+| 1 | Backup do banco | **Script pronto em 27/12** (`docs/BACKUP_BANCO.md`): cópia criptografada com teste de restauração | Rodar o primeiro backup, guardar uma cópia fora do computador e repetir toda semana |
 | 1 | Monitoramento de erros no app e na API | Pendente | Conta no Sentry (ou similar) e a DSN |
 | 1 | Saúde separando o essencial do opcional | **Feito em 14/12**: `GET /health` continua público e só testa o banco; `GET /health/details` (só admin) mostra banco, IA, e-mail e armazenamento, cada um como essencial ou opcional | — |
 | 2 | Primeiro acesso guiado e "Próximo passo" explicado no painel | **Feito (PR #77, mergeado em 18/12)**, conferido no navegador com a conta de aluno em 15/12; inclui feedback por e-mail e link do Discord (`VITE_DISCORD_INVITE_URL`) | Criar o convite do Discord e definir `VITE_DISCORD_INVITE_URL` no deploy |
