@@ -12,6 +12,13 @@ import type { RasterImage } from './doc-scanner.ts';
 
 export interface StrikeBox { x0: number; y0: number; x1: number; y1: number }
 
+/**
+ * "traco": um traço simples, que é como o Enem manda anular a palavra.
+ * "rasura": rabisco, borrão ou mais de um traço por cima dela.
+ */
+export type StrikeKind = 'traco' | 'rasura';
+export interface Strikethrough extends StrikeBox { kind: StrikeKind }
+
 const MIN_PITCH = 12;
 /** Comprimento mínimo do risco, em alturas de linha: menor que isso é barra de T, H ou letra emendada. */
 const MIN_STRIKE = 1.35;
@@ -27,6 +34,8 @@ const DARK_INK = 0.65;
 const MAX_STRIKE = 0.3;
 /** Fração mínima de linhas com a mesma distância: abaixo disso o papel está curvo e a pauta engana. */
 const MIN_REGULAR = 0.6;
+/** Altura coberta por riscos, em grossuras de caneta: um traço só fica abaixo disto. */
+const MAX_SINGLE_STROKE = 1.2;
 /** Palavra escrita por cima da riscada: bloco de tinta (fração da largura) separado do risco por um vão. */
 const MIN_WORD_INK = 0.35;
 const MAX_GAP_INK = 0.55;
@@ -92,6 +101,26 @@ function followStroke(at: (x: number, y: number) => boolean, x: number, y: numbe
   return path;
 }
 
+/** Grossura da caneta: média dos trechos de tinta na horizontal, no miolo da folha. */
+function penWidth(mask: Uint8Array, width: number, height: number, pitch: number): number {
+  let sum = 0;
+  let count = 0;
+  for (let y = Math.round(height * 0.15); y < height * 0.85; y += 7) {
+    let run = 0;
+    for (let x = Math.round(width * 0.15); x < width * 0.9; x++) {
+      if (mask[y * width + x]) run++;
+      else {
+        if (run && run < pitch * 0.6) {
+          sum += Math.min(run, pitch * 0.3);
+          count++;
+        }
+        run = 0;
+      }
+    }
+  }
+  return count ? sum / count : 1;
+}
+
 /** Altura (y) de cada linha da pauta. */
 export function findRuledLines(mask: Uint8Array, width: number, height: number): number[] {
   const rows: number[] = [];
@@ -111,7 +140,7 @@ export function findRuledLines(mask: Uint8Array, width: number, height: number):
 }
 
 /** Passe a imagem em tons (filtros "color" ou "gray"): em preto e branco puro, letra emendada parece risco. */
-export function findStrikethroughs(img: RasterImage): StrikeBox[] {
+export function findStrikethroughs(img: RasterImage): Strikethrough[] {
   const { width, height } = img;
   const { mask, dark } = inkMasks(img);
   const lines = findRuledLines(mask, width, height);
@@ -206,8 +235,25 @@ export function findStrikethroughs(img: RasterImage): StrikeBox[] {
     for (let i = 0; i < limit && box.x0 > 0 && inked(box.x0 - 1); i++) box.x0--;
     for (let i = 0; i < limit && box.x1 < width - 1 && inked(box.x1 + 1); i++) box.x1++;
   }
+  const pen = penWidth(mask, width, height, pitch);
+  const kindOf = (box: StrikeBox): StrikeKind => {
+    // Linhas da imagem em que a tinta segue sem parar por mais de meia palavra.
+    let covered = 0;
+    for (let y = box.y0; y <= box.y1; y++) {
+      let run = 0;
+      let longest = 0;
+      for (let x = box.x0; x <= box.x1; x++) {
+        const ink = at(x, y) || (y > box.y0 && at(x, y - 1)) || (y < box.y1 && at(x, y + 1));
+        run = ink ? run + 1 : 0;
+        longest = Math.max(longest, run);
+      }
+      if (longest > (box.x1 - box.x0 + 1) * 0.5) covered++;
+    }
+    // A folga vertical de 1 px acima soma 2 linhas a cada traço.
+    return covered - 2 > pen * MAX_SINGLE_STROKE ? 'rasura' : 'traco';
+  };
   // Folga de 1 px para o borrão da borda do traço.
-  return merged.map(({ x0, y0, x1, y1 }) => ({ x0: Math.max(0, x0 - 1), y0, x1: Math.min(width - 1, x1 + 1), y1 }));
+  return merged.map(({ x0, y0, x1, y1 }) => ({ x0: Math.max(0, x0 - 1), y0, x1: Math.min(width - 1, x1 + 1), y1 })).map((box) => ({ ...box, kind: kindOf(box) }));
 }
 
 /** O mesmo trecho? Trocar o filtro da imagem muda a caixa em alguns pixels. */
@@ -230,7 +276,7 @@ export function cropStrike(img: RasterImage, box: StrikeBox, margin = 12): Raste
 }
 
 /** Cópia da imagem com as palavras riscadas cobertas pela cor do papel. */
-export function eraseStrikethroughs(img: RasterImage, boxes = findStrikethroughs(img)): RasterImage {
+export function eraseStrikethroughs(img: RasterImage, boxes: StrikeBox[] = findStrikethroughs(img)): RasterImage {
   const data = new Uint8ClampedArray(img.data);
   for (const box of boxes) {
     // Cor do papel em volta: a média do décimo mais claro da caixa, que pode estar quase toda riscada.

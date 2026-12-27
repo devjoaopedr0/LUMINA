@@ -28,7 +28,7 @@ const dark = (img: RasterImage, x0: number, y0: number, x1: number, y1: number) 
 const { img, rect, word } = sheet();
 word(3, 100, 10);
 word(3, 240, 10); // riscada
-rect(238, 3 * PITCH - 12, 326, 3 * PITCH - 9);
+rect(238, 3 * PITCH - 12, 326, 3 * PITCH - 10);
 word(3, 370, 10);
 rect(500, 5 * PITCH - 12, 560, 5 * PITCH - 9); // travessão: sem letra por baixo
 word(6, 100, 3);
@@ -37,6 +37,20 @@ rect(96, 6 * PITCH - 20, 122, 6 * PITCH - 18); // barra de T: curta
 const found = findStrikethroughs(img);
 assert.equal(found.length, 1, 'só a palavra riscada');
 assert.ok(found[0].x0 >= 225 && found[0].x0 <= 240 && found[0].x1 >= 325 && found[0].x1 <= 345);
+
+assert.equal(found[0].kind, 'traco', 'um traço simples');
+
+// Mais de um traço, ou borrão, é rasura.
+const twice = sheet();
+twice.word(3, 240, 10);
+twice.rect(238, 3 * PITCH - 15, 326, 3 * PITCH - 12);
+twice.rect(238, 3 * PITCH - 8, 326, 3 * PITCH - 5);
+assert.deepEqual(findStrikethroughs(twice.img).map((s) => s.kind), ['rasura']);
+const blot = sheet();
+blot.word(3, 240, 10);
+blot.rect(238, 3 * PITCH - 16, 326, 3 * PITCH - 6);
+for (let x = 242; x < 326; x += 6) blot.rect(x, 3 * PITCH - 21, x + 2, 3 * PITCH - 3);
+assert.deepEqual(findStrikethroughs(blot.img).map((s) => s.kind), ['rasura']);
 
 const clean = eraseStrikethroughs(img, found);
 assert.equal(dark(clean, 238, 3 * PITCH - 20, 328, 3 * PITCH - 3), 0, 'a palavra riscada some');

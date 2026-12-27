@@ -162,9 +162,25 @@ export function EssayScanner() {
     const image = enhanceDocument(flat, 'color');
     return findStrikethroughs(image).map((box) => ({ box, url: rasterToCanvas(cropStrike(image, box)).toDataURL() }));
   }, [flat]);
+  const rasuras = strikes.filter((s) => s.box.kind === 'rasura');
+  const simples = strikes.filter((s) => s.box.kind === 'traco');
   const erased = useMemo(() => strikes.map((s) => s.box).filter((box) => !kept.some((k) => sameStrike(k, box))), [strikes, kept]);
   const enhanced = useMemo(() => (scanned && erased.length ? eraseStrikethroughs(scanned, erased) : scanned), [scanned, erased]);
   const enhancedUrl = useMemo(() => (enhanced ? rasterToCanvas(enhanced).toDataURL('image/jpeg', 0.85) : ''), [enhanced]);
+
+  const strikeButtons = (list: typeof strikes) => (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {list.map(({ box, url }, i) => {
+        const erase = erased.includes(box);
+        return (
+          <button key={`${box.x0}-${box.y0}`} type="button" aria-pressed={erase} aria-label={`Apagar ${box.kind === 'rasura' ? 'rasura' : 'traço simples'} ${i + 1}`} onClick={() => setKept((all) => (erase ? [...all, box] : all.filter((k) => !sameStrike(k, box))))} className={`flex min-h-11 items-center gap-2 rounded-lg border bg-white px-2 py-1 font-semibold ${erase ? 'border-amber-500' : 'border-surface-line text-graphite'}`}>
+            <img src={url} alt="" className="h-8 w-auto max-w-40 object-contain" />
+            {erase ? 'Apagar' : 'Manter'}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   function addPage() {
     if (!enhanced) return;
@@ -384,22 +400,19 @@ export function EssayScanner() {
               ))}
               <Button variant="ghost" size="sm" onClick={() => { setKept([]); setFlat((f) => (f ? rotate90(f) : f)); }}><RotateCw size={14} />Girar</Button>
             </div>
-            {strikes.length ? (
-              <fieldset className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                <legend className="sr-only">Trechos riscados</legend>
-                <p>Estes trechos parecem riscados e serão apagados antes da leitura. Se algum vale, toque nele para manter.</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {strikes.map(({ box, url }, i) => {
-                    const erase = erased.includes(box);
-                    return (
-                      <button key={`${box.x0}-${box.y0}`} type="button" aria-pressed={erase} aria-label={`Apagar trecho riscado ${i + 1}`} onClick={() => setKept((all) => (erase ? [...all, box] : all.filter((k) => !sameStrike(k, box))))} className={`flex min-h-11 items-center gap-2 rounded-lg border bg-white px-2 py-1 font-semibold ${erase ? 'border-amber-500' : 'border-surface-line text-graphite'}`}>
-                        <img src={url} alt="" className="h-8 w-auto max-w-40 object-contain" />
-                        {erase ? 'Apagar' : 'Manter'}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
+            {rasuras.length ? (
+              <div className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="font-semibold">{rasuras.length === 1 ? '1 rasura encontrada' : `${rasuras.length} rasuras encontradas`}</p>
+                <p>No Enem, a palavra errada se anula com um traço simples. A IA não vai ler estes trechos. Se algum vale, toque nele para manter.</p>
+                {strikeButtons(rasuras)}
+              </div>
+            ) : null}
+            {simples.length ? (
+              <details className="mb-3 rounded-xl bg-surface-card p-3 text-sm text-graphite">
+                <summary className="cursor-pointer">{simples.length === 1 ? '1 trecho anulado com traço simples não será lido.' : `${simples.length} trechos anulados com traço simples não serão lidos.`} <span className="font-semibold underline">Conferir</span></summary>
+                <p className="mt-2">Se algum vale, toque nele para manter.</p>
+                {strikeButtons(simples)}
+              </details>
             ) : null}
             <img src={enhancedUrl} alt={`Página ${pages.length + 1} digitalizada`} className="mx-auto block max-h-[70vh] rounded-xl border border-surface-line" />
             <div className="mt-4 flex flex-wrap justify-center gap-3">
