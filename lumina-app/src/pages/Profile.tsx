@@ -242,7 +242,7 @@ export function Profile() {
           <p className="text-sm font-semibold text-primary-700">Sua conta</p>
           <h1 className="mt-1 text-3xl font-semibold text-graphite">{showPlan ? 'Perfil e plano' : 'Meu perfil'}</h1>
           <p className="mt-2 text-sm text-graphite-500">Mantenha seus dados atualizados para personalizar sua experiência.</p>
-          {showPlan ? <a href="#plano" className="mt-3 inline-block text-sm font-semibold text-primary-700 underline">Ir para o meu plano</a> : null}
+          {showPlan ? <a href="#plano" className="mt-3 block w-fit text-sm font-semibold text-primary-700 underline">Ir para o meu plano</a> : null}
           <button type="button" disabled={closingSessions} onClick={() => void handleLogoutAll()} className="mt-4 rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">{closingSessions ? 'Encerrando sessões...' : 'Sair de todos os dispositivos'}</button>
           <section className="mt-6 rounded-xl border border-surface-line bg-white p-4" aria-label="Sessões ativas">
             <h2 className="font-semibold text-graphite">Sessões ativas</h2>
