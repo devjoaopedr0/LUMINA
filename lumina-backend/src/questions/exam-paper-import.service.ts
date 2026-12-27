@@ -48,7 +48,7 @@ export function questionIdsByNumber(rows: { id: string; sourceId: string | null;
 
 /** Na Vercel só dá para gravar na pasta temporária (some com a instância). */
 const PDF_CACHE_DIR = isServerless() ? join(tmpdir(), 'exam-pdfs') : join(__dirname, '..', '..', '.cache', 'exam-pdfs');
-const INEP_PREFIX = 'https://download.inep.gov.br/';
+export const INEP_PREFIX = 'https://download.inep.gov.br/';
 
 /**
  * Acervo de provas anteriores a partir dos cadernos oficiais do INEP:

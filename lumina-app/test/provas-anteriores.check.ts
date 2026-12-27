@@ -57,10 +57,20 @@ assert.deepEqual(questionsOnPage([], 1), []);
 console.log('Provas anteriores: navegação por páginas e vínculo questão → página conferidos.');
 
 // ---- PDF embutido, título com a edição e importação em lote (13/11/2026)
-import { clampPdfPage, paperTitle, parseImportLines, sameExam } from '../src/lib/exam-paper-navigation.ts';
+import { clampPdfPage, examsOf, papersByYear, paperTitle, parseImportLines, sameExam } from '../src/lib/exam-paper-navigation.ts';
 
-assert.equal(paperTitle({ exam: { name: 'ENEM' }, year: 2024, metadataJson: { day: 2, bookletColor: 'Amarelo' } }), 'ENEM · 2024 · 2º dia (Amarelo)');
-assert.equal(paperTitle({ exam: { name: 'FUVEST' }, year: 2023, metadataJson: null }), 'FUVEST · 2023');
+const paper = (name: string, year: number, edition = '', extra = {}) => ({ exam: { name }, year, edition, ...extra });
+assert.equal(paperTitle(paper('ENEM', 2024, 'D2-AZUL', { day: 2, bookletColor: 'Azul' })), 'ENEM 2024 · 2º dia (Azul)');
+assert.equal(paperTitle(paper('ENEM', 2026, '1º dia · Caderno 1 · Azul', { bookletName: 'Caderno 1' })), 'ENEM 2026 · 1º dia · Caderno 1 · Azul');
+assert.equal(paperTitle(paper('FUVEST', 2023)), 'FUVEST 2023');
+assert.equal(paperTitle(paper('UECE', 2025, '2025.1 · 1ª fase · Gabarito 1')), 'UECE 2025.1 · 1ª fase · Gabarito 1');
+// O banco corta a edição em 40 letras: o fim é completado pelo caderno ou pela língua.
+assert.equal(paperTitle(paper('UECE', 2025, '2025.1 · 2ª fase · Filosofia e Sociologi', { bookletName: 'Filosofia e Sociologia' })), 'UECE 2025.1 · 2ª fase · Filosofia e Sociologia');
+assert.equal(paperTitle(paper('ENEM', 2020, 'PPL · 1º dia · Caderno 1 · Azul · Espanh', { bookletName: 'Caderno 1' })), 'ENEM 2020 · PPL · 1º dia · Caderno 1 · Azul · Espanhol');
+
+const acervo = [paper('UECE', 2024, '2024.2 · 1ª fase'), paper('UECE', 2025, '2025.1 · 1ª fase'), paper('ENEM', 2024), paper('UECE', 2024, '2024.1 · 1ª fase')];
+assert.deepEqual(examsOf(acervo), [{ name: 'ENEM', count: 1 }, { name: 'UECE', count: 3 }]);
+assert.deepEqual(papersByYear(acervo, 'UECE').map((g) => [g.year, g.papers.map((p) => p.edition)]), [[2025, ['2025.1 · 1ª fase']], [2024, ['2024.1 · 1ª fase', '2024.2 · 1ª fase']]]);
 
 assert.equal(clampPdfPage(0, 32), 1);
 assert.equal(clampPdfPage(40, 32), 32);

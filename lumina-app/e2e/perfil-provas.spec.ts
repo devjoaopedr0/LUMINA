@@ -1,0 +1,48 @@
+import { test, expect } from './mock-api';
+
+const billing = {
+  tier: 'FREE', tierLabel: 'Gratuito', source: 'FREE', accessUntil: null, isStudent: true, billing: null, renewal: null,
+  usage: [{ feature: 'ESSAY_CORRECTION', used: 1, limit: 2, window: 'MONTH' }],
+  founderCampaign: { open: false, remaining: 0, grantMonths: 4, endsAt: '2027-01-01' },
+  checkout: { available: false, recommended: null, monthly: null, yearly: null },
+};
+
+test('perfil e plano ficam na mesma tela, e /app/plano leva à seção do plano', async ({ page, api }) => {
+  await api.signIn();
+  api.on('GET', '/billing/me', billing);
+  await page.goto('/app/plano');
+  await expect(page).toHaveURL(/\/app\/perfil#plano$/);
+  await expect(page.getByRole('heading', { name: 'Perfil e plano', level: 1 })).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Meu plano', level: 2 })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Gratuito', exact: true })).toBeVisible();
+  await expect(page.getByText('Dados pessoais e acadêmicos')).toBeAttached();
+});
+
+test('a gestão vê só o perfil, sem plano', async ({ page, api }) => {
+  await api.signIn({ accountType: 'DIRECTOR' });
+  await page.goto('/app/perfil');
+  await expect(page.getByRole('heading', { name: 'Meu perfil', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meu plano' })).toHaveCount(0);
+  expect(api.calls.some((c) => c.path === '/billing/me')).toBe(false);
+});
+
+test('provas anteriores por vestibular e ano, com o link certo do PDF', async ({ page, api }) => {
+  await api.signIn();
+  const base = { examId: 'e', status: 'PUBLISHED', hasAnswerKey: true, day: null, bookletName: null, bookletColor: null, totalPages: 32 };
+  const uece = { ...base, id: 'u1', exam: { id: 'u', name: 'UECE' }, year: 2025, edition: '2025.1 · 1ª fase', pdfUrl: 'https://www.cev.uece.br/p.pdf', embeddedPdf: false };
+  api.on('GET', '/exam-papers', [
+    { ...base, id: 'e1', exam: { id: 'e', name: 'ENEM' }, year: 2026, edition: '1º dia · Caderno 1 · Azul', pdfUrl: 'https://download.inep.gov.br/p.pdf', embeddedPdf: true },
+    uece,
+  ]);
+  api.on('GET', '/exam-papers/u1', uece);
+  api.on('GET', '/exam-papers/u1/pages', []);
+  api.on('GET', '/exam-papers/u1/questions', [{ id: 'l1', questionId: 'q1', number: 7, pageNumber: 3, boundsJson: null, area: null, subject: 'Biologia' }]);
+  await page.goto('/app/provas-antigas');
+  await expect(page.getByRole('button', { name: /ENEM 2026 · 1º dia/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /UECE 2025\.1/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'UECE (1)' }).click();
+  await page.getByRole('button', { name: /UECE 2025\.1 · 1ª fase/ }).click();
+  await expect(page.getByRole('link', { name: 'Abrir o PDF da prova' })).toHaveAttribute('href', 'https://www.cev.uece.br/p.pdf');
+  await expect(page.getByRole('button', { name: 'Ver a prova aqui' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Resolver' })).toHaveAttribute('href', '/app/questoes?questionId=q1');
+});

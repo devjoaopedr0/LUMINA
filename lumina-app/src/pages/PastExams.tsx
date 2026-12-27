@@ -20,8 +20,10 @@ import {
 import {
   adjacentPage,
   clampPdfPage,
+  examsOf,
   pageByNumber,
   pagePosition,
+  papersByYear,
   paperTitle,
   parseImportLines,
   questionsOnPage,
@@ -29,18 +31,6 @@ import {
 } from '@/lib/exam-paper-navigation';
 
 const token = () => getAccessToken() ?? '';
-
-const STATUS_STYLE: Record<string, string> = {
-  DRAFT: 'bg-graphite-100 text-graphite-700',
-  PUBLISHED: 'bg-success-100 text-success-700',
-  ARCHIVED: 'bg-amber-100 text-amber-700',
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  DRAFT: 'Rascunho',
-  PUBLISHED: 'Publicado',
-  ARCHIVED: 'Arquivado',
-};
 
 type View = 'list' | 'paper' | 'page';
 
@@ -81,6 +71,8 @@ export function PastExams() {
   const [questions, setQuestions] = useState<ExamPaperQuestion[]>([]);
   const [currentPage, setCurrentPage] = useState<ExamPaperPage | null>(null);
   const [view, setView] = useState<View>('list');
+  const [examFilter, setExamFilter] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -109,8 +101,12 @@ export function PastExams() {
   useEffect(() => {
     apiExamPapers(token())
       .then((rows) => { setPapers(rows); setError(''); })
-      .catch(() => setError('Não foi possível carregar as provas.'));
+      .catch(() => setError('Não foi possível carregar as provas.'))
+      .finally(() => setLoading(false));
   }, []);
+
+  const exams = examsOf(papers);
+  const selectedExam = exams.find((exam) => exam.name === examFilter)?.name ?? exams[0]?.name ?? '';
 
   /** Só edições do mesmo vestibular fazem sentido: o backend recusa o resto
    * e o filtro aqui evita o aluno montar uma combinação que daria erro. */
@@ -169,7 +165,7 @@ export function PastExams() {
   /** Abre a prova no visualizador, já na página pedida. */
   async function showPdf(page = 1) {
     if (!paper) return;
-    setPdfPage(clampPdfPage(page, paper.metadataJson?.totalPages));
+    setPdfPage(clampPdfPage(page, paper.totalPages));
     setPdfError('');
     if (!pdfUrl) {
       setPdfLoading(true);
@@ -225,10 +221,9 @@ export function PastExams() {
         <div className="print:hidden">
           <Link to="/app" className="text-sm font-semibold">← Voltar à visão geral</Link>
         </div>
-        <h1 className="mt-6 text-3xl font-bold">Provas Anteriores</h1>
+        <h1 className="mt-6 text-3xl font-bold">Provas anteriores</h1>
         <p className="mt-2 text-sm text-graphite-500">
-          Acervo de provas por ano e vestibular, com navegação por página e a lista de questões
-          mapeadas.
+          Escolha o vestibular, abra uma prova e resolva as questões dela.
         </p>
 
         {error && <p role="alert" className="my-4 rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
@@ -236,36 +231,43 @@ export function PastExams() {
         {view === 'list' && (
           <section className="mt-6 rounded-xl border bg-white p-5">
             <h2 className="font-bold">Provas disponíveis</h2>
-            {papers.length === 0 ? (
-              <p className="mt-3 text-sm text-graphite-400">Nenhuma prova publicada no acervo ainda.</p>
+            {loading ? (
+              <p role="status" className="mt-3 text-sm text-graphite-500">Carregando as provas…</p>
+            ) : papers.length === 0 ? (
+              error ? null : <p className="mt-3 text-sm text-graphite-500">Nenhuma prova publicada no acervo ainda.</p>
             ) : (
-              <ul className="mt-4 space-y-3">
-                {papers.map((item) => (
-                  <li key={item.id}>
+              <>
+                <div role="group" aria-label="Vestibular" className="mt-4 flex flex-wrap gap-2">
+                  {exams.map((exam) => (
                     <button
+                      key={exam.name}
                       type="button"
-                      onClick={() => openPaper(item)}
-                      disabled={busy}
-                      className="block w-full border-b pb-3 text-left last:border-0 hover:underline disabled:opacity-50"
+                      aria-pressed={exam.name === selectedExam}
+                      onClick={() => setExamFilter(exam.name)}
+                      className={`rounded-full border px-4 py-2 text-sm font-semibold ${exam.name === selectedExam ? 'border-primary bg-primary text-graphite' : 'border-surface-line bg-white hover:border-primary'}`}
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="font-medium">{paperTitle(item)}</p>
-                          <p className="text-sm text-graphite-400">
-                            {[
-                              item.pdfUrl ? 'PDF disponível' : null,
-                              item.gabaritoJson ? 'gabarito oficial' : null,
-                              item.cadernoJson ? 'caderno de questões' : null,
-                            ].filter(Boolean).join(' · ') || 'Sem anexos'}
-                          </p>                        </div>
-                        <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[item.status] ?? STATUS_STYLE.DRAFT}`}>
-                          {STATUS_LABEL[item.status] ?? item.status}
-                        </span>
-                      </div>
+                      {exam.name} <span className="font-normal">({exam.count})</span>
                     </button>
-                  </li>
+                  ))}
+                </div>
+                {papersByYear(papers, selectedExam).map((group) => (
+                  <div key={group.year} className="mt-6">
+                    <h3 className="text-lg font-bold">{group.year}</h3>
+                    <ul className="mt-2 divide-y divide-surface-line">
+                      {group.papers.map((item) => (
+                        <li key={item.id}>
+                          <button type="button" onClick={() => void openPaper(item)} disabled={busy} className="block w-full py-3 text-left hover:underline disabled:opacity-50">
+                            <span className="block font-medium">{paperTitle(item)}</span>
+                            <span className="block text-sm text-graphite-500">
+                              {[item.pdfUrl ? 'PDF' : null, item.hasAnswerKey ? 'gabarito oficial' : null].filter(Boolean).join(' · ') || 'Questões no banco'}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </>
             )}
           </section>
         )}
@@ -321,54 +323,46 @@ export function PastExams() {
                   ← Voltar à prova
                 </button>
               )}
-              {paper.pdfUrl && (
+              {paper.embeddedPdf && (
                 <button type="button" onClick={() => void showPdf(pdfPage)} className="rounded-lg border px-4 py-2 text-sm font-semibold">
                   Ver a prova aqui
                 </button>
               )}
               {paper.pdfUrl && (
                 <a href={paper.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline">
-                  PDF oficial do INEP
+                  {paper.embeddedPdf ? 'PDF oficial do INEP' : 'Abrir o PDF da prova'}
                 </a>
               )}
             </div>
 
             <h2 className="mt-6 text-2xl font-bold">{paperTitle(paper)}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[paper.status] ?? STATUS_STYLE.DRAFT}`}>
-                {STATUS_LABEL[paper.status] ?? paper.status}
-              </span>
-              {paper.gabaritoJson && (
+              {paper.hasAnswerKey && (
                 <span className="rounded bg-success-100 px-2 py-0.5 text-xs font-medium text-success-700">
                   Gabarito oficial
                 </span>
               )}
-              {paper.cadernoJson && (
-                <span className="rounded bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700">
-                  Caderno de questões
-                </span>
-              )}
             </div>
 
-            {paper.pdfUrl && (pdfUrl || pdfLoading || pdfError) ? (
+            {paper.embeddedPdf && (pdfUrl || pdfLoading || pdfError) ? (
               <section ref={viewerRef} className="mt-6 rounded-xl border bg-white p-5" aria-label="Prova em PDF">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-bold">Prova</h3>
                   <div className="flex items-center gap-2 text-sm">
-                    <button type="button" className="rounded border px-3 py-1 disabled:opacity-40" disabled={pdfPage <= 1} onClick={() => setPdfPage((page) => clampPdfPage(page - 1, paper.metadataJson?.totalPages))}>Anterior</button>
+                    <button type="button" className="rounded border px-3 py-1 disabled:opacity-40" disabled={pdfPage <= 1} onClick={() => setPdfPage((page) => clampPdfPage(page - 1, paper.totalPages))}>Anterior</button>
                     <label className="flex items-center gap-1">
                       Página
                       <input
                         type="number"
                         min={1}
-                        max={paper.metadataJson?.totalPages}
+                        max={paper.totalPages ?? undefined}
                         value={pdfPage}
-                        onChange={(e) => setPdfPage(clampPdfPage(Number(e.target.value), paper.metadataJson?.totalPages))}
+                        onChange={(e) => setPdfPage(clampPdfPage(Number(e.target.value), paper.totalPages))}
                         className="w-16 rounded border px-2 py-1"
                       />
-                      {paper.metadataJson?.totalPages ? <span>de {paper.metadataJson.totalPages}</span> : null}
+                      {paper.totalPages ? <span>de {paper.totalPages}</span> : null}
                     </label>
-                    <button type="button" className="rounded border px-3 py-1 disabled:opacity-40" disabled={!!paper.metadataJson?.totalPages && pdfPage >= paper.metadataJson.totalPages} onClick={() => setPdfPage((page) => clampPdfPage(page + 1, paper.metadataJson?.totalPages))}>Próxima</button>
+                    <button type="button" className="rounded border px-3 py-1 disabled:opacity-40" disabled={!!paper.totalPages && pdfPage >= paper.totalPages} onClick={() => setPdfPage((page) => clampPdfPage(page + 1, paper.totalPages))}>Próxima</button>
                   </div>
                 </div>
                 {pdfLoading ? <p role="status" className="mt-4 text-sm text-graphite-500">Carregando o PDF da prova… (a primeira abertura pode levar alguns segundos)</p> : null}
@@ -414,7 +408,7 @@ export function PastExams() {
                 ) : null}
 
                 <section className="mt-6 rounded-xl border bg-white p-5">
-                  <h3 className="font-bold">Questões mapeadas ({questions.length})</h3>
+                  <h3 className="font-bold">Questões ({questions.length})</h3>
                   {questions.length === 0 ? (
                     <p className="mt-3 text-sm text-graphite-400">
                       As questões desta prova ainda não foram vinculadas ao banco de questões.
@@ -440,7 +434,7 @@ export function PastExams() {
                               >
                                 pág. {question.pageNumber}
                               </button>
-                            ) : paper.pdfUrl ? (
+                            ) : paper.embeddedPdf ? (
                               <button
                                 type="button"
                                 onClick={() => void showPdf(question.pageNumber)}
@@ -484,7 +478,7 @@ export function PastExams() {
                       >
                         <option value="">Edição base...</option>
                         {editionsOfSelected.map((item) => (
-                          <option key={item.id} value={item.id}>{item.year}</option>
+                          <option key={item.id} value={item.id}>{paperTitle(item)}</option>
                         ))}
                       </select>
                       <select
@@ -495,7 +489,7 @@ export function PastExams() {
                       >
                         <option value="">Edição comparada...</option>
                         {editionsOfSelected.map((item) => (
-                          <option key={item.id} value={item.id}>{item.year}</option>
+                          <option key={item.id} value={item.id}>{paperTitle(item)}</option>
                         ))}
                       </select>
                       <button

@@ -62,7 +62,6 @@ const EssayReviewQueuePage = lazy(() => import("@/pages/EssayReviewQueuePage").t
 const EssayReviewWorkspacePage = lazy(() => import("@/pages/EssayReviewWorkspacePage").then((m) => ({ default: m.EssayReviewWorkspacePage })));
 const EssayReviewDivergencesPage = lazy(() => import("@/pages/EssayReviewDivergencesPage").then((m) => ({ default: m.EssayReviewDivergencesPage })));
 const MasteryMap = lazy(() => import("@/pages/MasteryMap").then((m) => ({ default: m.MasteryMap })));
-const PlanPage = lazy(() => import("@/pages/PlanPage").then((m) => ({ default: m.PlanPage })));
 const Groups = lazy(() => import("@/pages/Groups").then((m) => ({ default: m.Groups })));
 const GroupReportsAdmin = lazy(() => import("@/pages/GroupReportsAdmin").then((m) => ({ default: m.GroupReportsAdmin })));
 const ExamGeneratorPage = lazy(() => import("@/pages/ExamGeneratorPage").then((m) => ({ default: m.ExamGeneratorPage })));
@@ -218,7 +217,7 @@ function App() {
           path="/app/plano"
           element={
             <ProtectedRoute>
-              <PlanPage />
+              <Navigate to="/app/perfil#plano" replace />
             </ProtectedRoute>
           }
         />

@@ -116,6 +116,11 @@ export function isNavItemVisible(rule: NavRule, ctx: NavContext): boolean {
   return true;
 }
 
+/** Perfil e plano ficam na mesma tela; a gestão e o admin não têm plano. */
+export function profileNavLabel(accountType: AccountType | null | undefined): string {
+  return canAccessPath('/app/plano', accountType) ? 'Perfil e plano' : 'Meu perfil';
+}
+
 /** Título da seção do menu para cada perfil. */
 export function navSectionTitle(accountType: AccountType | null | undefined): string {
   if (!accountType) return '';

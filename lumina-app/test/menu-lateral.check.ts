@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { discordInvite } from '../src/lib/discord.ts';
-import { canAccessPath, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle } from '../src/lib/navigation.ts';
+import { canAccessPath, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, profileNavLabel } from '../src/lib/navigation.ts';
 
 const turma = { to: '/app/turmas', onlyWithClasses: true };
 const revisoes = { to: '/app/revisoes' };
@@ -83,6 +83,10 @@ assert.equal(can('/app/cronograma', 'ADMIN'), false);
 // Fora do app, tudo aberto.
 assert.equal(can('/login', null), true);
 
+assert.equal(profileNavLabel('STUDENT_INDEPENDENT'), 'Perfil e plano');
+assert.equal(profileNavLabel('TEACHER'), 'Perfil e plano');
+assert.equal(profileNavLabel('DIRECTOR'), 'Meu perfil');
+assert.equal(profileNavLabel('ADMIN'), 'Meu perfil');
 assert.equal(navSectionTitle('TEACHER'), 'Ensino');
 assert.equal(navSectionTitle('COORDINATOR'), 'Gestão');
 assert.equal(navSectionTitle('STUDENT_INSTITUTION'), 'Estudos');
