@@ -52,6 +52,18 @@ describe('Provas antigas no catálogo (item 19)', () => {
     );
   });
 
+  it('não entrega o gabarito nem os dados internos da importação', async () => {
+    const { service, db, paper } = setup();
+    db.examPaper.findMany.mockResolvedValue([
+      { ...paper, pdfUrl: 'https://www.cev.uece.br/p.pdf', gabaritoJson: { 1: 2 }, metadataJson: { totalPages: 19, import: { startedBy: 'user-1' } } },
+      { ...paper, id: 'paper-2', pdfUrl: 'https://download.inep.gov.br/p.pdf', gabaritoJson: null, metadataJson: null },
+    ]);
+    const [uece, enem] = await service.listExamPapers('aluno');
+    expect(uece).toMatchObject({ hasAnswerKey: true, totalPages: 19, embeddedPdf: false });
+    expect(JSON.stringify(uece)).not.toMatch(/gabaritoJson|metadataJson|startedBy/);
+    expect(enem).toMatchObject({ hasAnswerKey: false, totalPages: null, embeddedPdf: true });
+  });
+
   it('detalhe, páginas e questões exigem uma prova publicada', async () => {
     const { service, db } = setup();
     await expect(service.getExamPaper('aluno', 'paper-1')).resolves.toMatchObject({ id: 'paper-1' });
@@ -75,6 +87,8 @@ describe('Provas antigas no catálogo (item 19)', () => {
     ]);
 
     const rows = await service.getExamPaperQuestions('aluno', 'paper-1');
+    // Anuladas e rascunhos não abrem para o aluno: ficam fora da lista.
+    expect(db.examPaperQuestion.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { paperId: 'paper-1', question: { status: 'PUBLISHED' } } }));
     // Achata `question.subject` para o frontend não precisar navegar a relação.
     expect(rows[0]).toEqual({ id: 'q1', questionId: 'question-1', number: 1, pageNumber: 1, boundsJson: null, area: null, subject: 'Matemática' });
   });

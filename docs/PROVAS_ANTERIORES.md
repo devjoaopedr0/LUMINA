@@ -76,3 +76,11 @@ questões) sejam testáveis sem navegador.
 - Só o ENEM (INEP) é importado em lote; outras bancas exigem mapear o formato do PDF e avaliar os direitos de reprodução.
 - As 15 questões com figura ficam fora do banco (o importador não extrai imagens), mas continuam visíveis no PDF.
 - A comparação automática entre edições continua medindo só questões repetidas.
+
+## Acervo por vestibular e ano (27/12/2026)
+
+- A lista tem um botão por vestibular e agrupa as provas por ano. O título usa a edição por extenso (`UECE 2025.1 · 2ª fase · Biologia`).
+- A API devolve só o que a tela usa: `hasAnswerKey`, `totalPages`, `day` e `embeddedPdf`. O gabarito e os dados internos da importação não saem mais na lista.
+- Questões anuladas ou em rascunho não aparecem na lista de questões da prova.
+- PDFs do INEP abrem dentro da página; os das outras bancas abrem no site de origem.
+- Só aparecem cadernos com `status = PUBLISHED`. Publicar as questões não publica o caderno: são duas situações separadas.
