@@ -343,6 +343,21 @@ A suíte `essay-correction.spec.ts` cobre os casos em que a heurística não pod
 - **Calibração pendente para o prompt novo:** a calibração v2 foi ajustada com 174 redações completas (180 coletadas; 6 falharam por 503/timeout) e está arquivada em `model/archive/llm-calibration.v2-competencia.json`. Ela não vale para `v3-c2-c4-oficial-2026`; até a recalibração, as notas usam a identidade. A amostra 29+30 de 05/11/2026 completou o teste, mas a v3 não mostrou ganho e a calibração não foi gravada; o ajuste final em n=59 escolheu isotônica em C3 e C5, mas não foi validado fora da amostra. O script aceita amostras maiores ao longo de vários dias, graças ao cache, mas não grava calibração parcial (exige pelo menos 10 redações de teste). O limite atual não é só o tamanho da amostra: C3/C1 precisam de ajuste no prompt, e a C4 melhorou mas ainda não tem significância. A validação com dois avaliadores é uma etapa separada.
 - A nota é uma **estimativa para estudo**, e a tela diz isso. A nota oficial é da banca do Enem.
 
+### Margem de erro (26/12/2026)
+
+Calculada com as respostas do v6 já guardadas e a calibração em produção, contra a nota humana do Essay-BR:
+
+| | 60 de teste | 30 fora do ajuste da calibração |
+| --- | --- | --- |
+| Erro médio no total | 134 | 119 |
+| Até 100 pontos da nota humana | 40% | 40% |
+| Até 160 pontos | **75%** | 83% |
+| Até 200 pontos | 83% | 90% |
+
+- **A IA puxa as notas para o meio:** com nota humana abaixo de 400, ela dá cerca de 150 a mais; de 700 para cima, cerca de 140 a menos.
+- **Na tela:** a nota aparece como "Nota estimada", com a faixa provável de ±160 pontos (`lumina-app/src/lib/essay-estimate.ts`). A "Confiança" em % saiu da tela, porque era um valor fixo por método (só reduzido por foto mal lida), não uma medida de acerto.
+- **Limites:** amostra pequena, notas humanas não oficiais e um avaliador por redação (a produção usa dois). Ao mudar o prompt, o modelo ou a calibração, meça de novo e ajuste a faixa.
+
 ### Segunda rodada (13/11/2026, mesmo modelo, sem cache)
 
 Mesmas 30 redações de teste, chamadas novas. O v4 fechou as 30; o v2 fechou 17 antes de a cota diária do Gemini acabar (110 chamadas). Nota bruta, sem calibração:
