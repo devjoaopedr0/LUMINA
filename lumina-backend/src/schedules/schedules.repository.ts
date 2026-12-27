@@ -328,8 +328,8 @@ export class SchedulesRepository {
     });
   }
 
-  async findUserVestibular(userId: string) {
-    return this.prisma.userVestibular.findUnique({
+  async findUserVestibular(userId: string, tx: Db = this.prisma) {
+    return tx.userVestibular.findUnique({
       where: { userId },
       include: { exam: true },
     });

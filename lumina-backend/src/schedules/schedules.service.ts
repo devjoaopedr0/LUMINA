@@ -15,6 +15,7 @@ import { goalFromProfile } from "./schedule-goal";
 import { withReadCache } from "./calendar-cache";
 import { personalDurations, type ActivityDurations } from "./activity-durations";
 import { PriorityCalibrationService } from "./priority-calibration.service";
+import type { PriorityWeights } from "./priority-calibration";
 import { PRACTICE_WINDOW_HOURS, summarizePractice } from "./schedule-practice";
 import type {
   CreateStudyScheduleDto,
@@ -379,8 +380,9 @@ export class SchedulesService {
       const legacy = this.isUntouchedLegacySession(session.tasks);
       if (session.tasks.length === 0 || legacy) {
         const current = session;
+        const weights = await this.priorityWeights();
         await this.repo.prisma.$transaction(async (tx: Db) => {
-          await this.planSession(tx, schedule, current, { replace: legacy });
+          await this.planSession(tx, weights, schedule, current, { replace: legacy });
           await this.updateProgress(tx, schedule.id);
         }, PLAN_TX_OPTIONS);
         session = await this.repo.findSessionByDate(schedule.id, day);
@@ -439,8 +441,9 @@ export class SchedulesService {
     const day = startOfDay(date);
     const session = await this.repo.findSessionByDate(schedule.id, day);
     if (session && day.getTime() >= addDays(startOfDay(new Date()), -1).getTime()) {
+      const weights = await this.priorityWeights();
       await this.repo.prisma.$transaction(async (tx: Db) => {
-        await this.planSession(tx, schedule, session, { replace: true });
+        await this.planSession(tx, weights, schedule, session, { replace: true });
         await this.updateProgress(tx, schedule.id);
       }, PLAN_TX_OPTIONS);
     }
@@ -567,13 +570,24 @@ export class SchedulesService {
     };
   }
 
+  /**
+   * Pesos da prioridade, lidos ANTES de abrir a transação do planejamento.
+   * Dentro dela, a leitura pediria uma segunda conexão com a primeira presa:
+   * com vários alunos abrindo o dia juntos, todas ficam esperando e ninguém
+   * termina. Por isso `planSession` recebe os pesos prontos.
+   */
+  private async priorityWeights(): Promise<PriorityWeights | undefined> {
+    return this.priorityCalibration?.weights();
+  }
+
   /** Fase da reta num dia (fase 3, §7). A prova é a data-alvo do vestibular
    *  do aluno; sem ela, o fim do cronograma faz o papel de dia da prova. */
   async phaseFor(
     schedule: { userId: string; startDate: Date; endDate: Date },
     date: Date,
+    tx?: Db,
   ): Promise<SchedulePhase> {
-    const vestibular = await this.repo.findUserVestibular(schedule.userId);
+    const vestibular = await this.repo.findUserVestibular(schedule.userId, tx);
     const examDate = vestibular?.targetDate ?? schedule.endDate;
     return computeSchedulePhase(schedule.startDate, examDate, startOfDay(date));
   }
@@ -658,6 +672,7 @@ export class SchedulesService {
    */
   private async planSession(
     tx: Db,
+    priorityWeights: PriorityWeights | undefined,
     schedule: ScheduleWithSubjects,
     session: { id: string; date: Date; scheduledMinutes: number },
     options: { replace?: boolean; keepTaskIds?: string[] } = {},
@@ -682,7 +697,7 @@ export class SchedulesService {
         scheduleId: schedule.id,
         date: session.date,
         scheduledMinutes: session.scheduledMinutes,
-        phase: await this.phaseFor(schedule, session.date),
+        phase: await this.phaseFor(schedule, session.date, tx),
         priorityAreas: schedule.priorityAreas,
         essay: kept.some((t) => t.activityType === StudyActivityType.REDACAO)
           ? null
@@ -698,7 +713,7 @@ export class SchedulesService {
           return minutes;
         }, {}),
         durations: await this.activityDurations(tx, schedule.id, session.date),
-        priorityWeights: await this.priorityCalibration?.weights(),
+        priorityWeights,
       },
       schedule.userId,
       schedule.scheduleSubjects.map((ss) => ({
@@ -728,6 +743,7 @@ export class SchedulesService {
     else excluded.add(topicId);
     const excludedTopicIds = [...excluded];
 
+    const weights = await this.priorityWeights();
     await this.repo.prisma.$transaction(async (tx: Db) => {
       await tx.studySchedule.update({ where: { id: schedule.id }, data: { excludedTopicIds } });
       if (included) return;
@@ -746,7 +762,7 @@ export class SchedulesService {
       if (sessionIds.length === 0) return;
       const sessions = await tx.studySession.findMany({ where: { id: { in: sessionIds } } });
       for (const session of sessions) {
-        await this.planSession(tx, { ...schedule, excludedTopicIds }, session, { replace: true });
+        await this.planSession(tx, weights, { ...schedule, excludedTopicIds }, session, { replace: true });
       }
       await this.updateProgress(tx, schedule.id);
     }, PLAN_TX_OPTIONS);
@@ -881,6 +897,7 @@ export class SchedulesService {
       if (saturday > schedule.endDate) {
         throw new BadRequestException("O próximo sábado já fica fora do período do cronograma.");
       }
+      const weights = await this.priorityWeights();
       await this.repo.prisma.$transaction(async (tx: Db) => {
         const existing = await tx.studySession.findUnique({
           where: { scheduleId_date: { scheduleId: schedule.id, date: saturday } },
@@ -892,7 +909,7 @@ export class SchedulesService {
           (await tx.studySession.create({
             data: { scheduleId: schedule.id, date: saturday, scheduledMinutes: 0 },
           }));
-        if (existing) await this.planSession(tx, schedule, existing);
+        if (existing) await this.planSession(tx, weights, schedule, existing);
         await this.repo.updateTask(taskId, { sessionId: target.id }, tx);
         await this.updateProgress(tx, schedule.id);
       }, PLAN_TX_OPTIONS);
@@ -905,6 +922,7 @@ export class SchedulesService {
     const redistribute = dto.strategy === "AUTO" && task.topicId !== null;
 
     try {
+      const weights = await this.priorityWeights();
       return await this.repo.prisma.$transaction(async (tx: Db) => {
         const target = await tx.studySession.findFirst({
           where: {
@@ -920,7 +938,7 @@ export class SchedulesService {
 
         // O dia de destino precisa do próprio plano ANTES de receber a
         // tarefa: um dia que já tem tarefa não é mais gerado ao ser aberto.
-        await this.planSession(tx, schedule, target);
+        await this.planSession(tx, weights, schedule, target);
         const movedTo = formatDate(target.date);
 
         if (!redistribute) {
@@ -931,7 +949,7 @@ export class SchedulesService {
 
         const before = await this.minutesBySubject(tx, target.id);
         await this.repo.updateTask(taskId, { sessionId: target.id }, tx);
-        await this.planSession(tx, schedule, target, { replace: true, keepTaskIds: [taskId] });
+        await this.planSession(tx, weights, schedule, target, { replace: true, keepTaskIds: [taskId] });
         const after = await this.minutesBySubject(tx, target.id);
 
         const names = [...new Set([...before.keys(), ...after.keys()])].sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -1178,6 +1196,7 @@ export class SchedulesService {
     const schedule = await this.repo.findScheduleByUserId(userId);
     if (!schedule) return null;
 
+    const weights = await this.priorityWeights();
     return this.repo.prisma.$transaction(async (tx: Db) => {
       const missedTasks = await tx.studyTask.findMany({
         where: {
@@ -1201,7 +1220,7 @@ export class SchedulesService {
       // Cada dia de destino ganha o próprio plano antes de receber tarefa
       // de fora — dia que já tem tarefa não é mais gerado ao ser aberto.
       const targets = futureSessions.slice(0, missedTasks.length);
-      for (const target of targets) await this.planSession(tx, schedule, target);
+      for (const target of targets) await this.planSession(tx, weights, schedule, target);
 
       let idx = 0;
       for (const t of missedTasks) {

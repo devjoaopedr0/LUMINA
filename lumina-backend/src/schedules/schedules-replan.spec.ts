@@ -5,6 +5,7 @@ import { validate } from 'class-validator';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateStudyScheduleDto, ReplanTaskDto, UpdateStudyScheduleDto } from './dto/create-study-schedule.dto';
 import { SchedulesService } from './schedules.service';
+import { DEFAULT_PRIORITY_WEIGHTS } from './priority-calibration';
 import { SchedulesRepository } from './schedules.repository';
 
 /**
@@ -308,6 +309,34 @@ describe('Cronograma: replanejamento, onboarding e cronogramas antigos', () => {
       expect(await service.updateSchedule('user', 'schedule', { dailyMinutes: 60 })).toBeNull();
       expect(db.$transaction).not.toHaveBeenCalled();
     });
+  });
+
+  // Dentro da transação, qualquer leitura fora de `tx` pede uma segunda conexão
+  // com a primeira presa: vários alunos abrindo o dia juntos travavam a API.
+  it('planejar o dia não usa outra conexão dentro da transação', async () => {
+    const tx = { ...db };
+    let inside = false;
+    db.$transaction = vi.fn(async (callback: (client: unknown) => unknown) => {
+      inside = true;
+      const result = await callback(tx);
+      inside = false;
+      return result;
+    });
+    const weights = vi.fn(async () => {
+      expect(inside).toBe(false);
+      return DEFAULT_PRIORITY_WEIGHTS;
+    });
+    repo.findUserVestibular.mockImplementation(async (_userId: string, client: unknown) => {
+      if (inside) expect(client).toBe(tx);
+      return null;
+    });
+    repo.findSessionByDate.mockResolvedValue({ id: 'session', date: new Date('2026-09-30'), scheduledMinutes: 120, tasks: [] });
+    const planner = new SchedulesService(repo as never, generator as never, {} as never, { weights } as never);
+
+    await planner.getDailySession('user', new Date('2026-09-30'));
+
+    expect(weights).toHaveBeenCalledTimes(1);
+    expect(generator.buildTasksForSession.mock.calls[0][0].priorityWeights).toBe(DEFAULT_PRIORITY_WEIGHTS);
   });
 
   describe('cronograma criado antes do gerador adaptativo', () => {
