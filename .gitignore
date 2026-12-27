@@ -12,3 +12,8 @@ lumina-backend/.auditoria-dados/
 
 # Arquivos gravados pelo armazenamento local (STORAGE_DRIVER=local)
 lumina-backend/.storage/
+
+# Backups do banco (docs/BACKUP_BANCO.md): têm dados pessoais
+*.luminabk
+*.luminabk.parcial
+teste-temporario-*/
