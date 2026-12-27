@@ -30,7 +30,7 @@ import { checklistFeedback } from './grading/checklist';
 import { EssayMcpClient } from './mcp/essay-mcp-client';
 import { MAX_OCR_LINES } from './mcp/essay-mcp-server';
 import llmCalibration from './model/llm-calibration.json';
-import { combineConfidence, linesToText, MAX_LINES_PER_PAGE, parseTranscription, transcribeEssayPages } from './ocr/essay-ocr';
+import { accentsDropped, combineConfidence, linesToText, MAX_LINES_PER_PAGE, parseTranscription, transcribeEssayPages } from './ocr/essay-ocr';
 import { tokenize } from './rag/bm25';
 import { EssayKnowledgeBase } from './rag/knowledge-base';
 import { decodeImage } from './essay-correction.service';
@@ -714,6 +714,32 @@ describe('Leitura da foto (OCR por visão)', () => {
     const tools = await EssayMcpClient.connect();
     expect((await tools.analisarRedacao({ texto: ESSAY, linhas_ocr: MAX_OCR_LINES })).lines).toBe(MAX_OCR_LINES);
     await tools.close();
+  });
+
+  it('não repete o título como primeira linha do texto', async () => {
+    const linhas = [{ n: 1, texto: 'Registro civil no Brasil' }, { n: 2, texto: 'Para a filósofa, a justiça se constrói.' }];
+    const read = (titulo: string | null) => transcribeEssayPages(vi.fn().mockResolvedValue({ text: JSON.stringify({ titulo, linhas, confianca: 0.9 }), model: 'v' }), ['data:image/jpeg;base64,AAA']);
+    expect(await read('Registro civil no Brasil')).toMatchObject({ title: 'Registro civil no Brasil', text: 'Para a filósofa, a justiça se constrói.' });
+    expect((await read(null))?.text).toContain('Registro civil no Brasil');
+  });
+
+  it('relê a folha quando a leitura perde todos os acentos', async () => {
+    const semAcento = 'A MANIPULACAO E A INFORMACAO SAO VISIVEIS NA POPULACAO E NAS NACOES.';
+    const comAcento = 'A MANIPULAÇÃO E A INFORMAÇÃO SÃO VISÍVEIS NA POPULAÇÃO E NAS NAÇÕES.';
+    expect(accentsDropped(semAcento)).toBe(true);
+    expect(accentsDropped(semAcento.replace(/CAO/g, 'ÇAO'))).toBe(true);
+    expect(accentsDropped(comAcento)).toBe(false);
+    expect(accentsDropped(comAcento.replace('NAÇÕES', 'nacoes'))).toBe(false);
+    const answer = (texto: string) => ({ text: JSON.stringify({ linhas: [{ n: 1, texto }], confianca: 0.9 }), model: 'v' });
+    const vision = vi.fn().mockResolvedValueOnce(answer(semAcento)).mockResolvedValueOnce(answer(comAcento));
+    const fixed = await transcribeEssayPages(vision, ['data:image/jpeg;base64,AAA']);
+    expect(vision).toHaveBeenCalledTimes(2);
+    expect(fixed).toMatchObject({ text: comAcento, warnings: [] });
+    // O aluno escreveu mesmo sem acentos (ou a segunda leitura falhou): fica o que foi lido, com aviso.
+    const same = await transcribeEssayPages(vi.fn().mockResolvedValue(answer(semAcento)), ['data:image/jpeg;base64,AAA']);
+    expect(same).toMatchObject({ text: semAcento, warnings: [expect.stringMatching(/acento/)] });
+    const failed = await transcribeEssayPages(vi.fn().mockResolvedValueOnce(answer(semAcento)).mockRejectedValue(new Error('429')), ['data:image/jpeg;base64,AAA']);
+    expect(failed?.text).toBe(semAcento);
   });
 
   it('avisa quando a leitura termina no meio de uma frase', async () => {
