@@ -15,8 +15,12 @@ export interface StrikeBox { x0: number; y0: number; x1: number; y1: number }
 const MIN_PITCH = 12;
 /** Comprimento mínimo do risco, em alturas de linha: menor que isso é barra de T, H ou letra emendada. */
 const MIN_STRIKE = 1.35;
+/** Traço fino precisa ser mais comprido: em "ESSES", as barras do meio se alinham e parecem um risco. */
+const MIN_THIN_STRIKE = 1.5;
+/** Grossura média (em alturas de linha) a partir da qual o traço curto já conta como risco. */
+const THICK = 0.22;
 /** Mudanças de altura por pixel: o risco é liso, a letra cursiva emendada sobe e desce. */
-const MAX_ROUGHNESS = 0.12;
+const MAX_ROUGHNESS = 0.06;
 
 /** Preto e branco pelo limiar de Otsu (1 = tinta). */
 function inkMask(img: RasterImage): Uint8Array {
@@ -124,6 +128,17 @@ export function findStrikethroughs(img: RasterImage): StrikeBox[] {
           if (a) above++;
           if (b) below++;
         });
+        if (length < pitch * MIN_THIN_STRIKE) {
+          let thickness = 0;
+          path.forEach((py, i) => {
+            let up = 0;
+            let down = 0;
+            while (up < pitch && at(x0 + i, py - up - 1)) up++;
+            while (down < pitch && at(x0 + i, py + down + 1)) down++;
+            thickness += Math.min(pitch, up + down + 1);
+          });
+          if (thickness / length < pitch * THICK) continue;
+        }
         if (above < length * 0.3 || below < length * 0.25) continue;
         boxes.push({ x0, x1: x0 + length - 1, y0: Math.max(0, base - Math.round(pitch * 0.85)), y1: base - 2 });
       }
@@ -151,6 +166,25 @@ export function findStrikethroughs(img: RasterImage): StrikeBox[] {
   }
   // Folga de 1 px para o borrão da borda do traço.
   return merged.map((box) => ({ ...box, x0: Math.max(0, box.x0 - 1), x1: Math.min(width - 1, box.x1 + 1) }));
+}
+
+/** O mesmo trecho? Trocar o filtro da imagem muda a caixa em alguns pixels. */
+export function sameStrike(a: StrikeBox, b: StrikeBox): boolean {
+  return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
+}
+
+/** Recorte da imagem em volta do trecho, para o aluno conferir a palavra. */
+export function cropStrike(img: RasterImage, box: StrikeBox, margin = 12): RasterImage {
+  const x0 = Math.max(0, box.x0 - margin);
+  const y0 = Math.max(0, box.y0 - 4);
+  const width = Math.min(img.width - 1, box.x1 + margin) - x0 + 1;
+  const height = Math.min(img.height - 1, box.y1 + 4) - y0 + 1;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const from = ((y0 + y) * img.width + x0) * 4;
+    data.set(img.data.subarray(from, from + width * 4), y * width * 4);
+  }
+  return { width, height, data };
 }
 
 /** Cópia da imagem com as palavras riscadas cobertas pela cor do papel. */

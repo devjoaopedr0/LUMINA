@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { eraseStrikethroughs, findStrikethroughs } from '../src/lib/strikethrough.ts';
+import { cropStrike, eraseStrikethroughs, findStrikethroughs, sameStrike } from '../src/lib/strikethrough.ts';
 import type { RasterImage } from '../src/lib/doc-scanner.ts';
 
 // Folha sintética: 10 linhas de pauta a cada 32 px e "palavras" feitas de hastes.
@@ -43,6 +43,13 @@ assert.equal(dark(clean, 238, 3 * PITCH - 20, 328, 3 * PITCH - 3), 0, 'a palavra
 assert.equal(dark(clean, 100, 3 * PITCH - 20, 190, 3 * PITCH - 3), dark(img, 100, 3 * PITCH - 20, 190, 3 * PITCH - 3), 'a vizinha fica');
 assert.equal(dark(clean, 0, 3 * PITCH, W - 1, 3 * PITCH + 1), W * 2, 'a pauta fica');
 assert.ok(dark(img, 238, 3 * PITCH - 20, 328, 3 * PITCH - 3) > 0, 'a imagem original não muda');
+
+// O aluno confere o recorte, e a escolha dele sobrevive à troca de filtro.
+const crop = cropStrike(img, found[0]);
+assert.equal(crop.data.length, crop.width * crop.height * 4);
+assert.ok(dark(crop, 0, 0, crop.width - 1, crop.height - 1) > 0, 'o recorte mostra a palavra');
+assert.ok(sameStrike(found[0], { ...found[0], x0: found[0].x0 + 3, y1: found[0].y1 + 1 }));
+assert.ok(!sameStrike(found[0], { ...found[0], x0: 370, x1: 460 }));
 
 // Sem pauta reconhecida, não mexe em nada.
 const plain = sheet(false);

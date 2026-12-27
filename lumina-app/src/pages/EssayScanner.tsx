@@ -20,7 +20,7 @@ import {
   type EssayTheme,
 } from '@/lib/api';
 import { detectDocument, enhanceDocument, outputSize, rotate90, warpPerspective, type EnhanceMode, type Quad, type RasterImage } from '@/lib/doc-scanner';
-import { eraseStrikethroughs, findStrikethroughs } from '@/lib/strikethrough';
+import { cropStrike, eraseStrikethroughs, findStrikethroughs, sameStrike, type StrikeBox } from '@/lib/strikethrough';
 import { fileToRaster, MAX_OUTPUT_SIDE, nextFrame, rasterToCanvas, rasterToJpeg, videoToRaster } from '@/lib/doc-scanner-canvas';
 
 type Step = 'capture' | 'camera' | 'corners' | 'preview' | 'sending' | 'reading' | 'review' | 'done';
@@ -52,7 +52,8 @@ export function EssayScanner() {
   // Página digitalizada (já desentortada) e o filtro aplicado.
   const [flat, setFlat] = useState<RasterImage | null>(null);
   const [mode, setMode] = useState<EnhanceMode>('color');
-  const [eraseStrikes, setEraseStrikes] = useState(true);
+  /** Trechos que o aluno mandou manter: não estavam riscados. */
+  const [kept, setKept] = useState<StrikeBox[]>([]);
   const [pages, setPages] = useState<string[]>([]);
   // Leitura e revisão.
   const [scan, setScan] = useState<EssayScan | null>(null);
@@ -143,6 +144,7 @@ export function EssayScanner() {
     setWorking('Corrigindo perspectiva e luz…');
     await nextFrame();
     try {
+      setKept([]);
       setFlat(warpPerspective(photo, quad, outputSize(quad, MAX_OUTPUT_SIDE)));
       setStep('preview');
     } catch {
@@ -154,8 +156,9 @@ export function EssayScanner() {
 
   const scanned = useMemo(() => (flat ? enhanceDocument(flat, mode) : null), [flat, mode]);
   // A IA lê a palavra riscada como se valesse; por isso ela sai da imagem antes do envio.
-  const strikes = useMemo(() => (scanned ? findStrikethroughs(scanned) : []), [scanned]);
-  const enhanced = useMemo(() => (scanned && eraseStrikes && strikes.length ? eraseStrikethroughs(scanned, strikes) : scanned), [scanned, strikes, eraseStrikes]);
+  const strikes = useMemo(() => (scanned ? findStrikethroughs(scanned).map((box) => ({ box, url: rasterToCanvas(cropStrike(scanned, box)).toDataURL() })) : []), [scanned]);
+  const erased = useMemo(() => strikes.map((s) => s.box).filter((box) => !kept.some((k) => sameStrike(k, box))), [strikes, kept]);
+  const enhanced = useMemo(() => (scanned && erased.length ? eraseStrikethroughs(scanned, erased) : scanned), [scanned, erased]);
   const enhancedUrl = useMemo(() => (enhanced ? rasterToCanvas(enhanced).toDataURL('image/jpeg', 0.85) : ''), [enhanced]);
 
   function addPage() {
@@ -374,15 +377,24 @@ export function EssayScanner() {
               {MODES.map((m) => (
                 <button key={m.mode} type="button" role="radio" aria-checked={mode === m.mode} onClick={() => setMode(m.mode)} className={`rounded-full px-3 py-1 text-sm font-semibold ${mode === m.mode ? 'bg-graphite text-white' : 'bg-surface-card text-graphite'}`}>{m.label}</button>
               ))}
-              <Button variant="ghost" size="sm" onClick={() => setFlat((f) => (f ? rotate90(f) : f))}><RotateCw size={14} />Girar</Button>
+              <Button variant="ghost" size="sm" onClick={() => { setKept([]); setFlat((f) => (f ? rotate90(f) : f)); }}><RotateCw size={14} />Girar</Button>
             </div>
             {strikes.length ? (
-              <label className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                <input type="checkbox" className="mt-0.5" checked={eraseStrikes} onChange={(e) => setEraseStrikes(e.target.checked)} />
-                <span>
-                  Apagar {strikes.length === 1 ? '1 trecho riscado' : `${strikes.length} trechos riscados`} da imagem, para a IA não ler o que você riscou. Se sumiu alguma palavra que vale, desmarque.
-                </span>
-              </label>
+              <fieldset className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                <legend className="sr-only">Trechos riscados</legend>
+                <p>Estes trechos parecem riscados e serão apagados antes da leitura. Se algum vale, toque nele para manter.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {strikes.map(({ box, url }, i) => {
+                    const erase = erased.includes(box);
+                    return (
+                      <button key={`${box.x0}-${box.y0}`} type="button" aria-pressed={erase} aria-label={`Apagar trecho riscado ${i + 1}`} onClick={() => setKept((all) => (erase ? [...all, box] : all.filter((k) => !sameStrike(k, box))))} className={`flex min-h-11 items-center gap-2 rounded-lg border bg-white px-2 py-1 font-semibold ${erase ? 'border-amber-500' : 'border-surface-line text-graphite'}`}>
+                        <img src={url} alt="" className="h-8 w-auto max-w-40 object-contain" />
+                        {erase ? 'Apagar' : 'Manter'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
             ) : null}
             <img src={enhancedUrl} alt={`Página ${pages.length + 1} digitalizada`} className="mx-auto block max-h-[70vh] rounded-xl border border-surface-line" />
             <div className="mt-4 flex flex-wrap justify-center gap-3">

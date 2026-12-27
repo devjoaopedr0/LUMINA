@@ -364,7 +364,7 @@ Medida em 7 folhas reais dos manuais de correção do Inep (Enem 2018), contra t
 
 Erros que todos os modelos testados cometem, e o que o código faz:
 
-- **Palavra riscada entra no texto.** `lumina-app/src/lib/strikethrough.ts` acha o risco na folha digitalizada e apaga o trecho antes do envio. O aluno vê o resultado na prévia e pode desmarcar. Em 34 folhas, marcou 14 trechos: 13 riscos reais e 1 falso, causado por anotação colorida do próprio manual. Riscos curtos ou muito inclinados escapam, de propósito: apagar palavra válida é pior. Sem pauta visível, não mexe em nada.
+- **Palavra riscada entra no texto.** `lumina-app/src/lib/strikethrough.ts` acha o risco na folha digitalizada e apaga o trecho antes do envio. A prévia mostra o recorte de cada trecho, e o aluno toca para manter o que vale. Com o tratamento de imagem do app (filtro Realçado): nas 31 folhas usadas no ajuste, 18 marcações, todas riscos reais; em 24 folhas novas, 8 marcações, 6 reais e 2 em palavra válida (uma delas sublinhada pelo manual). A regra final foi apertada depois de ver essas 24 folhas, então elas não são mais uma prova independente. Três folhas com caixas coloridas do manual em volta das palavras ficaram fora da conta, porque as caixas são confundidas com risco. Riscos curtos ou muito inclinados escapam, de propósito: apagar palavra válida é pior. Sem pauta visível, não mexe em nada.
 - **Folha em letra de forma lida sem nenhum acento.** `accentsDropped` percebe e relê uma vez. Se continuar sem acentos, avisa o aluno.
 - **Erro de ortografia "consertado" ("porén" vira "porém").** Não há correção segura por código: só a imagem diz o que o aluno escreveu. Continua valendo a conferência do aluno.
 
