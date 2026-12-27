@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Plus } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -12,17 +12,17 @@ interface AccordionItemProps {
 
 function AccordionItem({ question, answer, isOpen, onToggle }: AccordionItemProps) {
   return (
-    <div className="border-b border-surface-line">
+    <div className={cn("rounded-2xl border bg-white transition-colors", isOpen ? "border-primary-600" : "border-surface-line")}>
       <button
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-4 py-6 text-left"
+        className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left md:px-6"
         aria-expanded={isOpen}
       >
-        <span className="text-base md:text-lg font-medium text-graphite">{question}</span>
-        <ChevronDown
+        <span className="text-base md:text-lg font-medium text-ink">{question}</span>
+        <Plus
           className={cn(
-            "h-5 w-5 shrink-0 text-graphite-500 transition-transform duration-300",
-            isOpen && "rotate-180 text-primary-600"
+            "h-8 w-8 shrink-0 rounded-lg bg-surface-card p-2 text-ink transition-transform duration-300",
+            isOpen && "rotate-45 bg-primary"
           )}
         />
       </button>
@@ -35,7 +35,7 @@ function AccordionItem({ question, answer, isOpen, onToggle }: AccordionItemProp
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             className="overflow-hidden"
           >
-            <p className="pb-6 text-sm md:text-base leading-relaxed text-graphite-500">
+            <p className="px-5 pb-6 md:px-6 text-base leading-relaxed text-graphite-500">
               {answer}
             </p>
           </motion.div>
@@ -49,7 +49,7 @@ export function Accordion({ items }: { items: { question: string; answer: string
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <div className="divide-y-0">
+    <div className="grid gap-3">
       {items.map((item, i) => (
         <AccordionItem
           key={item.question}

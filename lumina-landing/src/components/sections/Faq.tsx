@@ -1,6 +1,5 @@
 import { Reveal } from "@/components/ui/Reveal";
 import { Accordion } from "@/components/ui/Accordion";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 
 const FAQ_ITEMS = [
   {
@@ -24,9 +23,9 @@ const FAQ_ITEMS = [
       "Sim. Professores usam a gestão de turmas, o cartão-resposta e a correção sem custo, e cursinhos e escolas podem contratar uma licença institucional que estende o Premium a todos os alunos. Fale com a gente para montar a licença.",
   },
   {
-    question: "Meus dados de estudo estão seguros?",
+    question: "Como a Lumina usa meus dados?",
     answer:
-      "Sim. Usamos seus dados de desempenho só pra deixar sua experiência mais personalizada — nunca compartilhamos nada com terceiros sem sua autorização.",
+      "Usamos seus dados para fazer a plataforma funcionar e personalizar seus estudos. Não vendemos seus dados nem os usamos para publicidade de terceiros. Para corrigir redações e responder dúvidas, a LuminIA usa provedores de inteligência artificial, que recebem só o necessário para cada tarefa. Os detalhes estão na Política de Privacidade, no fim desta página.",
   },
   {
     question: "Posso cancelar quando quiser?",
@@ -37,19 +36,13 @@ const FAQ_ITEMS = [
 
 export function Faq() {
   return (
-    <section id="faq" className="py-24 md:py-32">
-      <div className="container-lumina">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,380px)_1fr] lg:gap-20">
-          <SectionHeading
-            align="left"
-            kicker="FAQ"
-            title="Perguntas frequentes"
-            subtitle="Não encontrou o que procurava? Fale com a gente pelo nosso suporte."
-          />
-
-          <Reveal delay={0.15}>
-            <Accordion items={FAQ_ITEMS} />
-          </Reveal>
+    <section id="faq" className="scroll-mt-18 bg-white pb-20 md:pb-28">
+      <div className="mx-auto max-w-[900px] px-6">
+        <Reveal>
+          <h2 className="text-center text-4xl leading-[1.05] font-medium text-ink md:text-6xl">Ficou alguma dúvida?</h2>
+        </Reveal>
+        <div className="mt-10 md:mt-14">
+          <Accordion items={FAQ_ITEMS} />
         </div>
       </div>
     </section>
