@@ -407,6 +407,14 @@ Leitura:
 - para voltar ao v2, basta trocar `GRADER_PROMPT_VERSION` de volta para `v2-competencia`: a calibração dele continua no arquivo;
 - antes de calibrar o v6, falta uma segunda rodada de medição e uma amostra de calibração (`--prompt v6-checagem --calib 30 --test 30`, sem `--write false`, o que grava a calibração do v6 e arquiva a do v2).
 
+### Correções de 26/12/2026 (sem mudar o prompt do corretor)
+
+Teste com uma redação nota 1000 do Enem 2021 digitada: a LUMINA deu 960 (C1 = 160, por um desvio real).
+
+- **JSON inválido na C1:** o modelo às vezes fecha as aspas antes da seta (`["trecho" -> tipo]`) e a correção inteira falhava. `extractCompetencyJson` refaz o item e tenta de novo, só quando o JSON falha.
+- **Pontos fortes e problemas:** o v6 não pede esses campos. Agora eles saem da "checagem" que o modelo já responde (`grading/checklist.ts`), só com trechos que existem na redação. O prompt não mudou, então a calibração continua valendo e a nota não muda.
+- **Foto com mais de 30 linhas:** a leitura cortava em 40 linhas sem avisar, e o modelo às vezes parava na 30. O limite passou a 60 por página, com aviso quando corta, e a instrução manda ler até a última linha. Texto que termina no meio de uma frase também gera aviso para o aluno conferir.
+
 ### Calibração do v6 (14/11/2026)
 
 Rodada com `--prompt v6-checagem --calib 30 --test 30` (`gemini:gemini-3.5-flash-lite`). Das 30 redações de calibração, 26 fecharam; 4 bateram no limite de chamadas por minuto do Gemini. As 30 de teste vieram do cache. A calibração do v2 continua arquivada em `model/archive/llm-calibration.v2-competencia.json`.

@@ -27,6 +27,7 @@
  */
 import { EssayTextAnalysis } from '../analysis/text-analysis';
 import { CARTILHA_2026, CompetencyId, COMPETENCY_IDS, KNOWLEDGE_DOCUMENTS, KnowledgeDocument } from '../knowledge';
+import { checklistFeedback, repairArrowItems } from './checklist';
 import { stripAccents } from '../rag/bm25';
 import type { CartilhaHit, CompetencyGrade, EssayTools } from '../mcp/essay-mcp-client';
 import { applyCalibrationFn, CalibrationFn, IDENTITY_FN } from './calibration';
@@ -302,6 +303,17 @@ export function repairInvalidEscapes(json: string): string {
   return json.replace(/\\(u[0-9a-fA-F]{4}|["\\/bfnrt])|\\/g, (match, valid: string | undefined) => (valid ? match : '\\\\'));
 }
 
+/** Resposta de uma competência: aceita também o item com a seta fora das aspas. */
+export function extractCompetencyJson(text: string): unknown {
+  try {
+    return extractJson(text);
+  } catch (error) {
+    const repaired = repairArrowItems(text);
+    if (repaired === text) throw error;
+    return extractJson(repaired);
+  }
+}
+
 function normalizeQuote(text: string): string {
   return stripAccents(text.toLowerCase()).replace(/[^a-z0-9]+/g, ' ').trim();
 }
@@ -366,15 +378,23 @@ export function parseCompetencyEvaluation(
   const justification = String(data.justificativa ?? '').trim().slice(0, 1500);
   const levelExplanation = String(data.explicacao_nivel ?? '').trim().slice(0, 900) || justification;
   const fallback = 'A nota corresponde ao nível cujo descritor melhor descreve o desempenho observado nesta competência.';
+  const score = snapToLevel(applyCalibrationFn(fn, clamped));
+  // O v6 responde com a checagem no lugar destas listas (ver checklist.ts).
+  const haystack = normalizeQuote(essay);
+  const checked = checklistFeedback(competency, data.checagem, (quote) => {
+    const n = normalizeQuote(quote);
+    return n.length > 0 && ` ${haystack} `.includes(` ${n} `);
+  });
   const run: CompetencyRun = {
     competency,
     evaluator: label,
     model,
     rawScore: clamped,
-    score: snapToLevel(applyCalibrationFn(fn, clamped)),
+    score,
     justification: justification || levelExplanation || fallback,
-    strengths: textList(data.pontos_fortes),
-    problems: textList(data.problemas),
+    strengths: Array.isArray(data.pontos_fortes) ? textList(data.pontos_fortes) : checked.strengths,
+    // Com 200 não há "o que impede uma nota maior".
+    problems: Array.isArray(data.problemas) ? textList(data.problemas) : score < 200 ? checked.problems : [],
     levelExplanation: levelExplanation || fallback,
     tip: String(data.como_melhorar ?? '').trim().slice(0, 600) || 'Reescreva os trechos apontados em "problemas" e compare a nova versão com o descritor do nível seguinte.',
     evidence: verifiedEvidence(data.trechos, essay),
@@ -654,7 +674,7 @@ export class EssayGrader {
       const result = await this.deps.llm({ system: activePromptSet(this.promptVersion).system, prompt, temperature, maxTokens: 900 });
       if (!result) return null;
       try {
-        return parseCompetencyEvaluation(extractJson(result.text), competency, prepared.input.text, prepared.allowedRefs, this.deps.calibration, label, result.model, this.promptVersion);
+        return parseCompetencyEvaluation(extractCompetencyJson(result.text), competency, prepared.input.text, prepared.allowedRefs, this.deps.calibration, label, result.model, this.promptVersion);
       } catch (error) {
         lastError = error;
       }
@@ -773,7 +793,8 @@ export class EssayGrader {
         level: levelText(gradeById.get(id), score),
         justification: lead.run.competencies[id].justification,
         strengths: lead.run.competencies[id].strengths,
-        problems: lead.run.competencies[id].problems,
+        // Se o avaliador escolhido não citou nenhum problema, vale o que o outro citou.
+        problems: score < 200 ? ([lead, ...used].map((c) => c.run.competencies[id].problems).find((p) => p.length) ?? []) : [],
         levelExplanation: lead.run.competencies[id].levelExplanation,
         evidence: dedupeQuotes(used.flatMap((c) => c.run.competencies[id].evidence)).slice(0, 3),
         citations: (refs.length ? refs : [`${id.toLowerCase()}-niveis`]).map((ref) => ({ id: ref, ...(prepared.chunkInfo.get(ref) ?? { title: ref, citation: '' }) })),

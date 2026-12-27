@@ -16,6 +16,7 @@ import {
   EvaluatorRun,
   buildCompetencyPrompt,
   buildCompetencyQuery,
+  extractCompetencyJson,
   extractJson,
   GRADER_PROMPT_VERSION,
   LlmCalibration,
@@ -25,9 +26,11 @@ import {
 } from './grading/essay-grader';
 import { extractFeatures, fitRidge, FEATURE_NAMES, snapToLevel } from './grading/feature-model';
 import { ARCHIVED_KNOWLEDGE_BASE, CARTILHA_2026, COMPETENCY_GRID, CURRENT_KNOWLEDGE_BASE, KNOWLEDGE_BASE, KNOWLEDGE_DOCUMENTS } from './knowledge';
+import { checklistFeedback } from './grading/checklist';
 import { EssayMcpClient } from './mcp/essay-mcp-client';
+import { MAX_OCR_LINES } from './mcp/essay-mcp-server';
 import llmCalibration from './model/llm-calibration.json';
-import { combineConfidence, linesToText, parseTranscription, transcribeEssayPages } from './ocr/essay-ocr';
+import { combineConfidence, linesToText, MAX_LINES_PER_PAGE, parseTranscription, transcribeEssayPages } from './ocr/essay-ocr';
 import { tokenize } from './rag/bm25';
 import { EssayKnowledgeBase } from './rag/knowledge-base';
 import { decodeImage } from './essay-correction.service';
@@ -540,6 +543,14 @@ describe('Corretor por competência', () => {
     expect(result).toMatchObject({ total: 0, method: 'regra', annulment: { code: 'TEXTO_INSUFICIENTE' } });
   });
 
+  it('mostra o problema citado só pelo segundo avaliador', async () => {
+    const { result } = await grade((c, e) => {
+      const answer = JSON.parse(competencyAnswer(c, c === 'C4' ? 160 : 200));
+      return JSON.stringify({ ...answer, problemas: c === 'C4' && e === 2 ? ['conectivo repetido'] : [] });
+    });
+    expect(result.competencies.find((c) => c.competency === 'C4')).toMatchObject({ score: 160, problems: ['conectivo repetido'] });
+  });
+
   it('JSON quebrado tenta de novo; sem provedor e sem modelo treinado, falha com mensagem clara', async () => {
     const broken = new Set<string>();
     const retried = await grade((c, e) => {
@@ -553,6 +564,41 @@ describe('Corretor por competência', () => {
     expect(retried.result.total).toBe(600);
     expect(retried.llm).toHaveBeenCalledTimes(12);
     await expect(grade(() => null)).rejects.toThrow('Correção indisponível');
+  });
+
+  it('aceita o item da checagem com a seta fora das aspas, sem mudar o JSON válido', () => {
+    // Formatos vistos no gemini-3.5-flash-lite em 26/12/2026.
+    const answer = (item: string) => `\`\`\`json\n{"checagem": {"desvios": [${item}], "estrutura_sintatica": "boa"}, "nota": 160}\n\`\`\``;
+    const deviations = (item: string) => (extractCompetencyJson(answer(item)) as { checagem: { desvios: string[] } }).checagem.desvios;
+    expect(() => extractJson(answer('"garantia a" -> regência'))).toThrow();
+    expect(deviations('"garantia a" -> regência/crase')).toEqual(['garantia a → regência/crase']);
+    expect(deviations('"garantia a" → regência (garantia de), vírgula", "as pessoa" -> "concordância"')).toEqual(['garantia a → regência (garantia de), vírgula', 'as pessoa → concordância']);
+    expect(deviations('"garantia a → regência", "as pessoa" -> concordância')).toEqual(['garantia a → regência', 'as pessoa → concordância']);
+    expect(deviations('"garantia a → regência"')).toEqual(['garantia a → regência']);
+    expect(() => extractCompetencyJson('{"nota": 160, "trechos": ["a" "b"]}')).toThrow();
+  });
+
+  it('tira pontos fortes e problemas da checagem do v6, só com trechos da redação', () => {
+    const run = (competency: (typeof IDS)[number], nota: number, checagem: unknown) => parseCompetencyEvaluation({ nota, checagem, justificativa: 'J' }, competency, ESSAY, new Set(), undefined, 'a', 'm');
+    const c1 = { estrutura_sintatica: 'boa', desvios: ['a valorização dessa herança → regência', 'trecho inventado → crase', 'a omissão da escola → sem desvios graves'] };
+    expect(run('C1', 160, c1)).toMatchObject({ strengths: ['Períodos bem estruturados.'], problems: ['“a valorização dessa herança”: regência'] });
+    expect(run('C1', 200, c1).problems).toEqual([]);
+    expect(run('C4', 200, { recursos: ["conectivos → 'Entretanto', 'Conquanto'", 'retomada → Porquanto'], inadequacoes: [] }).strengths).toEqual(['Conectivos: “Entretanto”.']);
+    expect(run('C2', 160, { recorte: 'completo', estrutura: 'completa', argumentacao: 'previsível', repertorio: ['Bobbio → sim, sim, sim', 'Marx → sim, sim, não', 'Freyre → legitimado? pertinente? produtivo?'] })).toMatchObject({
+      strengths: ['O tema foi abordado por completo.', 'Estrutura completa: proposição, argumentação e conclusão.', 'Repertório bem usado: Bobbio.'],
+      problems: ['Argumentação previsível, apoiada em ideias de senso comum.', 'Repertório que pode ser mais bem aproveitado: Marx.'],
+    });
+    expect(run('C3', 160, { argumentos: ['racismo → desenvolvido', 'escola → parcial', 'mídia → só afirmado'] })).toMatchObject({
+      strengths: ['Argumento desenvolvido: racismo.'],
+      problems: ['Argumento desenvolvido só em parte: escola.', 'Argumento apenas afirmado, sem fundamentação: mídia.'],
+    });
+    // Elemento que o modelo não citou (ausente) não vira problema; null vira.
+    expect(run('C5', 160, { elementos: { agente: null, acao: 'propor caminhos para superá-lo' } })).toMatchObject({
+      strengths: ['Ação: “propor caminhos para superá-lo”.'],
+      problems: ['Falta o agente: quem vai executar a proposta.'],
+    });
+    expect(checklistFeedback('C5', { elementos: { acao: 'criar o mutirão “Meu Registro”' } }, () => true).strengths).toEqual(['Ação: “criar o mutirão ‘Meu Registro’”.']);
+    expect(checklistFeedback('C2', 'texto solto', () => true)).toEqual({ strengths: [], problems: [] });
   });
 
   it('comentário geral aponta o ponto forte e o que priorizar', () => {
@@ -653,6 +699,27 @@ describe('Leitura da foto (OCR por visão)', () => {
   it('confiança cai com palavras ilegíveis mesmo quando o modelo se diz seguro', () => {
     expect(combineConfidence(1, 300, 0)).toBe(1);
     expect(combineConfidence(1, 300, 30)).toBeLessThan(0.85);
+  });
+
+  it('lê páginas com mais de 40 linhas e avisa quando corta', async () => {
+    const page = (n: number) => ({ text: JSON.stringify({ linhas: Array.from({ length: n }, (_, i) => ({ n: i + 1, texto: `linha ${i + 1}.` })), confianca: 0.9 }), model: 'v' });
+    const two = await transcribeEssayPages(vi.fn().mockResolvedValue(page(43)), ['data:image/jpeg;base64,AAA', 'data:image/jpeg;base64,BBB']);
+    expect(two).toMatchObject({ lineCount: 86, warnings: [] });
+    expect(new Set(two?.lines.map((l) => l.number)).size).toBe(86);
+    const cut = await transcribeEssayPages(vi.fn().mockResolvedValue(page(70)), ['data:image/jpeg;base64,AAA']);
+    expect(cut?.lineCount).toBe(MAX_LINES_PER_PAGE);
+    expect(cut?.warnings).toEqual([expect.stringMatching(/70 linhas e só as 60 primeiras/)]);
+    // A correção aceita as linhas de duas páginas cheias.
+    expect(MAX_OCR_LINES).toBe(2 * MAX_LINES_PER_PAGE);
+    const tools = await EssayMcpClient.connect();
+    expect((await tools.analisarRedacao({ texto: ESSAY, linhas_ocr: MAX_OCR_LINES })).lines).toBe(MAX_OCR_LINES);
+    await tools.close();
+  });
+
+  it('avisa quando a leitura termina no meio de uma frase', async () => {
+    const read = async (texto: string) => (await transcribeEssayPages(vi.fn().mockResolvedValue({ text: JSON.stringify({ linhas: [{ n: 1, texto }], confianca: 0.9 }), model: 'v' }), ['data:image/jpeg;base64,AAA']))?.warnings;
+    expect(await read('o que precisa ser')).toEqual([expect.stringMatching(/termina no meio de uma frase/)]);
+    expect(await read('chama-se “Meu Registro.”')).toEqual([]);
   });
 
   it('numera a 2ª página a partir da 31 e sem provedor devolve null', async () => {

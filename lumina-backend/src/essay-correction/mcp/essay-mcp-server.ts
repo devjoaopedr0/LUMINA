@@ -33,6 +33,9 @@ export interface EssayMcpDependencies {
   correct?: (input: { text: string; theme: string }) => Promise<unknown>;
 }
 
+/** Duas páginas com o máximo de linhas que a leitura da foto aceita (MAX_LINES_PER_PAGE). */
+export const MAX_OCR_LINES = 120;
+
 const competencySchema = z.enum(['C1', 'C2', 'C3', 'C4', 'C5']);
 
 function json(value: unknown) {
@@ -126,7 +129,7 @@ export function createEssayMcpServer(deps: EssayMcpDependencies = {}): McpServer
       inputSchema: {
         texto: z.string().max(20000),
         tema: z.string().max(300).optional(),
-        linhas_ocr: z.number().int().min(0).max(60).optional().describe('Linhas lidas na folha pelo OCR, quando o texto veio de foto.'),
+        linhas_ocr: z.number().int().min(0).max(MAX_OCR_LINES).optional().describe('Linhas lidas na folha pelo OCR, quando o texto veio de foto.'),
       },
     },
     async ({ texto, tema, linhas_ocr }) => json(analyzeEssayText(texto, { theme: tema, ocrLines: linhas_ocr })),
@@ -143,7 +146,7 @@ export function createEssayMcpServer(deps: EssayMcpDependencies = {}): McpServer
       inputSchema: {
         texto: z.string().max(20000),
         tema: z.string().max(300).optional(),
-        linhas_ocr: z.number().int().min(0).max(60).optional(),
+        linhas_ocr: z.number().int().min(0).max(MAX_OCR_LINES).optional(),
       },
     },
     async ({ texto, tema, linhas_ocr }) => {
