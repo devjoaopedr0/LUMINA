@@ -1,3 +1,8 @@
+import data2020 from './data-2020.json';
+import data2021 from './data-2021.json';
+import data2022 from './data-2022.json';
+import data2023 from './data-2023.json';
+import data2024 from './data-2024.json';
 import data2025 from './data-2025.json';
 
 /**
@@ -27,7 +32,7 @@ interface ItemRow {
 }
 
 const BAND_LABELS = ['Até 499', '500 a 599', '600 a 699', '700 ou mais'];
-const FILES: { year: number; items: ItemRow[] }[] = [data2025];
+const FILES: { year: number; items: ItemRow[] }[] = [data2020, data2021, data2022, data2023, data2024, data2025];
 const keyOf = (year: number, application: string, number: number, language: string | null) => [year, application, number, language ?? ''].join('|');
 const INDEX = new Map(FILES.flatMap((file) => file.items.map((item) => [keyOf(file.year, item.application, item.number, item.language), item] as const)));
 
@@ -45,8 +50,8 @@ export interface PaperSlot {
  */
 export function findEnemItemStats(slots: PaperSlot[], correctPosition: number): EnemItemStats | null {
   for (const { year, edition, number } of slots) {
-    if (!/azul/i.test(edition) || /^PPL|reaplica/i.test(edition)) continue;
-    const application = /^bel[eé]m/i.test(edition) ? 'BELEM' : 'REGULAR';
+    if (!/azul/i.test(edition)) continue;
+    const application = /^PPL|reaplica/i.test(edition) ? 'PPL' : /^bel[eé]m/i.test(edition) ? 'BELEM' : 'REGULAR';
     const language = number <= 5 ? (/·\s*esp/i.test(edition) ? 'ESPANHOL' : 'INGLES') : null;
     const item = INDEX.get(keyOf(year, application, number, language));
     if (!item || item.key !== 'ABCDE'[correctPosition - 1]) continue;

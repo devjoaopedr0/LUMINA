@@ -1,19 +1,21 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findSkill } from './enem-matrix';
-import official from './official-skills-2025.json';
+
+interface OfficialSkill { application: string; number: number; language: string | null; key: string; skill: string }
+const load = (year: number) => (JSON.parse(readFileSync(`src/questions/enem-skills/official-skills-${year}.json`, 'utf8')) as { items: OfficialSkill[] }).items;
+
+// Questões com habilidade por ano: 185 por aplicação, menos as anuladas.
+const EXPECTED: Record<number, number> = { 2020: 367, 2021: 368, 2022: 369, 2023: 369, 2024: 369, 2025: 552 };
 
 describe('habilidades oficiais do Inep', () => {
-  it('toda habilidade existe na matriz e é da área daquela parte da prova', () => {
-    for (const { number, skill } of official.items) {
+  it.each(Object.entries(EXPECTED))('%s: completo, sem repetição e com habilidade da área certa', (year, expected) => {
+    const items = load(Number(year));
+    expect(items).toHaveLength(expected);
+    expect(new Set(items.map((i) => [i.application, i.number, i.language].join())).size).toBe(expected);
+    for (const { number, skill } of items) {
       const area = number <= 45 ? 'LC' : number <= 90 ? 'CH' : number <= 135 ? 'CN' : 'MT';
       expect(findSkill(skill)?.area, `${number} ${skill}`).toBe(area);
     }
-  });
-
-  it('cada questão aparece uma vez, nas três aplicações de 2025', () => {
-    expect(new Set(official.items.map((i) => [i.application, i.number, i.language].join())).size).toBe(official.items.length);
-    const count = (application: string) => official.items.filter((i) => i.application === application).length;
-    // A regular tem 3 anuladas.
-    expect([count('REGULAR'), count('BELEM'), count('PPL')]).toEqual([182, 185, 185]);
   });
 });

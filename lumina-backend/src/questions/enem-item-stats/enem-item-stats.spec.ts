@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import data from './data-2025.json';
+import data2020 from './data-2020.json';
+import data2021 from './data-2021.json';
+import data2022 from './data-2022.json';
+import data2023 from './data-2023.json';
+import data2024 from './data-2024.json';
+import data2025 from './data-2025.json';
 import { findEnemItemStats } from './enem-item-stats';
 
+const FILES = [data2020, data2021, data2022, data2023, data2024, data2025];
 const regular = '1º dia · Caderno 1 · Azul';
+const EDITION: Record<string, string> = { REGULAR: regular, BELEM: `Belém · ${regular}`, PPL: `PPL · ${regular}` };
 
 describe('dados do ENEM por questão', () => {
   it('acha a questão pelo caderno azul e devolve acerto, erro mais comum e faixas', () => {
@@ -13,11 +20,13 @@ describe('dados do ENEM por questão', () => {
     expect(stats.bands.map((band) => band.label)).toEqual(['Até 499', '500 a 599', '600 a 699', '700 ou mais']);
   });
 
-  it('separa inglês de espanhol, mesmo com o nome da edição cortado em 40 caracteres', () => {
-    const item = (application: string, language: string) => data.items.find((i) => i.application === application && i.language === language && i.number === 1)!;
-    for (const [application, edition] of [['REGULAR', `${regular} · Espanhol`], ['BELEM', `Belém · ${regular} · Espanhol`.slice(0, 40)]]) {
-      const row = item(application, 'ESPANHOL');
-      expect(findEnemItemStats([{ year: 2025, edition, number: 1 }], 'ABCDE'.indexOf(row.key) + 1)?.participants).toBe(row.participants);
+  it('em todos os anos separa aplicação e idioma, mesmo com o nome da edição cortado em 40 caracteres', () => {
+    for (const { year, items } of FILES) {
+      for (const row of items) {
+        const edition = `${EDITION[row.application]}${row.language === 'ESPANHOL' ? ' · Espanhol' : ''}`.slice(0, 40);
+        const stats = findEnemItemStats([{ year, edition, number: row.number }], 'ABCDE'.indexOf(row.key) + 1);
+        expect([stats?.year, stats?.participants, stats?.alternatives.map((a) => a.percent)]).toEqual([year, row.participants, row.choices]);
+      }
     }
   });
 
@@ -25,25 +34,30 @@ describe('dados do ENEM por questão', () => {
     expect(findEnemItemStats([{ year: 2025, edition: regular, number: 1 }], 1)).toBeNull();
   });
 
-  it('PPL, outra cor, outro ano e questão anulada ficam sem dados', () => {
+  it('outra cor, ano sem dados, PPL de 2025 e questão anulada ficam sem número', () => {
     for (const slot of [
       { year: 2025, edition: `PPL · ${regular}`, number: 1 },
       { year: 2025, edition: '1º dia · Caderno 2 · Amarelo', number: 1 },
-      { year: 2024, edition: regular, number: 1 },
+      { year: 2026, edition: regular, number: 1 },
       { year: 2025, edition: '2º dia · Caderno 7 · Azul', number: 123 },
     ]) {
       expect([1, 2, 3, 4, 5].map((position) => findEnemItemStats([slot], position))).toEqual([null, null, null, null, null]);
     }
   });
 
-  it('o arquivo é coerente: porcentagens possíveis e nenhum item repetido', () => {
-    expect(data.items).toHaveLength(367);
-    expect(new Set(data.items.map((i) => [i.application, i.number, i.language].join())).size).toBe(367);
-    for (const item of data.items) {
-      const sum = item.choices.reduce((a, b) => a + b, 0);
-      expect(sum).toBeGreaterThan(97);
-      expect(sum).toBeLessThan(100.4);
-      expect(item.participants).toBeGreaterThanOrEqual(1000);
+  it('os arquivos são coerentes: porcentagens possíveis, nenhum item repetido e a prova regular completa', () => {
+    const regularCount: Record<number, number> = {};
+    for (const { year, items } of FILES) {
+      expect(new Set(items.map((i) => [i.application, i.number, i.language].join())).size).toBe(items.length);
+      regularCount[year] = items.filter((i) => i.application === 'REGULAR').length;
+      for (const item of items) {
+        const sum = item.choices.reduce((a, b) => a + b, 0);
+        expect(sum, `${year} ${item.application} ${item.number}`).toBeGreaterThan(97);
+        expect(sum).toBeLessThan(100.4);
+        expect(item.participants).toBeGreaterThanOrEqual(1000);
+      }
     }
+    // 185 menos as anuladas de cada ano.
+    expect(regularCount).toEqual({ 2020: 183, 2021: 184, 2022: 184, 2023: 184, 2024: 184, 2025: 182 });
   });
 });

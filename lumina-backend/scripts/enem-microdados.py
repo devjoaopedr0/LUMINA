@@ -8,8 +8,8 @@ acerto por faixa de nota. Gera src/questions/enem-item-stats/data-<ano>.json.
 Com --habilidades, grava só a habilidade oficial de cada questão, em
 src/questions/enem-skills/official-skills-<ano>.json (segundos; inclui a PPL).
 
-- Lê direto do zip, em blocos. O arquivo de respostas usa Deflate64, que o
-  Python não abre: precisa do `unzip` no PATH (vem com o Git para Windows).
+- Lê direto do zip, em blocos. O arquivo de respostas pode usar Deflate64,
+  que o Python não abre: precisa do `unzip` no PATH (vem com o Git para Windows).
 - Só saem totais. Nenhuma linha de participante é gravada.
 - O número da questão é o do caderno azul, o mesmo do nosso acervo.
 """
@@ -31,23 +31,40 @@ BANDS = [500, 600, 700]
 # Com menos gente que isso, a porcentagem diz pouco (a reaplicação de 2025 tem ~300).
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
-BLUE = {2025: {'REGULAR': {'LC': 1459, 'CH': 1447, 'CN': 1483, 'MT': 1471}, 'BELEM': {'LC': 1529, 'CH': 1520, 'CN': 1511, 'MT': 1502}}}
-
-# Aplicações sem gente suficiente para estatística, mas com habilidade no arquivo de itens.
-SKILLS_ONLY = {2025: {'PPL': {'LC': 1549, 'CH': 1539, 'CN': 1569, 'MT': 1559}}}
+BLUE = {
+    2020: {'REGULAR': {'LC': 577, 'CH': 567, 'CN': 597, 'MT': 587}, 'PPL': {'LC': 617, 'CH': 647, 'CN': 637, 'MT': 667}},
+    2021: {'REGULAR': {'LC': 889, 'CH': 879, 'CN': 909, 'MT': 899}, 'PPL': {'LC': 969, 'CH': 959, 'CN': 989, 'MT': 979}},
+    2022: {'REGULAR': {'LC': 1065, 'CH': 1055, 'CN': 1085, 'MT': 1075}, 'PPL': {'LC': 1105, 'CH': 1095, 'CN': 1125, 'MT': 1115}},
+    2023: {'REGULAR': {'LC': 1201, 'CH': 1191, 'CN': 1221, 'MT': 1211}, 'PPL': {'LC': 1281, 'CH': 1271, 'CN': 1261, 'MT': 1251}},
+    2024: {'REGULAR': {'LC': 1395, 'CH': 1383, 'CN': 1419, 'MT': 1407}, 'PPL': {'LC': 1353, 'CH': 1343, 'CN': 1333, 'MT': 1323}},
+    2025: {
+        'REGULAR': {'LC': 1459, 'CH': 1447, 'CN': 1483, 'MT': 1471},
+        'BELEM': {'LC': 1529, 'CH': 1520, 'CN': 1511, 'MT': 1502},
+        'PPL': {'LC': 1549, 'CH': 1539, 'CN': 1569, 'MT': 1559},
+    },
+}
 
 LUT = np.full(256, 7, np.uint8)  # A-E = 0..4, em branco = 5, dupla marcação = 6
 for i, char in enumerate('ABCDE.*'):
     LUT[ord(char)] = i
 
 
-def load_booklets(archive, folder, year):
+def member(archive, year, *names):
+    """O caminho do arquivo dentro do zip: até 2022 a pasta DADOS fica na raiz, e até 2023 as respostas vêm em MICRODADOS_ENEM."""
+    for name in names:
+        for path in archive.namelist():
+            if path.endswith(f'DADOS/{name}_{year}.csv'):
+                return path
+    sys.exit(f'O zip não tem {" nem ".join(names)} de {year}.')
+
+
+def load_booklets(archive, year):
     """(área, caderno) -> {(língua ou None, posição 0..44): (item, gabarito)} e o gabarito inteiro."""
     booklets = {}
-    with archive.open(f'{folder}/DADOS/ITENS_PROVA_{year}.csv') as raw:
+    with archive.open(member(archive, year, 'ITENS_PROVA')) as raw:
         for row in csv.DictReader(io.TextIOWrapper(raw, 'latin-1'), delimiter=';'):
             area, position = row['SG_AREA'], int(row['CO_POSICAO'])
-            language = int(row['TP_LINGUA']) if area == 'LC' and position <= 5 else None
+            language = int(float(row['TP_LINGUA'])) if area == 'LC' and position <= 5 else None
             booklets.setdefault((area, int(row['CO_PROVA'])), {})[(language, position - BASE[area])] = (int(row['CO_ITEM']), row['TX_GABARITO'])
     return booklets
 
@@ -57,18 +74,47 @@ def full_key(area, booklet):
     return ''.join(booklet[slot][1] for slot in order) if all(slot in booklet for slot in order) else None
 
 
+def same_key(a, b):
+    return a is not None and len(a) == len(b) and all(x == y or 'X' in (x, y) for x, y in zip(a, b))
+
+
+def find_booklet(booklets, by_key, area, code, key):
+    """O caderno com este gabarito. Item anulado vem como X no arquivo de itens e, às vezes, com a letra antiga no de respostas."""
+    # O código vem primeiro: cadernos adaptados repetem o gabarito, mas trocam uma ou outra questão.
+    booklet = booklets.get((area, code))
+    if booklet is not None and same_key(full_key(area, booklet), key):
+        return booklet
+    if (area, key) in by_key:
+        return by_key[(area, key)]
+    return next((b for (other, candidate), b in by_key.items() if other == area and same_key(candidate, key)), None)
+
+
+def answer_matrix(answers, language):
+    """Uma linha por pessoa, 45 respostas. Em 2020 e 2021 Linguagens vem com 50: inglês, espanhol e o resto, com 99999 no idioma não escolhido."""
+    sizes = set(answers.str.len())
+    if sizes == {50}:
+        spanish = language.to_numpy() == 1
+        skipped = np.where(spanish, answers.str[:5], answers.str[5:10])
+        if not (skipped == '99999').all():
+            sys.exit('O idioma não escolhido deveria vir como 99999: formato desconhecido.')
+        answers = pd.Series(np.where(spanish, answers.str[5:], answers.str[:5] + answers.str[10:]))
+    elif sizes != {45}:
+        sys.exit(f'Tamanho de resposta desconhecido: {sizes}')
+    return LUT[np.array(answers.tolist(), dtype='S45').view(np.uint8).reshape(len(answers), 45)]
+
+
 def export_skills(path, year):
     archive = zipfile.ZipFile(path)
-    codes = {code: (application, area) for application, by_area in {**BLUE[year], **SKILLS_ONLY.get(year, {})}.items() for area, code in by_area.items()}
+    codes = {code: (application, area) for application, by_area in BLUE[year].items() for area, code in by_area.items()}
     rows = []
-    with archive.open(f'microdados_enem_{year}/DADOS/ITENS_PROVA_{year}.csv') as raw:
+    with archive.open(member(archive, year, 'ITENS_PROVA')) as raw:
         for row in csv.DictReader(io.TextIOWrapper(raw, 'latin-1'), delimiter=';'):
             application, area = codes.get(int(row['CO_PROVA']), (None, None))
             # Item anulado não tem gabarito nem habilidade que sirva.
             if application is None or row['TX_GABARITO'] not in LETTERS or not row['CO_HABILIDADE']:
                 continue
             number = int(row['CO_POSICAO'])
-            language = {'0': 'INGLES', '1': 'ESPANHOL'}[row['TP_LINGUA']] if number <= 5 else None
+            language = ('INGLES', 'ESPANHOL')[int(float(row['TP_LINGUA']))] if number <= 5 else None
             rows.append({'application': application, 'number': number, 'language': language, 'key': row['TX_GABARITO'], 'skill': f"{area}-H{int(row['CO_HABILIDADE'])}"})
     rows.sort(key=lambda r: (r['application'], r['number'], r['language'] or ''))
     out = os.path.join(os.path.dirname(__file__), '..', 'src', 'questions', 'enem-skills', f'official-skills-{year}.json')
@@ -79,27 +125,28 @@ def export_skills(path, year):
 
 def main(path, year):
     archive = zipfile.ZipFile(path)
-    folder = f'microdados_enem_{year}'
-    booklets = load_booklets(archive, folder, year)
-    by_key = {(area, full_key(area, b)): b for (area, _), b in booklets.items()}
+    booklets = load_booklets(archive, year)
+    # Com gabaritos iguais, vale o caderno que vamos publicar.
+    published = {(area, code) for codes in BLUE[year].values() for area, code in codes.items()}
+    by_key = {(slot[0], full_key(slot[0], b)): b for slot, b in sorted(booklets.items(), key=lambda e: e[0] in published)}
     # Só os itens dos cadernos que vamos publicar.
     wanted = {item for codes in BLUE[year].values() for area, code in codes.items() for item, _ in booklets[(area, code)].values()}
 
     columns = ['TP_LINGUA'] + [f'{name}_{area}' for area in BASE for name in ('TP_PRESENCA', 'CO_PROVA', 'NU_NOTA', 'TX_RESPOSTAS', 'TX_GABARITO')]
     text = {f'{name}_{area}': str for area in BASE for name in ('TX_RESPOSTAS', 'TX_GABARITO')}
     counts, unknown, rows = {}, {}, 0
-    stream = subprocess.Popen(['unzip', '-p', path, f'{folder}/DADOS/RESULTADOS_{year}.csv'], stdout=subprocess.PIPE)
+    stream = subprocess.Popen(['unzip', '-p', path, member(archive, year, 'RESULTADOS', 'MICRODADOS_ENEM')], stdout=subprocess.PIPE)
     for chunk in pd.read_csv(stream.stdout, sep=';', encoding='latin-1', usecols=columns, dtype=text, chunksize=200_000):
         rows += len(chunk)
         for area in BASE:
             present = chunk[(chunk[f'TP_PRESENCA_{area}'] == 1) & chunk[f'TX_RESPOSTAS_{area}'].notna() & chunk[f'NU_NOTA_{area}'].notna()]
             # O código do caderno nem sempre bate entre os dois arquivos (Belém 2025); o gabarito inteiro, sim.
-            for key, group in present.groupby(f'TX_GABARITO_{area}'):
-                booklet = by_key.get((area, key))
+            for (code, key), group in present.groupby([f'CO_PROVA_{area}', f'TX_GABARITO_{area}']):
+                booklet = find_booklet(booklets, by_key, area, int(code), key)
                 if booklet is None:
                     unknown[area] = unknown.get(area, 0) + len(group)
                     continue
-                answers = LUT[np.array(group[f'TX_RESPOSTAS_{area}'].tolist(), dtype='S45').view(np.uint8).reshape(len(group), 45)]
+                answers = answer_matrix(group[f'TX_RESPOSTAS_{area}'], group['TP_LINGUA'])
                 band = np.digitize(group[f'NU_NOTA_{area}'].to_numpy(), BANDS)
                 language = group['TP_LINGUA'].to_numpy()
                 for (lang, position), (item, _) in booklet.items():
@@ -111,13 +158,18 @@ def main(path, year):
     if stream.wait() != 0:
         sys.exit('A leitura do zip falhou no meio: nada foi gravado.')
 
-    result = {'year': year, 'items': []}
+    result, few = {'year': year, 'items': []}, []
     for application, codes in BLUE[year].items():
         for area, code in codes.items():
             for (lang, position), (item, key) in sorted(booklets[(area, code)].items(), key=lambda e: (e[0][0] or 0, e[0][1])):
                 table = counts.get(item)
-                if table is None or key not in LETTERS or table.sum() < MIN_PARTICIPANTS:
+                if key not in LETTERS:
                     continue
+                if table is None or table.sum() < MIN_PARTICIPANTS:
+                    few.append((application, position + BASE[area], 0 if table is None else int(table.sum())))
+                    continue
+                if table[:, 7].sum():
+                    sys.exit(f'Resposta com caractere desconhecido na questão {position + BASE[area]}.')
                 total, right = table.sum(), LETTERS.index(key)
                 result['items'].append({
                     'application': application,
@@ -132,7 +184,7 @@ def main(path, year):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write('{"year":%d,"items":[\n%s\n]}\n' % (year, ',\n'.join(json.dumps(i, separators=(',', ':')) for i in result['items'])))
-    print(rows, 'linhas;', len(result['items']), 'questões; sem caderno conhecido:', unknown)
+    print(rows, 'linhas;', len(result['items']), 'questões; sem caderno conhecido:', unknown, '; pouca gente:', len(few), few[:3])
 
 
 if __name__ == '__main__':

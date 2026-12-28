@@ -1,11 +1,11 @@
 # Como foi no ENEM: dados do Inep por questão
 
-> 28/12/2026. ENEM 2025, aplicação regular e Belém: 367 questões. Sem migration.
+> 28/12/2026. ENEM 2020 a 2025: 1.929 questões. Sem migration.
 
 ## O que o aluno vê
 
-Depois de responder uma questão do ENEM 2025, em qualquer tela que use o cartão
-de resolução, aparece o quadro **Como foi no ENEM 2025**: quanto cada alternativa
+Depois de responder uma questão do ENEM (2020 a 2025), em qualquer tela que use o cartão
+de resolução, aparece o quadro **Como foi no ENEM** com o ano: quanto cada alternativa
 foi marcada, o erro mais comum, o acerto por faixa de nota da área e uma frase
 que compara com a resposta dele. Antes da resposta nada aparece, porque a
 alternativa mais marcada entregaria o gabarito. Os dados vêm em `enemStats`, na
@@ -13,8 +13,8 @@ resposta de `POST /questions/:id/attempt`.
 
 ## De onde vem
 
-Microdados oficiais: `https://download.inep.gov.br/microdados/microdados_enem_2025.zip`
-(1,04 GB). O zip não entra no repositório. O script lê direto dele e grava só totais:
+Microdados oficiais: `https://download.inep.gov.br/microdados/microdados_enem_<ano>.zip`
+(0,5 a 1 GB cada). O zip não entra no repositório. O script lê direto dele e grava só totais:
 
 ```bash
 cd lumina-backend
@@ -27,14 +27,34 @@ Precisa de `numpy`, `pandas` e do `unzip` no PATH; leva uns 4 minutos.
 
 Pelo lugar dela na prova (`exam_paper_questions`: ano, edição, número), que segue
 o caderno azul. Se a alternativa correta cadastrada não é a do Inep, o quadro não
-aparece: melhor sem número do que com número errado. Em 28/12/2026 as 367 batiam.
+aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batiam.
+
+| Ano | Regular | Belém | PPL |
+| --- | --- | --- | --- |
+| 2020 | 183 | | 184 |
+| 2021 | 184 | | 184 |
+| 2022 | 184 | | 90 |
+| 2023 | 184 | | 185 |
+| 2024 | 184 | | sem respostas no arquivo |
+| 2025 | 182 | 185 | menos de 1.000 por questão |
 
 ## O que ficou de fora
 
-- **Reaplicação/PPL 2025:** o arquivo só traz cerca de 300 participantes por questão.
-- **Questões 123, 132 e 174 da aplicação regular:** anuladas pelo Inep.
-- **Outros anos:** é preciso baixar o zip do ano e incluir os códigos do caderno
-  azul em `BLUE`, conferindo com o nosso gabarito.
+- **Questão com menos de 1.000 participantes**, como a PPL de 2025 e metade da de 2022.
+- **Questões anuladas** pelo Inep.
+- **ENEM digital de 2020 e 2021:** é outra prova, que não está no nosso banco.
+- **Ano novo:** é preciso baixar o zip e incluir os códigos do caderno azul em
+  `BLUE`, conferindo com o nosso gabarito.
+
+## Cuidados com o formato
+
+- Em 2020 e 2021, Linguagens vem com 50 respostas: inglês, espanhol e o resto, com
+  `99999` no idioma não escolhido. O script para se aparecer outro tamanho.
+- Questão anulada é `X` no arquivo de itens e às vezes uma letra no de respostas.
+- Cadernos adaptados podem ter o mesmo gabarito do azul e uma ou outra questão
+  diferente. O script usa o código do caderno e só recorre ao gabarito inteiro
+  quando o código não bate. O arquivo de 2025 é anterior a essa regra: na prática,
+  duas questões contam só parte dos participantes, sem distorcer as porcentagens.
 
 ## Cuidados com o arquivo de 2025
 
