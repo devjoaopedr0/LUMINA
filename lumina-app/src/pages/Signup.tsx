@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/api";
+import { useSignupProfiles } from "@/lib/use-signup-profiles";
 import { accountErrors, SIGNUP_PATH, signupProgress, suggestUsername, type AccountFields, type SignupProfile } from "@/lib/signup-flow";
 
 const PROFILES: Record<SignupProfile, { icon: typeof GraduationCap; title: string; description: string; heading: string; subtitle: string }> = {
@@ -38,7 +39,11 @@ const PROFILES: Record<SignupProfile, { icon: typeof GraduationCap; title: strin
 /** Primeira etapa do cadastro: só os dados da conta. O resto acontece em /cadastro. */
 export function Signup() {
   const { user, loading, signup } = useAuth();
-  const [profile, setProfile] = useState<SignupProfile | null>(null);
+  const open = useSignupProfiles();
+  const [picked, setProfile] = useState<SignupProfile | null>(null);
+  // Com um perfil só, não há o que escolher.
+  const canPick = open.length > 1;
+  const profile = canPick ? picked : "STUDENT";
   const [fields, setFields] = useState<AccountFields>({ firstName: "", lastName: "", username: "", email: "", password: "", acceptTerms: false });
   const [usernameEdited, setUsernameEdited] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -100,7 +105,7 @@ export function Signup() {
     return (
       <AuthLayout title="Como você vai usar a Lumina?" subtitle="O cadastro muda um pouco para cada um.">
         <div className="flex flex-col gap-4">
-          {(Object.keys(PROFILES) as SignupProfile[]).map((value) => {
+          {open.map((value) => {
             const option = PROFILES[value];
             return (
               <button
@@ -128,18 +133,20 @@ export function Signup() {
   const chosen = PROFILES[profile];
   return (
     <AuthLayout title={chosen.heading} subtitle={chosen.subtitle} top={<SignupProgress {...signupProgress("conta", profile)} />}>
-      <button
-        type="button"
-        onClick={() => setProfile(null)}
-        className="mb-6 flex items-center gap-2 rounded-full border border-surface-line bg-white py-2 pl-2 pr-4 text-xs font-semibold text-graphite-500 transition-colors hover:text-graphite"
-      >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-graphite/5">
-          <ArrowLeft className="h-3.5 w-3.5" />
-        </span>
-        <chosen.icon className="h-3.5 w-3.5 text-primary-600" />
-        {chosen.title}
-        <span className="text-graphite-400">· trocar</span>
-      </button>
+      {canPick ? (
+        <button
+          type="button"
+          onClick={() => setProfile(null)}
+          className="mb-6 flex items-center gap-2 rounded-full border border-surface-line bg-white py-2 pl-2 pr-4 text-xs font-semibold text-graphite-500 transition-colors hover:text-graphite"
+        >
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-graphite/5">
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </span>
+          <chosen.icon className="h-3.5 w-3.5 text-primary-600" />
+          {chosen.title}
+          <span className="text-graphite-400">· trocar</span>
+        </button>
+      ) : null}
 
       {/* Pelo Google a conta nasce como aluno; quem não é troca na etapa do plano. */}
       {profile === "STUDENT" ? <GoogleSignIn label="Criar conta com Google" /> : null}

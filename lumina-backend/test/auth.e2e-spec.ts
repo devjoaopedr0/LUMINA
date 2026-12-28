@@ -85,6 +85,20 @@ describe('Auth (e2e)', () => {
     expect(res.status).toBe(409);
   });
 
+  it('por enquanto só aluno se inscreve: a API recusa os outros perfis (403)', async () => {
+    process.env.SIGNUP_OPEN_PROFILES = '';
+    const listed = await request(app.getHttpServer()).get('/public/signup-profiles');
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({ profiles: ['STUDENT'] });
+    for (const over of [{ accountType: 'TEACHER', teacherSubject: 'Matemática' }, { asInstitution: true }, { institution: { name: 'Escola', email: 'fechada@exemplo.com' } }]) {
+      const res = await request(app.getHttpServer()).post('/auth/register').send({ ...registerPayload, username: 'perfil.fechado', email: 'perfil.fechado@exemplo.com', ...over });
+      expect(res.status).toBe(403);
+      expect(res.body.message).toBe('Por enquanto, só alunos podem se inscrever na Lumina.');
+    }
+    // Os testes seguintes cobrem os outros perfis, prontos para quando reabrirem.
+    process.env.SIGNUP_OPEN_PROFILES = 'STUDENT,TEACHER,INSTITUTION';
+  });
+
   it('POST /auth/register com dados institucionais cria a conta do responsável como DIRECTOR e a instituição', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/register')

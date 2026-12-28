@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, HttpCode, Injectable, Module, Post, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Injectable, Module, Post, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { AccountType, PlanTier, SubscriptionSource, SubscriptionStatus } from '@prisma/client';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn } from 'class-validator';
@@ -14,6 +14,7 @@ import { MAX_TEACHER_SUBJECTS, TEACHER_SUBJECTS } from '../users/teacher-subject
 import { UsersModule } from '../users/users.module';
 import { UsersRepository, UserWithProfile } from '../users/users.repository';
 import { UsersService } from '../users/users.service';
+import { assertSignupOpen, openSignupProfiles, SIGNUP_PROFILES, type SignupProfile } from './open-profiles';
 import { canSwitchProfile, nextStudentStep, STUDENT_STEPS, type SignupStep, type StudentStep } from './signup-steps';
 
 export class AdvanceSignupDto {
@@ -30,9 +31,6 @@ export class SignupSubjectsDto {
   @IsIn(TEACHER_SUBJECTS, { each: true, message: 'Escolha matérias da lista.' })
   subjects!: string[];
 }
-
-const SIGNUP_PROFILES = ['STUDENT', 'TEACHER', 'INSTITUTION'] as const;
-type SignupProfile = (typeof SIGNUP_PROFILES)[number];
 
 export class SignupProfileDto {
   @ApiProperty({ enum: SIGNUP_PROFILES })
@@ -105,6 +103,7 @@ export class SignupService {
 
   /** "Não sou aluno": troca o perfil antes de concluir (o Google sempre cria conta de aluno). */
   async switchProfile(user: UserWithProfile, profile: SignupProfile): Promise<UserResponseDto> {
+    assertSignupOpen(profile);
     if (!canSwitchProfile(user.signupStep)) throw new ConflictException('Não dá mais para trocar o tipo de conta neste cadastro.');
     if (user.accountType === AccountType.STUDENT_INSTITUTION) throw new ConflictException('Sua conta já está vinculada a uma instituição.');
     const charge = await this.prisma.subscription.findFirst({
@@ -168,9 +167,19 @@ export class SignupController {
   }
 }
 
+@ApiTags('signup')
+@Controller('public')
+export class SignupProfilesController {
+  @Get('signup-profiles')
+  @ApiOperation({ summary: 'Perfis que podem se inscrever agora. Público: a tela de cadastro usa antes do login.' })
+  profiles() {
+    return { profiles: openSignupProfiles() };
+  }
+}
+
 @Module({
   imports: [UsersModule],
-  controllers: [SignupController],
+  controllers: [SignupController, SignupProfilesController],
   providers: [SignupService],
 })
 export class SignupModule {}

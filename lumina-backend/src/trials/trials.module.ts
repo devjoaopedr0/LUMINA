@@ -32,6 +32,7 @@ import { clientIp } from '../common/proxy';
 import { SharedLimitsService } from '../common/shared-limits.service';
 import { PrismaService } from '../database/prisma.service';
 import { MailerService } from '../mailer/mailer.service';
+import { assertSignupOpen } from '../signup/open-profiles';
 import { UserWithProfile } from '../users/users.repository';
 
 /** Duração do teste grátis (combinado em 03/12/2026: substitui os 4 meses de fundador). */
@@ -118,6 +119,8 @@ export class TrialsService {
   /** A resposta é sempre a mesma: não revela se o e-mail já tem conta ou pedido. */
   async request(dto: TrialRequestDto, ip: string): Promise<{ ok: true }> {
     if (dto.website) return { ok: true };
+    // Pedidos de professor já recebidos seguem na fila: quem decide é a administração.
+    assertSignupOpen(dto.role);
     if (!(await this.limits.allow('trial', ip, PER_IP_PER_HOUR, 60 * 60_000))) {
       throw new HttpException('Muitos pedidos. Tente de novo mais tarde.', HttpStatus.TOO_MANY_REQUESTS);
     }

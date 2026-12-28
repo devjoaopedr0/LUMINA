@@ -53,6 +53,17 @@ describe('pedido de teste grátis', () => {
     expect(approved.prisma.trialRequest.upsert).not.toHaveBeenCalled();
   });
 
+  it('com o cadastro só para alunos, recusa pedido novo de professor', async () => {
+    const teacher = await validate({ ...student, role: 'TEACHER', subject: 'Matemática' });
+    vi.stubEnv('SIGNUP_OPEN_PROFILES', '');
+    const closed = setup({ request: null });
+    await expect(closed.service.request(teacher, 'ip')).rejects.toMatchObject({ status: 403 });
+    expect(closed.prisma.trialRequest.upsert).not.toHaveBeenCalled();
+    vi.stubEnv('SIGNUP_OPEN_PROFILES', 'TEACHER');
+    await expect(setup({ request: null }).service.request(teacher, 'ip')).resolves.toEqual({ ok: true });
+    vi.unstubAllEnvs();
+  });
+
   it('ignora robôs e respeita o limite por IP', async () => {
     const bot = setup();
     await bot.service.request(await validate({ ...student, website: 'spam' }), 'ip');

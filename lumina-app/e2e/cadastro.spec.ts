@@ -16,14 +16,15 @@ const CHARGE = {
 };
 const NEXT: Record<string, string | null> = { PLAN: 'COURSE', COURSE: 'TRACKS', TRACKS: 'UNIVERSITY', UNIVERSITY: null };
 
-interface Server { user: ApiUserLike; paid: boolean; billing: object | null; offer: object }
+interface Server { open: string[]; user: ApiUserLike; paid: boolean; billing: object | null; offer: object }
 
 /** Servidor de mentira com memória: a conta, a etapa e a cobrança. */
 function signupServer(api: MockApi, over: Partial<ApiUserLike> = {}, offer: object = OFFER): Server {
-  const state: Server = { user: makeUser({ studyTracks: [], emailVerified: false, signupStep: 'PLAN', ...over }), paid: false, billing: null, offer };
+  const state: Server = { open: ['STUDENT'], user: makeUser({ studyTracks: [], emailVerified: false, signupStep: 'PLAN', ...over }), paid: false, billing: null, offer };
   const update = (patch: object) => (state.user = { ...state.user, ...patch });
   newStudent(api);
   api
+    .on('GET', '/public/signup-profiles', () => ({ profiles: state.open }))
     .on('GET', '/auth/me', () => state.user)
     .on('POST', '/auth/register', ({ body }) => {
       const signupStep = body.asInstitution ? 'INSTITUTION' : body.accountType === 'TEACHER' ? 'SUBJECTS' : 'PLAN';
@@ -77,9 +78,9 @@ test.describe('cadastro em etapas', () => {
   test('aluna: conta, e-mail, pagamento e escolhas, uma por tela', async ({ page, api }) => {
     const server = signupServer(api);
     await page.goto('/signup');
-    await shot(page, '0-perfil');
-    await page.getByRole('button', { name: /Sou aluno/ }).click();
     await expect(page.getByText('Etapa 1 de 6')).toBeVisible();
+    // Só aluno se inscreve: nenhum outro perfil na tela.
+    await expect(page.getByText(/Sou professor|Sou instituição|trocar/)).toHaveCount(0);
     // Só dados da conta: nenhuma escolha aqui.
     await expect(page.getByText(/vestibulares você quer trilhar/)).toHaveCount(0);
 
@@ -180,9 +181,31 @@ test.describe('cadastro em etapas', () => {
     await page.goto('/oauth/callback#accessToken=token-e2e');
     await expect(page).toHaveURL(/\/cadastro\/plano$/);
     await expect(page.getByText('Etapa 2 de 5')).toBeVisible();
-    // O Google sempre cria conta de aluno: professor troca aqui e não paga.
+    await expect(page.getByText('Escolha o plano', { exact: true })).toBeVisible();
+    await expect(page.getByText('Não é aluno?')).toHaveCount(0);
+  });
+
+  test('se outros perfis reabrirem, quem entrou pelo Google troca antes de pagar', async ({ page, api }) => {
+    signupServer(api, { emailVerified: true, hasPassword: false }).open = ['STUDENT', 'TEACHER'];
+    await enter(page);
+    await page.goto('/cadastro');
+    await expect(page.getByRole('button', { name: 'Sou instituição' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Sou professor' }).click();
     await expect(page).toHaveURL(/\/cadastro\/materias$/);
+  });
+
+  test('teste grátis: só aluno, sem perguntar o perfil', async ({ page, api }) => {
+    signupServer(api);
+    api.on('POST', '/trials', () => ({ ok: true }));
+    await page.goto('/teste-gratis');
+    await expect(page.getByText('Sou professor')).toHaveCount(0);
+    await page.getByLabel('Nome', { exact: true }).fill('Marina');
+    await page.getByLabel('Sobrenome').fill('Teste');
+    await page.getByLabel('E-mail', { exact: true }).fill('marina@e2e.test');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Quero meu mês grátis' }).click();
+    await expect(page.getByRole('heading', { name: 'Pedido recebido!' })).toBeVisible();
+    expect(sent(api, '/trials')[0]).toMatchObject({ role: 'STUDENT' });
   });
 
   test('conta que já existia não refaz nada', async ({ page, api }) => {
@@ -247,8 +270,8 @@ test.describe('cadastro em etapas', () => {
     await expect(page).toHaveURL(/\/cadastro\/curso$/);
   });
 
-  test('professor: conta, e-mail e matérias, sem pagamento', async ({ page, api }) => {
-    signupServer(api);
+  test('professor, se reabrir: conta, e-mail e matérias, sem pagamento', async ({ page, api }) => {
+    signupServer(api).open = ['STUDENT', 'TEACHER', 'INSTITUTION'];
     await page.goto('/signup');
     await page.getByRole('button', { name: /Sou professor/ }).click();
     await expect(page.getByText('Etapa 1 de 3')).toBeVisible();
@@ -258,15 +281,14 @@ test.describe('cadastro em etapas', () => {
     await page.getByRole('button', { name: 'Confirmar e-mail' }).click();
     await page.getByRole('checkbox', { name: 'Física' }).check();
     await page.getByRole('checkbox', { name: 'Matemática' }).check();
-    await shot(page, '9-professor');
     await page.getByRole('button', { name: 'Concluir' }).click();
     await expect(page).toHaveURL(/\/app$/);
     expect(sent(api, '/signup/subjects')).toEqual([{ subjects: ['Física', 'Matemática'] }]);
     expect(api.calls.some((c) => c.path.startsWith('/billing'))).toBe(false);
   });
 
-  test('instituição: os dados da escola vêm na última etapa', async ({ page, api }) => {
-    signupServer(api);
+  test('instituição, se reabrir: os dados da escola vêm na última etapa', async ({ page, api }) => {
+    signupServer(api).open = ['STUDENT', 'TEACHER', 'INSTITUTION'];
     await page.goto('/signup');
     await page.getByRole('button', { name: /Sou instituição/ }).click();
     await fillAccount(page, 'Rita', 'rita@e2e.test');
@@ -286,7 +308,7 @@ test.describe('cadastro em etapas', () => {
     await page.setViewportSize({ width: 320, height: 640 });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await page.goto('/signup');
-    await page.getByRole('button', { name: /Sou aluno/ }).click();
+    await expect(page.getByRole('heading', { name: 'Crie sua conta' })).toBeVisible();
     await fits();
     await enter(page);
     for (const [step, title] of [['PLAN', 'Escolha seu plano'], ['COURSE', 'Qual curso você quer fazer?'], ['TRACKS', 'Escolha seus vestibulares'], ['UNIVERSITY', 'Onde você quer estudar?']]) {

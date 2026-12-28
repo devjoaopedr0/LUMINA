@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthController } from '../auth/auth.controller';
 import { blockedBySignup } from '../auth/guards/jwt-auth.guard';
 import { InstitutionsController } from '../institutions/institutions.controller';
@@ -9,7 +9,8 @@ import { BillingController } from '../plans/plans.module';
 import { PrivacyController } from '../privacy/privacy.module';
 import { QuestionsController } from '../questions/questions.controller';
 import { UsersController } from '../users/users.controller';
-import { SignupController, SignupService } from './signup.module';
+import { openSignupProfiles } from './open-profiles';
+import { SignupController, SignupProfilesController, SignupService } from './signup.module';
 import { initialSignupStep, nextStudentStep } from './signup-steps';
 
 type Row = { id: string; accountType: string; emailVerified: boolean; signupStep: string | null; profile: { studyTracks: string[] } };
@@ -33,7 +34,46 @@ function setup(over: Partial<Row> = {}, opts: { tier?: string; isStudent?: boole
   return { service, prisma, row, user: () => ({ ...row }) as never };
 }
 
+describe('quem pode se inscrever', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('por padrão só aluno; a variável reabre os outros e nunca fecha para aluno', () => {
+    vi.stubEnv('SIGNUP_OPEN_PROFILES', '');
+    expect(new SignupProfilesController().profiles()).toEqual({ profiles: ['STUDENT'] });
+    vi.stubEnv('SIGNUP_OPEN_PROFILES', 'teacher, ADMIN');
+    expect(openSignupProfiles()).toEqual(['STUDENT', 'TEACHER']);
+    vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
+    expect(openSignupProfiles()).toEqual(['STUDENT', 'TEACHER', 'INSTITUTION']);
+  });
+
+  it('fechado: não troca para professor nem instituição, mas volta para aluno', async () => {
+    vi.stubEnv('SIGNUP_OPEN_PROFILES', '');
+    const google = setup();
+    for (const profile of ['TEACHER', 'INSTITUTION'] as const) {
+      await expect(google.service.switchProfile(google.user(), profile)).rejects.toBeInstanceOf(ForbiddenException);
+    }
+    expect(google.row).toMatchObject({ accountType: 'STUDENT_INDEPENDENT', signupStep: 'PLAN' });
+    const teacher = setup({ accountType: 'TEACHER', signupStep: 'SUBJECTS' });
+    await teacher.service.switchProfile(teacher.user(), 'STUDENT');
+    expect(teacher.row).toMatchObject({ accountType: 'STUDENT_INDEPENDENT', signupStep: 'PLAN' });
+  });
+
+  it('fechado: aluno não vira direção criando instituição; quem já é da equipe segue podendo', async () => {
+    vi.stubEnv('SIGNUP_OPEN_PROFILES', '');
+    const createInstitution = vi.fn(async () => ({}));
+    const controller = new InstitutionsController({ createInstitution } as never);
+    const dto = { name: 'Colégio', email: 'c@escola.com' };
+    expect(() => controller.createInstitution({ id: 'u1', accountType: 'STUDENT_INDEPENDENT' } as never, dto)).toThrow(ForbiddenException);
+    await controller.createInstitution({ id: 'u2', accountType: 'DIRECTOR' } as never, dto);
+    expect(createInstitution).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('etapas do cadastro', () => {
+  // As etapas de professor e instituição continuam prontas para quando reabrirem.
+  beforeEach(() => void vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION'));
+  afterEach(() => vi.unstubAllEnvs());
+
   it('ordem do aluno e etapa inicial de cada perfil', () => {
     expect([nextStudentStep('PLAN'), nextStudentStep('COURSE'), nextStudentStep('TRACKS'), nextStudentStep('UNIVERSITY')]).toEqual(['COURSE', 'TRACKS', 'UNIVERSITY', null]);
     const base = { accountType: 'STUDENT_INDEPENDENT', institution: false, asInstitution: false, teacherSubjects: 0 };

@@ -31,6 +31,12 @@ Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado
 | Professor | conta → e-mail → matérias |
 | Instituição | conta → e-mail → dados da instituição |
 
+**Por enquanto, só alunos se inscrevem** (decisão de 28/12/2026). A API recusa professor e instituição no cadastro, na troca de perfil e no pedido de teste grátis, e o app pergunta a ela o que mostrar.
+
+- Para reabrir: `SIGNUP_OPEN_PROFILES=STUDENT,TEACHER,INSTITUTION` na API e reiniciar. A regra fica em `lumina-backend/src/signup/open-profiles.ts`. Os textos da página inicial (`Offer`, `Faq` e `Audience`) se ajustam à mão.
+- Contas existentes entram normalmente.
+- **Convites de escola não mudaram:** a pessoa convidada precisa ter conta, então se inscreve como aluno e, ao aceitar o convite, passa ao perfil do cargo (professor, coordenação ou direção).
+
 - A etapa fica em `users.signup_step` (`null` = cadastro concluído, o caso de todas as contas anteriores). Quem sai no meio volta na etapa em que parou.
 - Com o Google, o e-mail já vem confirmado e a etapa do código some.
 - Quem garante a ordem é a API: com `signup_step` preenchido, só respondem as rotas marcadas com `@AllowDuringSignup()`. A etapa do plano só avança quando `EntitlementsService` mostra Premium.
@@ -110,6 +116,7 @@ Variáveis em `lumina-backend/.env` (ver `.env.example`):
 | `PLAN_PREMIUM_YEARLY_PRICE` | Preço total do anual, ex.: `299.00` (sem valor, só o mensal é oferecido) |
 | `PLAN_YEARLY_MAX_INSTALLMENTS` | Máximo de parcelas do anual (1 a 12, padrão 12) |
 | `PLAN_PREMIUM_MONTHLY_PRICE` | Preço mensal, ex.: `29.90` |
+| `SIGNUP_OPEN_PROFILES` | Quem pode se inscrever; vazio = só alunos |
 
 No painel do Asaas, cadastre o webhook apontando para `https://SEU_BACKEND/billing/webhooks/asaas`, com o mesmo token, e os eventos de cobrança e de assinatura.
 

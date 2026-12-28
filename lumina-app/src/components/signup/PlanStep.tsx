@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Clock3, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CheckoutForm } from '@/components/CheckoutForm';
@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, apiAcceptInvite, apiBillingCancel, apiBillingMe, apiPendingInvite, apiSignupAdvance, apiSignupProfile, type BillingMe, type PendingInvite } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import { CYCLE_LABEL, PLAN_COMPARISON, formatPrice, installmentText } from '@/lib/plans';
+import { useSignupProfiles } from '@/lib/use-signup-profiles';
 import type { SignupProfile } from '@/lib/signup-flow';
 
 const token = () => getAccessToken() ?? '';
@@ -22,6 +23,7 @@ const CHECK_EVERY_MS = 8000;
  */
 export function PlanStep() {
   const { replaceUser } = useAuth();
+  const others = useSignupProfiles().filter((profile) => profile !== 'STUDENT');
   const [me, setMe] = useState<BillingMe | null>(null);
   const [invite, setInvite] = useState<PendingInvite | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -182,12 +184,17 @@ export function PlanStep() {
             Quer experimentar antes?{' '}
             <Link to="/teste-gratis" className="font-semibold text-graphite underline">Peça 1 mês grátis</Link> com o mesmo e-mail desta conta.
           </p>
-          <p>
-            Não é aluno?{' '}
-            <button type="button" disabled={busy} onClick={() => void switchTo('TEACHER')} className="font-semibold text-graphite underline">Sou professor</button>
-            {' · '}
-            <button type="button" disabled={busy} onClick={() => void switchTo('INSTITUTION')} className="font-semibold text-graphite underline">Sou instituição</button>
-          </p>
+          {others.length ? (
+            <p>
+              Não é aluno?
+              {others.map((profile, index) => (
+                <Fragment key={profile}>
+                  {index ? ' · ' : ' '}
+                  <button type="button" disabled={busy} onClick={() => void switchTo(profile)} className="font-semibold text-graphite underline">{profile === 'TEACHER' ? 'Sou professor' : 'Sou instituição'}</button>
+                </Fragment>
+              ))}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

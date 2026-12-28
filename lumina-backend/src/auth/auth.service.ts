@@ -35,6 +35,7 @@ import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { PasswordResetTokenRepository } from './password-reset-tokens.repository';
 import { CURRENT_TERMS_VERSION } from '../common/legal';
 
+import { assertSignupOpen } from '../signup/open-profiles';
 import { initialSignupStep } from '../signup/signup-steps';
 import { normalizeStudyTracks } from '../users/study-tracks';
 import { MAX_TEACHER_SUBJECTS, mergeTeacherSubjects } from '../users/teacher-subjects';
@@ -100,6 +101,7 @@ export class AuthService {
     if (accountType !== 'TEACHER' && teacherSubjects.length) {
       throw new BadRequestException('A matéria só pode ser informada em contas de professor.');
     }
+    assertSignupOpen(dto.institution || dto.asInstitution ? 'INSTITUTION' : accountType === 'TEACHER' ? 'TEACHER' : 'STUDENT');
     // Sem matéria ou sem os dados da instituição, eles são pedidos na última etapa.
     const signupStep = initialSignupStep({ accountType, institution: !!dto.institution, asInstitution: !!dto.asInstitution, teacherSubjects: teacherSubjects.length });
     // A trilha é do aluno: professor e instituição não escolhem.

@@ -1452,6 +1452,8 @@ export interface ExamCoverage {
 }
 
 /** Sem login (o cadastro também usa): provas que já têm questões publicadas. */
+/** Quem pode se inscrever agora (a regra fica na API). */
+export const apiSignupProfiles = (): Promise<{ profiles: import('./signup-flow').SignupProfile[] }> => request('/public/signup-profiles');
 export const apiExamCoverage = (): Promise<ExamCoverage[]> => request('/public/exam-coverage');
 
 export function apiListExams(

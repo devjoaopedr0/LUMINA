@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -16,6 +16,8 @@ describe('AuthService', () => {
   let mailerService: any;
   let emails: any;
   let baseUser: any;
+
+  afterEach(() => vi.unstubAllEnvs());
 
   beforeEach(async () => {
     // Menos rounds só para os testes rodarem rápido — o valor de produção
@@ -173,6 +175,7 @@ describe('AuthService', () => {
     });
 
     it('guarda as trilhas do aluno; o texto de "outro" só vale com OUTRO; professor não tem trilha', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
@@ -189,6 +192,7 @@ describe('AuthService', () => {
     });
 
     it('professor pode ter várias matérias; a primeira é a principal', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
@@ -200,7 +204,16 @@ describe('AuthService', () => {
       await expect(service.register({ ...registerDto, teacherSubjects: ['Física'] })).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('por enquanto só aluno se inscreve: professor e instituição são recusados antes de criar a conta', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', '');
+      for (const over of [{ accountType: 'TEACHER' as const }, { accountType: 'TEACHER' as const, teacherSubjects: ['Física'] }, { asInstitution: true }, { institution: { name: 'Colégio', email: 'c@escola.com' } }]) {
+        await expect(service.register({ ...registerDto, ...over })).rejects.toBeInstanceOf(ForbiddenException);
+      }
+      expect(usersRepository.createWithProfile).not.toHaveBeenCalled();
+    });
+
     it('cada perfil começa na sua etapa do cadastro', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
@@ -242,6 +255,7 @@ describe('AuthService', () => {
     });
 
     it('cria o usuário como DIRECTOR e a instituição na mesma transação quando o cadastro inclui dados institucionais', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
@@ -293,6 +307,7 @@ describe('AuthService', () => {
     });
 
     it('desfaz todo o cadastro se o e-mail da instituição já está em uso', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
