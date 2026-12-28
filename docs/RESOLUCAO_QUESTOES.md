@@ -17,6 +17,8 @@ conteúdo.
 | `GET`    | `/users/me/questions/review`  | Fila de retomada (o que o aluno marcou)                |
 | `POST`   | `/ai/chat`                    | Chat da LuminIA; aceita `questionId` (e `scheduleTaskId`) |
 | `POST`   | `/ai/questions/similar`       | Cria e salva uma variação inédita da questão com a LuminIA |
+| `POST`   | `/ai/questions/adapt`         | Propõe uma adaptação para os alunos do professor, sem gravar ([detalhes](ADAPTAR_QUESTOES.md)) |
+| `POST`   | `/ai/questions/adapt/save`    | Salva a adaptação que o professor conferiu |
 
 As rotas de questão exigem autenticação (`Authorization: Bearer <accessToken>`)
 e respeitam o escopo de workspaces: 404 para questão que o aluno não pode ver,

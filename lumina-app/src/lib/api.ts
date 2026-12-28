@@ -760,6 +760,8 @@ export interface QuestionFilters {
   years?: number[];
   types?: import("@/lib/question-formats").QuestionType[];
   boardIds?: string[];
+  /** Só as que o próprio professor adaptou. */
+  adapted?: boolean;
   sort?: QuestionSort;
   page?: number;
   limit?: number;
@@ -1309,6 +1311,7 @@ export function apiListQuestions(
   if (filters.years?.length) params.set("years", filters.years.join(","));
   if (filters.types?.length) params.set("types", filters.types.join(","));
   if (filters.boardIds?.length) params.set("boardIds", filters.boardIds.join(","));
+  if (filters.adapted) params.set("adapted", "true");
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.page) params.set("page", String(filters.page));
   if (filters.limit) params.set("limit", String(filters.limit));
@@ -1350,6 +1353,20 @@ export function apiGenerateSimilarQuestion(
     body: buildSimilarQuestionPayload(questionId),
   });
 }
+
+/** Proposta de adaptação para os alunos do professor. Não grava nada. */
+export const apiPreviewAdaptation = (
+  accessToken: string,
+  payload: { questionId: string; goal: import("@/lib/adapt-question").AdaptationGoal; note?: string }
+): Promise<import("@/lib/adapt-question").AdaptationPreview> =>
+  request("/ai/questions/adapt", { method: "POST", headers: authHeaders(accessToken), body: JSON.stringify(payload) });
+
+/** Grava a versão que o professor conferiu, no espaço dele. */
+export const apiSaveAdaptation = (
+  accessToken: string,
+  payload: { questionId: string; goal: import("@/lib/adapt-question").AdaptationGoal } & import("@/lib/adapt-question").AdaptedDraft
+): Promise<Question> =>
+  request("/ai/questions/adapt/save", { method: "POST", headers: authHeaders(accessToken), body: JSON.stringify(payload) });
 
 export function apiGetQuestionPerformance(accessToken: string): Promise<PerformanceBreakdown> {
   return request('/users/me/questions/performance', { headers: authHeaders(accessToken) });
