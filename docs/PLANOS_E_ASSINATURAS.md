@@ -46,6 +46,13 @@ Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado
 
 **Antes de publicar:** aplicar a migration `20261228120000_cadastro_em_etapas` (sem a coluna, nenhum login funciona) e configurar o Asaas e os preços.
 
+## Professor sem instituição (definido em 28/12/2026, não implementado)
+
+- **Plano de correção:** pago.
+- **Gratuito:** para o professor que quer só usar o marketplace.
+
+A definir: o que o plano de correção inclui, limites e preço. O marketplace ainda não existe ([LUMINA_MARKETPLACE.md](LUMINA_MARKETPLACE.md)). Hoje toda conta de professor usa os tetos do Premium sem pagar, e a inscrição de professores está fechada; antes de reabrir, criar esses dois planos.
+
 ## Benefício de fundador
 
 Campanha de lançamento combinada em 11/11/2026:
