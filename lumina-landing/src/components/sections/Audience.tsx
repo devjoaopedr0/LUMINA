@@ -1,10 +1,11 @@
 import { Building2, Check, GraduationCap, Presentation } from "lucide-react";
 import { Reveal } from "@/components/ui/Reveal";
+import { CONTACT_EMAIL } from "@/lib/config";
 
-const AUDIENCES: { icon: typeof Check; title: string; note?: string; items: string[] }[] = [
+const AUDIENCES: { icon: typeof Check; title: string; note?: string; contact?: boolean; items: string[] }[] = [
   { icon: GraduationCap, title: "Para quem estuda", items: ["Cronograma e próximo passo do dia", "Questões, simulados e redação", "LuminIA para tirar dúvidas"] },
   { icon: Presentation, title: "Para quem ensina", note: "Novas inscrições fechadas por enquanto", items: ["Gestão de turmas sem custo", "Cartão-resposta corrigido por foto", "Desempenho por turma e por aluno"] },
-  { icon: Building2, title: "Para escolas e cursinhos", items: ["Uma licença para todos os alunos", "Premium estendido à base", "Acompanhamento da coordenação"] },
+  { icon: Building2, title: "Para escolas e cursinhos", note: "Plano sob consulta", contact: true, items: ["Premium para os alunos da escola", "Turmas, simulados e cartão-resposta", "Acompanhamento da coordenação"] },
 ];
 
 export function Audience() {
@@ -30,6 +31,11 @@ export function Audience() {
                   </li>
                 ))}
               </ul>
+              {a.contact && CONTACT_EMAIL ? (
+                <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Lumina para a minha escola")}`} className="mt-5 inline-block font-semibold text-ink underline underline-offset-4">
+                  Falar com a equipe
+                </a>
+              ) : null}
             </Reveal>
           ))}
         </div>

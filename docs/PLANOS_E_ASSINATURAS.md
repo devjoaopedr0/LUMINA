@@ -102,7 +102,7 @@ Só contas `ADMIN`:
 - `POST /billing/admin/grants`: Premium para um aluno (`email`) ou licença institucional (`institutionId`), com `months`, `endsAt` ou sem prazo, e `note` obrigatória;
 - `POST /billing/admin/grants/:id/revoke`: revoga concessão manual ou de fundador (assinatura paga se cancela pelo aluno ou no Asaas).
 
-Licença institucional ainda é concedida pela administração (contrato fora do app). Cobrança institucional pelo Asaas fica para a Fase 3.
+Licença institucional ainda é concedida pela administração (contrato fora do app). Cobrança institucional pelo Asaas fica para a Fase 3. No site, o plano de escolas aparece só como **sob consulta** (28/12/2026); o valor é combinado pela quantidade de alunos/usuários, mas **o sistema ainda não controla essa quantidade**.
 
 ## Configuração
 
