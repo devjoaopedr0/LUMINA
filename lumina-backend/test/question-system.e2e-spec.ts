@@ -29,11 +29,12 @@ describe('Question system (e2e)', () => {
     const { PrismaService } = await import('../src/database/prisma.service');
     const { MailerService } = await import('../src/mailer/mailer.service');
 
+    const fakePrisma: any = createFakePrisma();
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(PrismaService)
-      .useValue(createFakePrisma())
+      .useValue(fakePrisma)
       .overrideProvider(MailerService)
       .useValue({
         sendPasswordResetEmail: async () => undefined,
@@ -58,6 +59,7 @@ describe('Question system (e2e)', () => {
         acceptTerms: true,
       });
     accessToken = register.body.accessToken;
+    fakePrisma.finishSignups();
   }, 30000);
 
   afterAll(async () => {

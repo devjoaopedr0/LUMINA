@@ -67,7 +67,7 @@ Entre com uma conta admin e uma de aluno de teste.
   - responder e ver que a resposta vai para quem mandou.
 - [ ] `/app/beta` carrega, sem as contas de teste nos cadastros.
 - [ ] Depois do #78:
-  - cadastro de aluno pede os vestibulares (pode marcar mais de um) e cada um diz o que a Lumina tem;
+  - cadastro de aluno, depois do pagamento, pede os vestibulares (pode marcar mais de um) e cada um diz o que a Lumina tem;
   - aluno sem trilha vê "Escolha suas trilhas" no painel;
   - banco abre filtrado nas provas das trilhas, e o filtro de exame mostra só provas com questões, com a quantidade;
   - `SITE/api/public/exam-coverage` responde sem login.

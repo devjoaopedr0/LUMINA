@@ -22,7 +22,7 @@ export function RoomPresenceBar() {
   const [receivedAt, setReceivedAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [message, setMessage] = useState('');
-  const enabled = Boolean(user?.termsCurrent);
+  const enabled = Boolean(user?.termsCurrent && !user.signupStep);
 
   const refresh = useCallback(async () => {
     const token = getAccessToken();
@@ -132,7 +132,7 @@ export function ClassPresenceBar() {
   const [mine, setMine] = useState<Awaited<ReturnType<typeof apiMyClassRoom>>['mine']>(null);
   const [receivedAt, setReceivedAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
-  const enabled = Boolean(user?.termsCurrent);
+  const enabled = Boolean(user?.termsCurrent && !user.signupStep);
 
   const refresh = useCallback(async () => {
     const token = getAccessToken();

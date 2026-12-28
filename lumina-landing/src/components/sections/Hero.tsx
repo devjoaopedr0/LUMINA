@@ -6,8 +6,8 @@ import { Phone } from "@/components/ui/Phone";
 import { cn } from "@/lib/utils";
 import { APP_URL } from "@/lib/config";
 
-const STEPS = ["1. Sua conta", "2. Seu cronograma", "3. Estudar"];
-const INCLUDED = ["Cronograma no seu ritmo", "Questões de provas anteriores", "2 correções de redação por mês", "10 mensagens por dia com a LuminIA"];
+const STEPS = ["1. Sua conta", "2. Seu plano", "3. Suas escolhas"];
+const INCLUDED = ["Cronograma no seu ritmo", "Questões de provas anteriores", "30 correções de redação por mês", "200 mensagens por dia com a LuminIA"];
 
 export function Hero() {
   return (
@@ -29,10 +29,7 @@ export function Hero() {
           </p>
 
           <div className="mt-8 max-w-lg rounded-[28px] border border-surface-line bg-white p-6 shadow-[0_24px_60px_-24px_rgba(13,19,29,0.25)] sm:p-7">
-            <div className="flex items-baseline justify-between gap-4">
-              <h2 className="text-2xl font-medium text-ink">Comece agora</h2>
-              <p className="text-xl font-semibold text-primary-700">Grátis</p>
-            </div>
+            <h2 className="text-2xl font-medium text-ink">Comece agora</h2>
             <ol className="mt-4 grid grid-cols-3 gap-2">
               {STEPS.map((step, i) => (
                 <li key={step} className={cn("text-xs font-semibold sm:text-[13px]", i === 0 ? "text-primary-800" : "text-graphite-500")}>
@@ -50,13 +47,13 @@ export function Hero() {
               ))}
             </ul>
             <a href={`${APP_URL}/signup`} className={buttonVariants({ size: "lg", className: "mt-6 w-full" })}>
-              Criar conta grátis
+              Criar minha conta
               <ArrowRight className="h-5 w-5" />
             </a>
             <p className="mt-4 text-center text-sm text-graphite-500">
-              Sem cartão. Prefere tudo liberado?{" "}
+              Quer testar antes, sem cartão?{" "}
               <a href={`${APP_URL}/teste-gratis`} className="font-semibold text-ink underline underline-offset-4">
-                Peça 1 mês de Premium
+                Peça 1 mês grátis
               </a>
             </p>
           </div>

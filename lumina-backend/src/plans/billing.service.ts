@@ -170,6 +170,8 @@ export class BillingService {
     if (!STUDENT_TYPES.includes(user.accountType)) {
       throw new ForbiddenException('O Premium individual é para contas de aluno.');
     }
+    // No cadastro, o e-mail vem antes: recibo e senha dependem dele.
+    if (user.signupStep && !user.emailVerified) throw new ForbiddenException('Confirme seu e-mail antes de assinar.');
     const cpfCnpj = onlyDigits(dto.cpfCnpj);
     if (!isValidCpfCnpj(cpfCnpj)) throw new BadRequestException('CPF ou CNPJ inválido.');
     const cycle = dto.cycle === 'MONTHLY' ? BillingCycle.MONTHLY : BillingCycle.YEARLY;

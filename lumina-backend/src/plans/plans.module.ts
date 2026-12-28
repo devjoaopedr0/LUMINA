@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Global, Headers, HttpCode, Module, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AllowDuringSignup } from '../common/decorators/allow-during-signup.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserWithProfile } from '../users/users.repository';
 import { AsaasWebhookPayload } from './asaas-events';
@@ -13,6 +14,7 @@ import { PlanUsageService } from './plan-usage.service';
 @ApiTags('billing')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
+@AllowDuringSignup()
 @Controller('billing')
 export class BillingController {
   constructor(private readonly billing: BillingService) {}

@@ -35,6 +35,7 @@ import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { PasswordResetTokenRepository } from './password-reset-tokens.repository';
 import { CURRENT_TERMS_VERSION } from '../common/legal';
 
+import { initialSignupStep } from '../signup/signup-steps';
 import { normalizeStudyTracks } from '../users/study-tracks';
 import { MAX_TEACHER_SUBJECTS, mergeTeacherSubjects } from '../users/teacher-subjects';
 @Injectable()
@@ -93,20 +94,17 @@ export class AuthService {
     if (teacherSubjects.length > MAX_TEACHER_SUBJECTS) {
       throw new BadRequestException(`Escolha até ${MAX_TEACHER_SUBJECTS} matérias.`);
     }
-    if (dto.institution && (dto.accountType || teacherSubjects.length)) {
+    if ((dto.institution || dto.asInstitution) && (dto.accountType || teacherSubjects.length)) {
       throw new BadRequestException('O cadastro institucional não pode ser combinado com outro tipo de conta.');
-    }
-    if (accountType === 'TEACHER' && !teacherSubjects.length) {
-      throw new BadRequestException('A matéria é obrigatória para contas de professor.');
     }
     if (accountType !== 'TEACHER' && teacherSubjects.length) {
       throw new BadRequestException('A matéria só pode ser informada em contas de professor.');
     }
+    // Sem matéria ou sem os dados da instituição, eles são pedidos na última etapa.
+    const signupStep = initialSignupStep({ accountType, institution: !!dto.institution, asInstitution: !!dto.asInstitution, teacherSubjects: teacherSubjects.length });
     // A trilha é do aluno: professor e instituição não escolhem.
     const track = accountType === 'STUDENT_INDEPENDENT' && !dto.institution ? normalizeStudyTracks(dto.studyTracks, dto.studyTrackOther) : { studyTracks: [], studyTrackOther: null };
-    if (isReservedTestEmail(dto.email) && !testAccountsAllowed({ NODE_ENV: this.configService.get<string>('NODE_ENV'), LUMINA_ALLOW_TEST_DATA: this.configService.get<string>('LUMINA_ALLOW_TEST_DATA') })) {
-      throw new BadRequestException('Use um e-mail real para criar a conta.');
-    }
+    this.assertRealEmail(dto.email);
     const existingEmail = await this.usersRepository.findByEmail(dto.email);
     if (existingEmail) {
       throw new ConflictException('Já existe uma conta com este e-mail.');
@@ -130,6 +128,7 @@ export class AuthService {
           teacherSubjects,
           accountType: dto.institution ? 'DIRECTOR' : accountType,
           termsVersion: CURRENT_TERMS_VERSION,
+          signupStep,
           ...track,
         },
         tx,
@@ -147,7 +146,7 @@ export class AuthService {
     await this.issueVerificationCode(user.id);
     // Benefício de fundador (alunos independentes, enquanto houver vaga).
     // Fora da transação e sem derrubar o cadastro se falhar.
-    await this.foundersService?.claimForNewUser(user.id);
+    if (signupStep !== 'INSTITUTION') await this.foundersService?.claimForNewUser(user.id);
 
     return this.buildAuthResponse(user);
   }
@@ -205,6 +204,24 @@ export class AuthService {
     accessUrl.searchParams.set('token', token);
     accessUrl.searchParams.set('primeiro', '1');
     return { user, accessUrl: accessUrl.toString(), accessUntil, linkExpiresAt };
+  }
+
+  /** Teste aprovado para quem já criou a conta e parou no pagamento: libera o
+   * Premium nessa conta, que segue para as escolhas ao abrir o app. */
+  async grantTrialToSignup(userId: string, months: number): Promise<{ accessUrl: string; accessUntil: Date }> {
+    const accessUntil = addMonths(new Date(), months);
+    await this.prisma.subscription.create({
+      data: {
+        userId,
+        tier: PlanTier.PREMIUM,
+        status: SubscriptionStatus.ACTIVE,
+        source: SubscriptionSource.TRIAL,
+        currentPeriodEnd: accessUntil,
+        note: `Teste grátis de ${months} ${months === 1 ? 'mês' : 'meses'}`,
+      },
+    });
+    const accessUrl = new URL('/login', this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:5174');
+    return { accessUrl: accessUrl.toString(), accessUntil };
   }
 
   async login(dto: LoginDto): Promise<AuthResponseDto> {
@@ -323,6 +340,8 @@ export class AuthService {
           firstName: profile.firstName,
           lastName: profile.lastName,
           avatarUrl: profile.avatarUrl,
+          // Mesmo fluxo do cadastro por e-mail, sem a etapa do código.
+          signupStep: 'PLAN',
         },
         tx,
       );
@@ -442,6 +461,32 @@ export class AuthService {
     }
 
     await this.issueVerificationCode(user.id);
+  }
+
+  /** E-mail digitado errado no cadastro: troca antes de confirmar e manda o
+   * código para o endereço novo. Sem isso, quem errou ficaria preso, porque a
+   * confirmação vem antes do pagamento. */
+  async changeSignupEmail(userId: string, email: string): Promise<UserResponseDto> {
+    const user = await this.usersRepository.findById(userId);
+    if (!user) throw new UnauthorizedException();
+    if (!user.signupStep || user.emailVerified) throw new ConflictException('O e-mail desta conta já foi confirmado.');
+    if (email === user.email) return this.usersService.toPublicUser(user);
+    this.assertRealEmail(email);
+    if (!(await this.allowEmailRequest('verify', user.id))) {
+      throw new HttpException('Você já pediu vários códigos. Aguarde um pouco antes de pedir outro.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    if (await this.usersRepository.findByEmail(email)) throw new ConflictException('Já existe uma conta com este e-mail.');
+    // O código que foi para o endereço antigo não pode confirmar o novo.
+    await this.emailVerificationCodesRepository.invalidateForUser(user.id);
+    if (!(await this.usersRepository.changeUnverifiedEmail(user.id, email))) throw new ConflictException('O e-mail desta conta já foi confirmado.');
+    await this.issueVerificationCode(user.id);
+    return this.usersService.toPublicUser((await this.usersRepository.findById(user.id)) as UserWithProfile);
+  }
+
+  private assertRealEmail(email: string): void {
+    if (isReservedTestEmail(email) && !testAccountsAllowed({ NODE_ENV: this.configService.get<string>('NODE_ENV'), LUMINA_ALLOW_TEST_DATA: this.configService.get<string>('LUMINA_ALLOW_TEST_DATA') })) {
+      throw new BadRequestException('Use um e-mail real para criar a conta.');
+    }
   }
 
   /** Gera, persiste (SÓ o SHA-256) e envia um código de verificação de

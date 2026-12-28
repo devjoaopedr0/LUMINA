@@ -4,11 +4,12 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/lib/api";
+import { SIGNUP_PATH } from "@/lib/signup-flow";
 
 /** Rota de destino do redirect feito por GET /auth/google/callback no
  * backend, com os tokens no fragmento (#), que não vai a servidor nenhum. Consome os tokens, carrega o
  * usuário, limpa a URL (pra não deixar os tokens no histórico do
- * navegador) e decide pra onde ir: /definir-senha (conta nova, sem senha
+ * navegador) e decide pra onde ir: /cadastro (cadastro pela metade), /definir-senha (conta nova, sem senha
  * local) ou /app. */
 export function OAuthCallback() {
   const navigate = useNavigate();
@@ -34,6 +35,8 @@ export function OAuthCallback() {
 
     loginWithTokens(accessToken, refreshToken)
       .then((user) => {
+        // Conta nova: mesmo cadastro em etapas de quem usa e-mail e senha.
+        if (user.signupStep) return navigate(SIGNUP_PATH, { replace: true });
         navigate(user.hasPassword ? "/app" : "/definir-senha", { replace: true });
       })
       .catch((err) => {

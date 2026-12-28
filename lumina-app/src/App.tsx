@@ -15,6 +15,7 @@ const WhiteboardNotesPage = lazy(() => import("@/pages/WhiteboardNotesPage").the
 const MaterialsPage = lazy(() => import("@/pages/MaterialsPage").then((m) => ({ default: m.MaterialsPage })));
 const ReportsPage = lazy(() => import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const Signup = lazy(() => import("@/pages/Signup").then((m) => ({ default: m.Signup })));
+const SignupFlow = lazy(() => import("@/pages/SignupFlow").then((m) => ({ default: m.SignupFlow })));
 const LegalPage = lazy(() => import("@/pages/LegalPage").then((m) => ({ default: m.LegalPage })));
 const Dashboard = lazy(() => import("@/pages/Dashboard").then((m) => ({ default: m.Dashboard })));
 const OAuthCallback = lazy(() => import("@/pages/OAuthCallback").then((m) => ({ default: m.OAuthCallback })));
@@ -125,6 +126,7 @@ function App() {
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/cadastro/:etapa?" element={<ProtectedRoute><SignupFlow /></ProtectedRoute>} />
         <Route path="/termos" element={<LegalPage slug="termos" />} />
         <Route path="/privacidade" element={<LegalPage slug="privacidade" />} />
         <Route path="/esqueci-senha" element={<ForgotPassword />} />

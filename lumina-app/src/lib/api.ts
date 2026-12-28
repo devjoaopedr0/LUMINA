@@ -16,6 +16,8 @@ export interface ApiUser {
   id: string;
   email: string;
   emailVerified: boolean;
+  /** Etapa em que o cadastro parou; null = concluído (lib/signup-flow.ts). */
+  signupStep?: import("@/lib/signup-flow").SignupStep | null;
   status: string;
   lastLogin: string | null;
   createdAt: string;
@@ -461,6 +463,7 @@ export function apiMathHistory(token: string): Promise<MathHistory> {
 export function apiRegister(payload: {
   institution?: { name: string; email: string; phone?: string };
   accountType?: 'STUDENT_INDEPENDENT' | 'TEACHER';
+  asInstitution?: boolean;
   firstName: string;
   lastName: string;
   username: string;
@@ -478,6 +481,15 @@ export function apiRegister(payload: {
 export function apiLogin(payload: { email: string; password: string }): Promise<AuthResponse> {
   return request("/auth/login", { method: "POST", body: JSON.stringify(payload) });
 }
+
+// Cadastro em etapas: cada chamada devolve a conta já na etapa seguinte.
+const signupPost = (path: string, accessToken: string, payload: object): Promise<ApiUser> =>
+  request(path, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(payload) });
+export const apiSignupAdvance = (token: string, from: import("@/lib/signup-flow").StudentStep) => signupPost("/signup/advance", token, { from });
+export const apiSignupSubjects = (token: string, subjects: string[]) => signupPost("/signup/subjects", token, { subjects });
+export const apiSignupInstitution = (token: string, institution: { name: string; email: string; phone?: string }) => signupPost("/signup/institution", token, institution);
+export const apiSignupProfile = (token: string, profile: import("@/lib/signup-flow").SignupProfile) => signupPost("/signup/profile", token, { profile });
+export const apiChangeSignupEmail = (token: string, email: string) => signupPost("/auth/change-signup-email", token, { email });
 
 export function apiMe(accessToken: string): Promise<ApiUser> {
   return request("/auth/me", {
@@ -3440,7 +3452,8 @@ export interface TrialApproval {
   emailSent: boolean;
   accessUrl?: string;
   accessUntil: string;
-  linkExpiresAt: string;
+  /** null: a pessoa já tinha conta (parou no pagamento) e só precisa entrar. */
+  linkExpiresAt: string | null;
 }
 /** (Admin) Pedidos de teste, pendentes primeiro. */
 export const apiListTrials = (token: string): Promise<TrialRequestRow[]> => request('/trials', { headers: authHeaders(token) });

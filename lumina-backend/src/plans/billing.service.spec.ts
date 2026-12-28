@@ -117,6 +117,19 @@ describe('BillingService.checkout', () => {
     delete process.env.PLAN_PREMIUM_MONTHLY_PRICE;
   });
 
+  it('no cadastro, só cobra depois do e-mail confirmado; conta antiga sem confirmação segue como antes', async () => {
+    const asaas = {
+      createCustomer: vi.fn().mockResolvedValue({ id: 'cus_1' }),
+      createSubscription: vi.fn().mockResolvedValue({ id: 'sub_1', status: 'ACTIVE' }),
+      listSubscriptionPayments: vi.fn().mockResolvedValue([]),
+    };
+    const dto = { cpfCnpj: '52998224725', cycle: 'MONTHLY' } as const;
+    await expect(makeService(makePrisma(), asaas).service.checkout({ ...student, signupStep: 'PLAN', emailVerified: false }, dto, NOW)).rejects.toThrow('Confirme seu e-mail');
+    expect(asaas.createCustomer).not.toHaveBeenCalled();
+    await makeService(makePrisma(), asaas).service.checkout({ ...student, signupStep: null, emailVerified: false }, dto, NOW);
+    expect(asaas.createSubscription).toHaveBeenCalledTimes(1);
+  });
+
   it('cria cliente e assinatura no Asaas e devolve o link da cobrança', async () => {
     const prisma = makePrisma();
     const asaas = {

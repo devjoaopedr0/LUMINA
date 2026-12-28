@@ -1,6 +1,6 @@
 # Planos e assinaturas
 
-> **Status: Implementado, aguardando configuração.** Código, testes e migration (`20261111120000_plans_billing`) prontos em 11/11/2026. Para cobrar de verdade faltam a conta no Asaas, a chave da API, o token do webhook e o preço (ver "Configuração"). Sem eles o app funciona normalmente e a assinatura aparece como "em breve".
+> **Status: Implementado, aguardando configuração.** Código, testes e migration (`20261111120000_plans_billing`) prontos em 11/11/2026. Para cobrar de verdade faltam a conta no Asaas, a chave da API, o token do webhook e o preço (ver "Configuração"). Sem eles as contas atuais funcionam normalmente, mas **aluno novo não passa do cadastro** (ver "Cadastro com pagamento").
 
 ## Planos
 
@@ -20,6 +20,25 @@
 - Os valores ficam em `lumina-backend/src/plans/plan-limits.ts`; a tabela do app (`lumina-app/src/lib/plans.ts`) espelha esses números.
 
 Simulados que contam: `POST /simulations` (só quando quem cria é aluno), `POST /simulations/enem` e `POST /simulations/adaptive/start`. O simulado da tarefa do cronograma não conta. Se a operação falhar depois de consumir o limite, o crédito volta.
+
+## Cadastro com pagamento
+
+Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado ou por escola com licença. O Gratuito não é mais oferecido no cadastro; ele continua valendo para as contas que já existiam e para quem deixa de ter Premium.
+
+| Perfil | Etapas |
+| --- | --- |
+| Aluno | conta → e-mail → plano e pagamento → curso → vestibulares → universidade |
+| Professor | conta → e-mail → matérias |
+| Instituição | conta → e-mail → dados da instituição |
+
+- A etapa fica em `users.signup_step` (`null` = cadastro concluído, o caso de todas as contas anteriores). Quem sai no meio volta na etapa em que parou.
+- Com o Google, o e-mail já vem confirmado e a etapa do código some.
+- Quem garante a ordem é a API: com `signup_step` preenchido, só respondem as rotas marcadas com `@AllowDuringSignup()`. A etapa do plano só avança quando `EntitlementsService` mostra Premium.
+- Cobrança pendente mantém a pessoa na tela do pagamento até o webhook do Asaas confirmar.
+- Teste grátis aprovado para um e-mail que está parado no pagamento libera a mesma conta.
+- Telas em `/cadastro/:etapa` (`lumina-app/src/pages/SignupFlow.tsx`), regras em `lumina-app/src/lib/signup-flow.ts` e `lumina-backend/src/signup`.
+
+**Antes de publicar:** aplicar a migration `20261228120000_cadastro_em_etapas` (sem a coluna, nenhum login funciona) e configurar o Asaas e os preços.
 
 ## Benefício de fundador
 
@@ -103,4 +122,5 @@ Antes de produção:
 
 - `lumina-backend/src/plans/plans.spec.ts`: limites, períodos, fundador, CPF/CNPJ, regras do webhook, cliente do Asaas e consumo atômico.
 - `lumina-backend/src/plans/billing.service.spec.ts`: webhook (token, idempotência, entrega simultânea), checkout (Asaas, fundador, falhas) e concessão de fundador.
+- `lumina-backend/src/signup/signup.spec.ts`, `lumina-app/test/cadastro-etapas.check.ts` e `lumina-app/e2e/cadastro.spec.ts`: cadastro em etapas.
 - `lumina-app/test/planos.check.ts`: textos e máscaras da página "Meu plano".

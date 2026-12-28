@@ -13,10 +13,10 @@ export function FinalCta() {
         <Reveal className="md:max-w-[52%]">
           <Kicker light>Estude com direção</Kicker>
           <h2 className="mt-5 text-4xl leading-[1.05] font-medium text-white lg:text-6xl">Seu próximo passo começa hoje.</h2>
-          <p className="mt-4 text-lg text-white/70">Grátis para começar, sem cartão.</p>
+          <p className="mt-4 text-lg text-white/70">Crie sua conta, escolha o plano e monte seu cronograma.</p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
             <a href={`${APP_URL}/signup`} className={buttonVariants({ size: "lg" })}>
-              Criar conta grátis
+              Criar minha conta
               <ArrowRight className="h-5 w-5" />
             </a>
             {CONTACT_EMAIL ? (

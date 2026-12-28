@@ -197,8 +197,26 @@ describe('AuthService', () => {
       await service.register({ ...registerDto, accountType: 'TEACHER', teacherSubjects: ['Física', 'Matemática', 'Física'] });
       expect(usersRepository.createWithProfile).toHaveBeenLastCalledWith(expect.objectContaining({ teacherSubjects: ['Física', 'Matemática'] }), expect.anything());
 
-      await expect(service.register({ ...registerDto, accountType: 'TEACHER', teacherSubjects: [] })).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.register({ ...registerDto, teacherSubjects: ['Física'] })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('cada perfil começa na sua etapa do cadastro', async () => {
+      usersRepository.findByEmail.mockResolvedValue(null);
+      usersRepository.findByUsername.mockResolvedValue(null);
+      usersRepository.createWithProfile.mockResolvedValue(baseUser);
+      usersRepository.findById.mockResolvedValue(baseUser);
+      const stepOf = async (over: object) => {
+        await service.register({ ...registerDto, ...over });
+        return usersRepository.createWithProfile.mock.lastCall[0];
+      };
+
+      expect(await stepOf({})).toMatchObject({ accountType: 'STUDENT_INDEPENDENT', signupStep: 'PLAN' });
+      expect(await stepOf({ accountType: 'TEACHER' })).toMatchObject({ accountType: 'TEACHER', signupStep: 'SUBJECTS' });
+      // Ainda não é DIRECTOR: só depois de cadastrar a instituição.
+      expect(await stepOf({ asInstitution: true })).toMatchObject({ accountType: 'STUDENT_INDEPENDENT', signupStep: 'INSTITUTION' });
+      // App antigo, que manda tudo junto: nada mais a preencher.
+      expect(await stepOf({ accountType: 'TEACHER', teacherSubjects: ['Física'] })).toMatchObject({ signupStep: null });
+      await expect(service.register({ ...registerDto, asInstitution: true, accountType: 'TEACHER' })).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('lança ConflictException se o e-mail já está cadastrado', async () => {
@@ -415,6 +433,35 @@ describe('AuthService', () => {
     avatarUrl: 'https://lh3.googleusercontent.com/a/foto.jpg',
   };
 
+  describe('changeSignupEmail', () => {
+    const pending = () => ({ ...baseUser, signupStep: 'PLAN' });
+    beforeEach(() => {
+      (service as any).limits = { allow: vi.fn().mockResolvedValue(true) };
+      usersRepository.changeUnverifiedEmail = vi.fn().mockResolvedValue(true);
+    });
+
+    it('troca o e-mail, invalida o código antigo e manda outro para o endereço novo', async () => {
+      usersRepository.findById.mockResolvedValueOnce(pending()).mockResolvedValue({ ...pending(), email: 'certo@exemplo.com' });
+      usersRepository.findByEmail.mockResolvedValue(null);
+      const result = await service.changeSignupEmail('user-1', 'certo@exemplo.com');
+      expect(usersRepository.changeUnverifiedEmail).toHaveBeenCalledWith('user-1', 'certo@exemplo.com');
+      expect(emailVerificationCodesRepository.invalidateForUser).toHaveBeenCalledWith('user-1');
+      expect(mailerService.sendVerificationCodeEmail).toHaveBeenCalledWith('certo@exemplo.com', expect.stringMatching(/^\d{6}$/));
+      expect(result.email).toBe('certo@exemplo.com');
+    });
+
+    it('recusa e-mail de outra conta, conta já confirmada e cadastro concluído', async () => {
+      usersRepository.findById.mockResolvedValue(pending());
+      usersRepository.findByEmail.mockResolvedValue({ ...baseUser, id: 'outra' });
+      await expect(service.changeSignupEmail('user-1', 'outra@exemplo.com')).rejects.toBeInstanceOf(ConflictException);
+      for (const user of [{ ...pending(), emailVerified: true }, { ...baseUser, signupStep: null }]) {
+        usersRepository.findById.mockResolvedValue(user);
+        await expect(service.changeSignupEmail('user-1', 'novo@exemplo.com')).rejects.toBeInstanceOf(ConflictException);
+      }
+      expect(usersRepository.changeUnverifiedEmail).not.toHaveBeenCalled();
+    });
+  });
+
   describe('validateGoogleUser', () => {
     it('retorna o usuário existente quando já está vinculado por google_id', async () => {
       const googleUser = { ...baseUser, googleId: googleProfile.googleId };
@@ -455,7 +502,7 @@ describe('AuthService', () => {
 
       expect(prisma.$transaction).toHaveBeenCalledOnce();
       expect(usersRepository.createFromGoogle).toHaveBeenCalledWith(
-        expect.objectContaining({ email: googleProfile.email, googleId: googleProfile.googleId }),
+        expect.objectContaining({ email: googleProfile.email, googleId: googleProfile.googleId, signupStep: 'PLAN' }),
         expect.anything(),
       );
       expect(result.passwordHash).toBeNull();

@@ -67,6 +67,7 @@ describe('Questions (e2e)', () => {
         acceptTerms: true,
       });
     accessToken = register.body.accessToken;
+    fakePrisma.finishSignups();
     // Subir uma segunda aplicação Nest completa em paralelo com a do
     // auth.e2e-spec ultrapassa o timeout padrão de 10s dos hooks.
   }, 30000);
@@ -555,6 +556,7 @@ describe('Questions (e2e)', () => {
           password: 'SenhaForte123',
           acceptTerms: true,
         });
+      fakePrisma.finishSignups();
       return { Authorization: `Bearer ${cadastro.body.accessToken}` };
     }
 

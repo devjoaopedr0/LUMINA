@@ -78,6 +78,7 @@ export class UsersService {
       termsCurrent: user.termsVersion === CURRENT_TERMS_VERSION,
       email: user.email,
       emailVerified: user.emailVerified,
+      signupStep: user.signupStep ?? null,
       status: user.status,
       lastLogin: user.lastLogin,
       createdAt: user.createdAt,

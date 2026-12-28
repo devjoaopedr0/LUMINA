@@ -100,7 +100,8 @@ export interface TrialApproval {
   /** Só quando o e-mail não saiu: o link para a administração enviar por outro meio. */
   accessUrl?: string;
   accessUntil: string;
-  linkExpiresAt: string;
+  /** null: a pessoa já tinha senha e só precisa entrar. */
+  linkExpiresAt: string | null;
 }
 
 @Injectable()
@@ -147,7 +148,10 @@ export class TrialsService {
   async approve(adminId: string, id: string): Promise<TrialApproval> {
     await this.assertAdmin(adminId);
     const request = await this.pending(id);
-    if (await this.prisma.user.findUnique({ where: { email: request.email }, select: { id: true } })) {
+    const existing = await this.prisma.user.findUnique({ where: { email: request.email }, select: { id: true, signupStep: true } });
+    // Criou a conta e parou no pagamento: o teste libera essa mesma conta.
+    const pendingSignup = existing?.signupStep === 'PLAN' && request.role !== 'TEACHER' ? existing : null;
+    if (existing && !pendingSignup) {
       throw new ConflictException('Já existe uma conta com este e-mail. Recuse o pedido ou libere o Premium pela conta.');
     }
     // Marca antes de criar a conta: dois cliques juntos não criam duas contas.
@@ -157,25 +161,30 @@ export class TrialsService {
     });
     if (!claimed.count) throw new ConflictException('Este pedido já foi analisado.');
 
-    let account: Awaited<ReturnType<AuthService['createTrialAccount']>>;
+    let account: { userId: string; accessUrl: string; accessUntil: Date; linkExpiresAt: Date | null };
     try {
-      account = await this.auth.createTrialAccount({
-        email: request.email,
-        firstName: request.firstName,
-        lastName: request.lastName,
-        accountType: request.role === 'TEACHER' ? 'TEACHER' : 'STUDENT_INDEPENDENT',
-        teacherSubject: request.subject ?? undefined,
-        months: TRIAL_MONTHS,
-      });
+      if (pendingSignup) {
+        account = { userId: pendingSignup.id, linkExpiresAt: null, ...(await this.auth.grantTrialToSignup(pendingSignup.id, TRIAL_MONTHS)) };
+      } else {
+        const created = await this.auth.createTrialAccount({
+          email: request.email,
+          firstName: request.firstName,
+          lastName: request.lastName,
+          accountType: request.role === 'TEACHER' ? 'TEACHER' : 'STUDENT_INDEPENDENT',
+          teacherSubject: request.subject ?? undefined,
+          months: TRIAL_MONTHS,
+        });
+        account = { userId: created.user.id, accessUrl: created.accessUrl, accessUntil: created.accessUntil, linkExpiresAt: created.linkExpiresAt };
+      }
     } catch (error) {
       await this.prisma.trialRequest.update({ where: { id }, data: { status: 'PENDING', reviewedById: null, reviewedAt: null } });
       throw error;
     }
-    await this.prisma.trialRequest.update({ where: { id }, data: { userId: account.user.id } });
+    await this.prisma.trialRequest.update({ where: { id }, data: { userId: account.userId } });
 
     let emailSent = true;
     try {
-      await this.mailer.sendTrialAccessEmail(request.email, { firstName: request.firstName, accessUrl: account.accessUrl, accessUntil: account.accessUntil });
+      await this.mailer.sendTrialAccessEmail(request.email, { firstName: request.firstName, accessUrl: account.accessUrl, accessUntil: account.accessUntil, existingAccount: !!pendingSignup });
     } catch (error) {
       emailSent = false;
       this.logger.warn(`E-mail do teste não saiu (pedido ${id}): ${(error as Error).message}`);
@@ -185,7 +194,7 @@ export class TrialsService {
       emailSent,
       ...(emailSent ? {} : { accessUrl: account.accessUrl }),
       accessUntil: account.accessUntil.toISOString(),
-      linkExpiresAt: account.linkExpiresAt.toISOString(),
+      linkExpiresAt: account.linkExpiresAt?.toISOString() ?? null,
     };
   }
 

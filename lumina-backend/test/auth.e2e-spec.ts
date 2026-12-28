@@ -9,6 +9,7 @@ import { createFakePrisma } from './fake-prisma';
 // controllers) trocando só o PrismaService por um fake em memória — testa
 // os endpoints de verdade via HTTP (supertest), sem exigir um Postgres.
 describe('Auth (e2e)', () => {
+  const fakePrisma: any = createFakePrisma();
   let app: INestApplication;
 
   beforeAll(async () => {
@@ -35,7 +36,7 @@ describe('Auth (e2e)', () => {
       imports: [AppModule],
     })
       .overrideProvider(PrismaService)
-      .useValue(createFakePrisma())
+      .useValue(fakePrisma)
       // Sem mock, o register dispararia e-mail real (Resend) — o .env local
       // tem RESEND_API_KEY e o ConfigService prioriza o .env sobre o
       // process.env. Manter os testes e2e livres de rede externa.
@@ -421,16 +422,37 @@ describe('Auth (e2e)', () => {
     });
     expect(privileged.status).toBe(400);
 
+    // Sem matéria, a conta nasce na etapa que pede as matérias.
     const teacherWithoutSubject = await request(app.getHttpServer()).post('/auth/register').send({
       ...registerPayload,
       email: 'professor.sem.materia@exemplo.com',
       username: 'professor.sem.materia',
       accountType: 'TEACHER',
     });
-    expect(teacherWithoutSubject.status).toBe(400);
+    expect(teacherWithoutSubject.status).toBe(201);
+    expect(teacherWithoutSubject.body.user).toMatchObject({ accountType: 'TEACHER', signupStep: 'SUBJECTS' });
+  });
+
+  it('aluno com o cadastro pela metade só usa as rotas do cadastro', async () => {
+    const created = await request(app.getHttpServer()).post('/auth/register').send({ ...registerPayload, email: 'pagando@exemplo.com', username: 'aluna.pagando' });
+    expect(created.body.user.signupStep).toBe('PLAN');
+    const auth = `Bearer ${created.body.accessToken}`;
+    const get = (path: string) => request(app.getHttpServer()).get(path).set('Authorization', auth);
+
+    expect((await get('/auth/me')).status).toBe(200);
+    const blocked = await get('/questions');
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.message).toBe('Conclua seu cadastro para usar a Lumina.');
+    // Virar direção criando uma instituição por fora também não passa.
+    expect((await request(app.getHttpServer()).post('/institutions').set('Authorization', auth).send({ name: 'Atalho', email: 'atalho@escola.com' })).status).toBe(403);
+
+    // Nem a etapa seguinte sem confirmar o e-mail e pagar.
+    expect((await request(app.getHttpServer()).post('/signup/advance').set('Authorization', auth).send({ from: 'PLAN' })).status).toBe(403);
+    expect((await get('/auth/me')).body.signupStep).toBe('PLAN');
   });
 
   it('salva, consulta e limpa o vestibular-alvo da conta', async () => {
+    fakePrisma.finishSignups();
     const login = await request(app.getHttpServer()).post('/auth/login').send({ email: registerPayload.email, password: registerPayload.password });
     const authorization = `Bearer ${login.body.accessToken}`;
     const saved = await request(app.getHttpServer()).post('/user/vestibular').set('Authorization', authorization).send({ customName: 'ENEM', targetDate: '2027-11-07' });
@@ -501,6 +523,7 @@ describe('Auth (e2e)', () => {
   });
 
   it('expõe cargo e permissões efetivas e protege a listagem de cargos por RBAC', async () => {
+    fakePrisma.finishSignups();
     const login = await request(app.getHttpServer()).post('/auth/login').send({ email: registerPayload.email, password: registerPayload.password });
     const authorization = `Bearer ${login.body.accessToken}`;
     const access = await request(app.getHttpServer()).get('/workspaces/me/access').set('Authorization', authorization);

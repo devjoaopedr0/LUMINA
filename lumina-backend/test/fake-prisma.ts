@@ -352,6 +352,7 @@ export function createFakePrisma() {
           googleId: data.googleId ?? null,
           accountType: data.accountType ?? 'STUDENT_INDEPENDENT',
           sessionVersion: 0,
+          signupStep: data.signupStep ?? null,
           emailVerified: data.emailVerified ?? false,
           status: 'ACTIVE',
           lastLogin: null,
@@ -1073,6 +1074,9 @@ export function createFakePrisma() {
     onModuleInit: vi.fn(),
     onModuleDestroy: vi.fn(),
   };
+
+  /** Conclui os cadastros em andamento: a conta passa a usar o app inteiro. */
+  fake.finishSignups = () => { for (const user of users) user.signupStep = null; };
 
   /** Cria o banco central (Institution "Lumina" + Workspace INSTITUTION)
    * usado nos testes de acesso público do banco de questões. */

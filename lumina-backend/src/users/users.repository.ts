@@ -66,6 +66,7 @@ export class UsersRepository {
       termsVersion?: string;
       studyTracks?: string[];
       studyTrackOther?: string | null;
+      signupStep?: string | null;
     },
     db: Db = this.prisma,
   ): Promise<UserWithProfile> {
@@ -74,6 +75,7 @@ export class UsersRepository {
         email: data.email,
         passwordHash: data.passwordHash,
         accountType: data.accountType,
+        signupStep: data.signupStep ?? null,
         ...(data.termsVersion ? { termsAcceptedAt: new Date(), termsVersion: data.termsVersion } : {}),
         ...(data.teacherSubjects?.length ? { teacherProfile: { create: { subject: data.teacherSubjects[0], subjects: data.teacherSubjects } } } : {}),
         profile: {
@@ -102,6 +104,7 @@ export class UsersRepository {
       firstName: string;
       lastName: string;
       avatarUrl: string | null;
+      signupStep?: string | null;
     },
     db: Db = this.prisma,
   ): Promise<UserWithProfile> {
@@ -110,6 +113,7 @@ export class UsersRepository {
         email: data.email,
         googleId: data.googleId,
         emailVerified: true,
+        signupStep: data.signupStep ?? null,
         profile: {
           create: {
             firstName: data.firstName,
@@ -132,6 +136,12 @@ export class UsersRepository {
     return db.user.update({ where: { id: userId }, data: { passwordHash } });
   }
 
+  /** Só enquanto não foi confirmado; devolve false se a confirmação chegou antes. */
+  async changeUnverifiedEmail(userId: string, email: string, db: Db = this.prisma): Promise<boolean> {
+    const changed = await db.user.updateMany({ where: { id: userId, emailVerified: false }, data: { email } });
+    return changed.count > 0;
+  }
+
   markEmailVerified(userId: string, db: Db = this.prisma): Promise<User> {
     return db.user.update({ where: { id: userId }, data: { emailVerified: true } });
   }
@@ -144,7 +154,7 @@ export class UsersRepository {
     return db.user.update({
       where: { id: userId },
       data: { profile: { update: data } },
-      include: { profile: true },
+      include: { profile: true, teacherProfile: true },
     });
   }
 }

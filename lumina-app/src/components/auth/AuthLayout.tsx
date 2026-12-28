@@ -13,10 +13,15 @@ export function AuthLayout({
   title,
   subtitle,
   children,
+  top,
+  wide = false,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
+  /** Acima do título (progresso do cadastro). */
+  top?: ReactNode;
+  wide?: boolean;
 }) {
   return (
     <div className="relative flex min-h-screen bg-surface">
@@ -58,12 +63,13 @@ export function AuthLayout({
 
       {/* Form panel */}
       <div className="relative flex w-full flex-1 flex-col items-center justify-center px-6 py-16 lg:w-[58%]">
-        <div className="w-full max-w-sm">
+        <div className={`w-full ${wide ? "max-w-xl" : "max-w-sm"}`}>
           <a href={LANDING_URL} className="mb-10 flex justify-center lg:hidden">
             <Logo />
           </a>
 
-          <h1 className="text-2xl font-semibold tracking-tight text-graphite">{title}</h1>
+          {top}
+          <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight text-graphite outline-none">{title}</h1>
           <p className="mt-2 text-sm text-graphite-500">{subtitle}</p>
 
           <div className="mt-8">{children}</div>

@@ -25,6 +25,9 @@ model User {
   deletedAt                  DateTime?                   @map("deleted_at")
   googleId                   String?                     @unique @map("google_id")
   sessionVersion             Int                         @default(0) @map("session_version")
+  /// Etapa em que o cadastro parou (src/signup/signup-steps.ts). Nulo = cadastro
+  /// concluído: é o caso de toda conta criada antes do cadastro em etapas.
+  signupStep                 String?                     @map("signup_step") @db.VarChar(20)
   authSessions               AuthSession[]
   emailPreference            EmailPreference?
   emailMessages              EmailMessage[]

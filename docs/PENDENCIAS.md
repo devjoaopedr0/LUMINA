@@ -6,6 +6,8 @@ O PR #78 (trilhas no cadastro, matérias do professor, filtros de várias opçõ
 
 Situação de cada funcionalidade: `docs/FUNCIONALIDADES_GERAIS.txt`.
 
+**Cadastro com pagamento (28/12/2026):** antes do merge, aplicar a migration `20261228120000_cadastro_em_etapas` e configurar o Asaas (chave, token do webhook e preços). Sem isso, nenhum aluno novo entra. Detalhes em `docs/PLANOS_E_ASSINATURAS.md`.
+
 ## P0 — Preparação para o beta fechado
 
 Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou decisão sua.
