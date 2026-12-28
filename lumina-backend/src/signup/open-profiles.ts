@@ -8,7 +8,9 @@ export type SignupProfile = (typeof SIGNUP_PROFILES)[number];
  * Este é o único lugar da regra: a API recusa os outros perfis e o app pergunta
  * a lista (GET /public/signup-profiles) para saber o que mostrar.
  *
- * Para reabrir: SIGNUP_OPEN_PROFILES=STUDENT,TEACHER,INSTITUTION e reiniciar a API.
+ * Professor só existe por convite de instituição ou, no futuro, pelo marketplace;
+ * não deve voltar a se inscrever sozinho. Para reabrir a inscrição de instituições:
+ * SIGNUP_OPEN_PROFILES=STUDENT,INSTITUTION e reiniciar a API.
  * Não afeta contas que já existem nem convites de instituição.
  */
 export function openSignupProfiles(): SignupProfile[] {

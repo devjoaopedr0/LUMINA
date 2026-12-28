@@ -33,7 +33,7 @@ Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado
 
 **Por enquanto, só alunos se inscrevem** (decisão de 28/12/2026). A API recusa professor e instituição no cadastro, na troca de perfil e no pedido de teste grátis, e o app pergunta a ela o que mostrar.
 
-- Para reabrir: `SIGNUP_OPEN_PROFILES=STUDENT,TEACHER,INSTITUTION` na API e reiniciar. A regra fica em `lumina-backend/src/signup/open-profiles.ts`. Os textos da página inicial (`Offer`, `Faq` e `Audience`) se ajustam à mão.
+- Professor não volta a se inscrever sozinho (ver "Professores"). Para reabrir a inscrição de instituições: `SIGNUP_OPEN_PROFILES=STUDENT,INSTITUTION` na API e reiniciar. A regra fica em `lumina-backend/src/signup/open-profiles.ts`. Os textos da página inicial (`Offer`, `Faq` e `Audience`) se ajustam à mão.
 - Contas existentes entram normalmente.
 - **Convites de escola não mudaram:** a pessoa convidada precisa ter conta, então se inscreve como aluno e, ao aceitar o convite, passa ao perfil do cargo (professor, coordenação ou direção).
 
@@ -46,23 +46,24 @@ Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado
 
 **Antes de publicar:** aplicar a migration `20261228120000_cadastro_em_etapas` (sem a coluna, nenhum login funciona) e configurar o Asaas e os preços.
 
-## Professor sem instituição (definido em 28/12/2026, não implementado)
+## Professores (definido em 28/12/2026)
 
-- **Plano de correção:** pago.
-- **Gratuito:** para o professor que quer só usar o marketplace.
+Uma conta de professor só existe de duas formas:
 
-O que o plano de correção inclui:
+1. **Por uma instituição**, que convida a pessoa. Já funciona: ela se inscreve como aluno, aceita o convite antes de pagar e passa a professor.
+2. **Vendendo no marketplace**, com conta gratuita. Ainda não existe ([LUMINA_MARKETPLACE.md](LUMINA_MARKETPLACE.md)).
+
+Não há inscrição avulsa nem plano individual de professor. As ferramentas dele fazem parte do plano da instituição (sob consulta):
 
 | Recurso | Hoje |
 | --- | --- |
-| Correção de redação | Existe: o professor revisa a correção da IA das redações dos alunos da turma. Quem envia a redação é o aluno |
+| Correção de redação | Existe: o professor revisa a correção da IA. Quem envia a redação é o aluno |
 | Gerar provas com questões do app | Existe (`/app/provas/gerar`), com versões e gabarito; também listas (`/app/listas/gerar`) |
 | Cartão-resposta e gabarito | Existe |
 | Desempenho dos alunos | Existe (`/app/acompanhamento`, `/app/comparar`, `/app/relatorios`) |
 | Adaptar questões do app para os alunos | **Falta.** Só há "criar questão parecida" |
-| Plano, limites e cobrança do professor | **Falta** |
 
-A definir: se os alunos do professor independente entram sem pagar (hoje o cadastro exige pagamento), o tipo de adaptação, limites e preço. O marketplace ainda não existe ([LUMINA_MARKETPLACE.md](LUMINA_MARKETPLACE.md)). Hoje toda conta de professor usa os tetos do Premium sem pagar, e a inscrição de professores está fechada; antes de reabrir, criar esses dois planos.
+A definir: o que acontece com contas de professor sem instituição criadas antes desta regra. Por enquanto, elas continuam funcionando.
 
 ## Benefício de fundador
 

@@ -4,7 +4,7 @@ import { CONTACT_EMAIL } from "@/lib/config";
 
 const AUDIENCES: { icon: typeof Check; title: string; note?: string; contact?: boolean; items: string[] }[] = [
   { icon: GraduationCap, title: "Para quem estuda", items: ["Cronograma e próximo passo do dia", "Questões, simulados e redação", "LuminIA para tirar dúvidas"] },
-  { icon: Presentation, title: "Para quem ensina", note: "Novas inscrições fechadas por enquanto", items: ["Gestão de turmas", "Cartão-resposta corrigido por foto", "Desempenho por turma e por aluno"] },
+  { icon: Presentation, title: "Para quem ensina", note: "Pela sua escola ou cursinho", items: ["Gestão de turmas", "Cartão-resposta corrigido por foto", "Desempenho por turma e por aluno"] },
   { icon: Building2, title: "Para escolas e cursinhos", note: "Plano sob consulta", contact: true, items: ["Premium para os alunos da escola", "Turmas, simulados e cartão-resposta", "Acompanhamento da coordenação"] },
 ];
 

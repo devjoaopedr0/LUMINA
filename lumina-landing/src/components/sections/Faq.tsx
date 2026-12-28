@@ -20,7 +20,7 @@ const FAQ_ITEMS = [
   {
     question: "Professores e escolas podem usar a Lumina?",
     answer:
-      "Por enquanto, a inscrição está aberta só para alunos. Professores que já têm conta continuam usando normalmente. Para escolas e cursinhos, o plano é sob consulta, montado com a nossa equipe.",
+      "Sim. Professores usam a Lumina pela escola ou cursinho em que trabalham, com turmas, provas, correção e desempenho dos alunos. Para escolas e cursinhos, o plano é sob consulta, montado com a nossa equipe.",
   },
   {
     question: "Como a Lumina usa meus dados?",
