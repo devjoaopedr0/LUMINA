@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Pencil, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Modal } from '@/components/notebooks/Modal';
 import { AlternativeText, QuestionStem } from '@/components/question/QuestionStem';
 import { Button } from '@/components/ui/Button';
-import { ADAPTATION_GOALS, NOTE_MAX, draftProblem, type AdaptationGoal, type AdaptationPreview, type AdaptedDraft } from '@/lib/adapt-question';
-import { ApiError, apiPreviewAdaptation, apiSaveAdaptation, type Question } from '@/lib/api';
+import { ADAPTATION_GOALS, MAX_ALTERNATIVES, MIN_ALTERNATIVES, NOTE_MAX, draftProblem, withAlternativeText, withCorrect, type AdaptationGoal, type AdaptationPreview, type AdaptedDraft } from '@/lib/adapt-question';
+import { ApiError, apiManualAdaptation, apiPreviewAdaptation, apiSaveAdaptation, type Question } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import { ROTULO_DIFICULDADE } from '@/lib/question-labels';
 
@@ -35,8 +35,9 @@ function Version({ questionId, stem, alternatives, explanation }: { questionId: 
 }
 
 /**
- * Adaptar uma questão para os alunos: o professor escolhe o objetivo, compara
- * com a original, edita se quiser e só então salva. A original não muda.
+ * Adaptar uma questão para os alunos: com a LuminIA (escolhe o objetivo) ou
+ * mudando por conta própria. Compara com a original, edita e só então salva.
+ * A original não muda.
  */
 export function AdaptQuestionDialog({ questionId, saveLabel = 'Salvar questão adaptada', onSaved, onClose }: { questionId: string; saveLabel?: string; onSaved: (question: Question) => void; onClose: () => void }) {
   const [goal, setGoal] = useState<AdaptationGoal | null>(null);
@@ -44,31 +45,44 @@ export function AdaptQuestionDialog({ questionId, saveLabel = 'Salvar questão a
   const [preview, setPreview] = useState<AdaptationPreview | null>(null);
   const [draft, setDraft] = useState<AdaptedDraft | null>(null);
   const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState<'preview' | 'save' | null>(null);
+  const [busy, setBusy] = useState<'preview' | 'manual' | 'save' | null>(null);
   const [error, setError] = useState('');
 
   const problem = draft ? draftProblem(draft) : null;
   // A conferência da LuminIA vale para a versão que ela leu, não para a editada.
   const edited = Boolean(preview && draft && (draft.stem !== preview.adapted.stem || JSON.stringify(draft.alternatives) !== JSON.stringify(preview.adapted.alternatives)));
 
+  const manual = preview?.goal === 'MANUAL';
+  const changed = edited || Boolean(preview && draft && (draft.explanation !== preview.adapted.explanation || draft.difficulty !== preview.adapted.difficulty));
+
   function close() {
     if (busy === 'save') return;
-    if (draft && !window.confirm('Fechar sem salvar a questão adaptada?')) return;
+    if (draft && (!manual || changed) && !window.confirm('Fechar sem salvar a questão adaptada?')) return;
     onClose();
   }
 
-  async function generate() {
-    if (!goal) return setError('Escolha o que você quer mudar.');
-    setBusy('preview');
+  function restart() {
+    if (changed && !window.confirm('Descartar o que você mudou?')) return;
+    setPreview(null);
+    setDraft(null);
+    setError('');
+  }
+
+  async function start(mode: 'preview' | 'manual') {
+    if (mode === 'preview' && !goal) return setError('Escolha o que você quer mudar.');
+    setBusy(mode);
     setError('');
     try {
-      const result = await apiPreviewAdaptation(getAccessToken() ?? '', { questionId, goal, ...(note.trim() ? { note: note.trim() } : {}) });
+      const token = getAccessToken() ?? '';
+      const result = mode === 'manual' || !goal
+        ? await apiManualAdaptation(token, questionId)
+        : await apiPreviewAdaptation(token, { questionId, goal, ...(note.trim() ? { note: note.trim() } : {}) });
       const { stem, explanation, difficulty, alternatives } = result.adapted;
       setPreview(result);
       setDraft({ stem, explanation, difficulty, alternatives });
-      setEditing(false);
+      setEditing(mode === 'manual');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Não foi possível adaptar a questão. Tente novamente.');
+      setError(e instanceof ApiError ? e.message : 'Não foi possível abrir a adaptação. Tente novamente.');
     } finally {
       setBusy(null);
     }
@@ -86,13 +100,13 @@ export function AdaptQuestionDialog({ questionId, saveLabel = 'Salvar questão a
     }
   }
 
-  const patchAlternative = (index: number, text: string) =>
-    setDraft((d) => d && { ...d, alternatives: d.alternatives.map((a, i) => (i === index ? { ...a, text } : a)) });
+  const setAlternatives = (change: (list: AdaptedDraft['alternatives']) => AdaptedDraft['alternatives']) =>
+    setDraft((d) => d && { ...d, alternatives: change(d.alternatives) });
 
   return (
     <Modal title="Adaptar para meus alunos" onClose={close} wide>
       {!preview || !draft ? (
-        <form onSubmit={(e) => { e.preventDefault(); void generate(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); void start('preview'); }}>
           <fieldset disabled={Boolean(busy)}>
             <legend className="text-sm font-medium">O que você quer mudar?</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -109,18 +123,25 @@ export function AdaptQuestionDialog({ questionId, saveLabel = 'Salvar questão a
             <p className="mt-1 text-xs text-graphite-500">Não escreva nome nem diagnóstico de aluno.</p>
           </fieldset>
           {error ? <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
-          <div className="mt-5">
+          <div className="mt-5 flex flex-wrap gap-2">
             <Button type="submit" disabled={Boolean(busy)}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {busy ? 'Adaptando… pode levar um minuto' : 'Adaptar questão'}
+              {busy === 'preview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {busy === 'preview' ? 'Adaptando… pode levar um minuto' : 'Adaptar questão'}
+            </Button>
+            <Button variant="outline" disabled={Boolean(busy)} onClick={() => void start('manual')} type="button">
+              {busy === 'manual' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Pencil className="h-4 w-4" />}
+              Editar eu mesmo
             </Button>
           </div>
+          <p className="mt-2 text-xs text-graphite-500">Em "Editar eu mesmo", você troca o enunciado, as alternativas e a resposta certa sem usar a LuminIA.</p>
         </form>
       ) : (
         <div>
           {preview.adapted.changes ? <p className="text-sm"><span className="font-semibold">O que mudou:</span> {preview.adapted.changes}</p> : null}
           {edited ? (
-            <p className="mt-2 text-sm text-graphite-600">Você editou esta versão. Confira o gabarito antes de salvar.</p>
+            <p className="mt-2 text-sm text-graphite-600">Você editou esta versão. Confira o gabarito e a resolução antes de salvar.</p>
+          ) : manual ? (
+            <p className="mt-2 text-sm text-graphite-600">Troque o que quiser: enunciado, alternativas, resposta certa ou resolução.</p>
           ) : preview.check.status === 'OK' ? (
             <p className="mt-2 flex items-start gap-2 text-sm text-graphite-600"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />A LuminIA resolveu a nova versão e chegou ao mesmo gabarito. Leia antes de usar.</p>
           ) : (
@@ -143,10 +164,14 @@ export function AdaptQuestionDialog({ questionId, saveLabel = 'Salvar questão a
                     <legend>Alternativas <span className="text-graphite-500">(marque a correta)</span></legend>
                     {draft.alternatives.map((a, i) => (
                       <div key={i} className="mt-1.5 flex items-center gap-2">
-                        <input type="radio" name="correct" aria-label={`${letter(i)} é a correta`} checked={a.isCorrect} onChange={() => setDraft({ ...draft, alternatives: draft.alternatives.map((x, j) => ({ ...x, isCorrect: i === j })) })} className="accent-graphite" />
-                        <input aria-label={`Alternativa ${letter(i)}`} value={a.text} onChange={(e) => patchAlternative(i, e.target.value)} maxLength={1500} className="w-full min-w-0 rounded-lg border border-surface-line p-2" />
+                        <input type="radio" name="correct" aria-label={`${letter(i)} é a correta`} checked={a.isCorrect} onChange={() => setAlternatives((list) => withCorrect(list, i))} className="accent-graphite" />
+                        <input aria-label={`Alternativa ${letter(i)}`} value={a.text} onChange={(e) => { const text = e.target.value; setAlternatives((list) => withAlternativeText(list, i, text)); }} maxLength={1500} className="w-full min-w-0 rounded-lg border border-surface-line p-2" />
+                        <button type="button" aria-label={`Tirar a alternativa ${letter(i)}`} disabled={draft.alternatives.length <= MIN_ALTERNATIVES} onClick={() => setAlternatives((list) => list.filter((_, j) => j !== i))} className="rounded-full p-1.5 text-graphite-400 hover:text-red-700 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button>
                       </div>
                     ))}
+                    {draft.alternatives.length < MAX_ALTERNATIVES ? (
+                      <button type="button" onClick={() => setAlternatives((list) => [...list, { text: '', isCorrect: false }])} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold underline"><Plus className="h-3 w-3" />Adicionar alternativa</button>
+                    ) : null}
                   </fieldset>
                   <label className="block">Resolução
                     <textarea value={draft.explanation} onChange={(e) => setDraft({ ...draft, explanation: e.target.value })} rows={4} maxLength={6000} className={field} />
@@ -169,10 +194,10 @@ export function AdaptQuestionDialog({ questionId, saveLabel = 'Salvar questão a
 
           {error || problem ? <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error || problem}</p> : null}
           <div className="mt-5 flex flex-wrap gap-2">
-            <Button onClick={() => void save()} disabled={Boolean(busy) || Boolean(problem)}>
+            <Button onClick={() => void save()} disabled={Boolean(busy) || Boolean(problem) || (manual && !changed)}>
               {busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{saveLabel}
             </Button>
-            <Button variant="outline" disabled={Boolean(busy)} onClick={() => { setPreview(null); setDraft(null); setError(''); }}>Adaptar de outro jeito</Button>
+            <Button variant="outline" disabled={Boolean(busy)} onClick={restart}>Adaptar de outro jeito</Button>
           </div>
           <p className="mt-3 text-xs text-graphite-500">A questão original não muda. A adaptada fica no seu espaço, e os alunos só a veem quando você a usa em uma prova ou lista.</p>
         </div>

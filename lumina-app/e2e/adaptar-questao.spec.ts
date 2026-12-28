@@ -35,10 +35,10 @@ test('professor adapta no banco: compara, edita, salva e acha depois', async ({ 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/comparar.png` });
 
   await dialog.getByRole('button', { name: 'Editar' }).click();
-  await dialog.getByLabel('Alternativa A').fill('R$ 180,00');
+  await dialog.getByLabel('Alternativa A', { exact: true }).fill('R$ 180,00');
   await expect(dialog.getByRole('alert')).toContainText('repetidas');
   await expect(dialog.getByRole('button', { name: 'Salvar questão adaptada' })).toBeDisabled();
-  await dialog.getByLabel('Alternativa A').fill('R$ 160,00');
+  await dialog.getByLabel('Alternativa A', { exact: true }).fill('R$ 160,00');
   await expect(dialog.getByText('chegou ao mesmo gabarito')).toHaveCount(0);
   await expect(dialog.getByText('Você editou esta versão')).toBeVisible();
   await dialog.getByRole('button', { name: 'Salvar questão adaptada' }).click();
@@ -49,6 +49,37 @@ test('professor adapta no banco: compara, edita, salva e acha depois', async ({ 
   expect(saved?.body.alternatives[0].text).toBe('R$ 160,00');
   await page.getByRole('button', { name: 'Ver minhas adaptações' }).click();
   await expect.poll(() => api.calls.some((c) => c.path === '/questions' && c.url.includes('adapted=true'))).toBe(true);
+});
+
+test('professor muda a questão sozinho, sem usar a IA', async ({ page, api }) => {
+  await api.signIn({ accountType: 'TEACHER' });
+  shell(api);
+  questionBank(api, [original as never]);
+  adaptation(api);
+  const same = { stem: original.stem, explanation: original.explanation, difficulty: 'MEDIA', alternatives };
+  api.on('GET', `/ai/questions/adapt/${original.id}`, { goal: 'MANUAL', original: { id: original.id, exam: 'ENEM', year: 2024, ...same }, adapted: { ...same, changes: '' }, hasImage: false, check: { status: 'SKIPPED', note: null } });
+  await page.goto('/app/questoes');
+  await page.getByRole('button', { name: 'Adaptar para meus alunos' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Editar eu mesmo' }).click();
+  const save = dialog.getByRole('button', { name: 'Salvar questão adaptada' });
+  await expect(save).toBeDisabled();
+  await dialog.getByLabel('Enunciado').fill('Uma camisa de R$ 100,00 teve 10% de desconto. Quanto ela custa agora?');
+  await dialog.getByLabel('Alternativa A', { exact: true }).fill('R$ 90,00');
+  await dialog.getByLabel('A é a correta').check();
+  await dialog.getByRole('button', { name: 'Tirar a alternativa E' }).click();
+  await dialog.getByRole('button', { name: 'Adicionar alternativa' }).click();
+  await expect(save).toBeDisabled();
+  await dialog.getByLabel('Alternativa E', { exact: true }).fill('R$ 80,00');
+  if (process.env.SHOTS) await dialog.screenshot({ path: `${process.env.SHOTS}/manual.png` });
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const body = api.calls.find((c) => c.path === '/ai/questions/adapt/save')?.body;
+  expect(body.goal).toBe('MANUAL');
+  expect(body.stem).toContain('camisa');
+  expect(body.alternatives.map((a: { text: string }) => a.text)).toEqual(['R$ 90,00', 'R$ 180,00', 'R$ 190,00', 'R$ 198,00', 'R$ 80,00']);
+  expect(body.alternatives.map((a: { isCorrect: boolean }) => a.isCorrect)).toEqual([true, false, false, false, false]);
+  expect(api.calls.some((c) => c.method === 'POST' && c.path === '/ai/questions/adapt')).toBe(false);
 });
 
 test('na prévia da prova, a versão adaptada entra no lugar da original', async ({ page, api }) => {

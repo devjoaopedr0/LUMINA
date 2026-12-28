@@ -1,6 +1,6 @@
 # Adaptar questões para os alunos
 
-O professor pega uma questão do app e pede à LuminIA uma versão para a turma dele. A IA só propõe: nada é gravado antes de o professor ler, editar se quiser e salvar. A questão original nunca muda.
+O professor pega uma questão do app e faz uma versão para a turma dele, de dois jeitos: pedindo à LuminIA ou em **"Editar eu mesmo"**, sem IA. Nos dois, ele pode trocar o enunciado, as alternativas (de 2 a 5), a resposta certa, a resolução e a dificuldade. A IA só propõe: nada é gravado antes de o professor ler, editar se quiser e salvar. A questão original nunca muda.
 
 ## Onde aparece
 
@@ -9,7 +9,7 @@ O professor pega uma questão do app e pede à LuminIA uma versão para a turma 
 
 Só professores (e o admin) têm acesso. A gestão só acompanha, e o aluno não vê o recurso. A API confere o perfil.
 
-## O que dá para mudar
+## O que a LuminIA pode mudar
 
 | Objetivo | O que muda | A resposta certa pode mudar? |
 |---|---|---|
@@ -21,6 +21,8 @@ Só professores (e o admin) têm acesso. A gestão só acompanha, e o aluno não
 O professor pode escrever uma observação de até 300 caracteres. Ela vai para a IA e **não é gravada**. A tela pede para não escrever nome nem diagnóstico de aluno.
 
 ## Conferências
+
+Na edição direta não há conferência da IA: vale o gabarito que o professor marcar. Uma versão igual à original não é salva.
 
 1. A resposta da IA é recusada se mudar a quantidade de alternativas, tiver mais de uma correta, repetir alternativas, ficar igual à original ou citar imagem de fora. Nos objetivos de linguagem, também se trocar a alternativa correta.
 2. Uma segunda leitura resolve a nova versão sem ver o gabarito. Se discordar, a tela avisa; quem decide é o professor.
@@ -35,7 +37,7 @@ O professor pode escrever uma observação de até 300 caracteres. Ela vai para 
 
 ## Cota
 
-Cada proposta usa uma mensagem da LuminIA. Se a IA falhar, a mensagem volta para a cota. Salvar não gasta.
+Cada proposta usa uma mensagem da LuminIA. Se a IA falhar, a mensagem volta para a cota. Salvar e "Editar eu mesmo" não gastam.
 
 ## Limites de hoje
 

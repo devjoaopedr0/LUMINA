@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -29,6 +29,13 @@ export class AdaptQuestionController {
   preview(@CurrentUser() user: UserWithProfile, @Body() dto: AdaptQuestionDto): Promise<AdaptationPreview> {
     this.assertTeacher(user);
     return this.planUsage.withQuota(user.id, 'LUMINIA_MESSAGE', () => this.service.preview(user.id, dto));
+  }
+
+  @Get(':questionId')
+  @ApiOperation({ summary: 'Questão com o gabarito, para o professor editar sozinho', description: 'Não usa IA nem gasta a cota.' })
+  manual(@CurrentUser() user: UserWithProfile, @Param('questionId', ParseUUIDPipe) questionId: string): Promise<AdaptationPreview> {
+    this.assertTeacher(user);
+    return this.service.manual(user.id, questionId);
   }
 
   @Post('save')

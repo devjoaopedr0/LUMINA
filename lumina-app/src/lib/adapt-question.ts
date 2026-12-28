@@ -1,6 +1,9 @@
 /** Adaptação de questões pelo professor (docs/ADAPTAR_QUESTOES.md). */
 export type AdaptationGoal = 'EASIER' | 'HARDER' | 'SIMPLE_LANGUAGE' | 'READING_SUPPORT';
 
+/** MANUAL: o professor muda a questão sozinho, sem IA. */
+export type SavedGoal = AdaptationGoal | 'MANUAL';
+
 export const ADAPTATION_GOALS: { value: AdaptationGoal; label: string; description: string }[] = [
   { value: 'EASIER', label: 'Mais fácil', description: 'Menos etapas e dados mais simples, na mesma habilidade.' },
   { value: 'HARDER', label: 'Mais difícil', description: 'Uma etapa a mais de raciocínio, para quem já domina.' },
@@ -24,12 +27,24 @@ export interface AdaptedDraft {
 }
 
 export interface AdaptationPreview {
-  goal: AdaptationGoal;
-  original: { id: string; stem: string; explanation: string | null; difficulty: AdaptedDraft['difficulty']; exam: string; year: number | null; alternatives: { text: string; isCorrect: boolean }[] };
+  goal: SavedGoal;
+  original: { id: string; stem: string; explanation: string | null; difficulty: AdaptedDraft['difficulty']; exam: string; year: number | null; alternatives: AdaptedAlternative[] };
   adapted: AdaptedDraft & { changes: string };
   hasImage: boolean;
   check: { status: 'OK' | 'WARNING' | 'SKIPPED'; note: string | null };
 }
+
+/** O cartão-resposta aceita de 2 a 5 alternativas. */
+export const MIN_ALTERNATIVES = 2;
+export const MAX_ALTERNATIVES = 5;
+
+/** A explicação de cada alternativa vale só para o texto que ela explicava. */
+export const withAlternativeText = (list: AdaptedAlternative[], index: number, text: string): AdaptedAlternative[] =>
+  list.map((a, i) => (i === index ? { text, isCorrect: a.isCorrect } : a));
+
+/** Trocar a correta invalida todas as explicações antigas. */
+export const withCorrect = (list: AdaptedAlternative[], index: number): AdaptedAlternative[] =>
+  list.map((a, i) => ({ text: a.text, isCorrect: i === index }));
 
 /** Mesma regra da API: criar conteúdo é do professor; a gestão só acompanha. */
 export const canAdaptQuestions = (accountType: string | null | undefined): boolean => accountType === 'TEACHER' || accountType === 'ADMIN';

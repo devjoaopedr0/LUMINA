@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { QuestionDifficulty } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator';
-import { ADAPTATION_GOALS, ADAPTATION_NOTE_MAX, type AdaptationGoal } from './adapt-question';
+import { ADAPTATION_GOALS, ADAPTATION_NOTE_MAX, SAVED_GOALS, type AdaptationGoal, type SavedGoal } from './adapt-question';
 
 export class AdaptQuestionDto {
   @ApiProperty({ format: 'uuid' })
@@ -44,9 +44,9 @@ export class SaveAdaptedQuestionDto {
   @IsUUID('4', { message: 'questionId deve ser um UUID válido.' })
   questionId!: string;
 
-  @ApiProperty({ enum: ADAPTATION_GOALS })
-  @IsIn(ADAPTATION_GOALS, { message: 'Escolha o tipo de adaptação.' })
-  goal!: AdaptationGoal;
+  @ApiProperty({ enum: SAVED_GOALS })
+  @IsIn(SAVED_GOALS, { message: 'Escolha o tipo de adaptação.' })
+  goal!: SavedGoal;
 
   @ApiProperty({ enum: QuestionDifficulty })
   @IsEnum(QuestionDifficulty)

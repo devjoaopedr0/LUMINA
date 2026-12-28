@@ -2,24 +2,24 @@ import { BadGatewayException, BadRequestException, Injectable, Logger, ServiceUn
 import { QuestionDifficulty } from '@prisma/client';
 import { QuestionResponseDto } from '../questions/dto/question-response.dto';
 import { MIN_VERIFY_CONFIDENCE, parseVerification, VERIFY_SYSTEM, verifyPrompt } from '../questions/exam-import/question-generation.schema';
-import { QuestionsService } from '../questions/questions.service';
+import { AdaptationSource, QuestionsService } from '../questions/questions.service';
 import {
   ADAPT_QUESTION_PROMPT_VERSION,
   ADAPT_QUESTION_SYSTEM,
-  AdaptationGoal,
   AdaptedQuestion,
   adaptedDifficulty,
   buildAdaptQuestionPrompt,
   foreignImages,
   parseAdaptedQuestion,
+  SavedGoal,
 } from './adapt-question';
 import { AdaptQuestionDto, SaveAdaptedQuestionDto } from './adapt-question.dto';
 import { withAiUsage } from './ai-usage';
 import { AiService } from './ai.service';
 
 export interface AdaptationPreview {
-  goal: AdaptationGoal;
-  original: { id: string; stem: string; explanation: string | null; difficulty: QuestionDifficulty; exam: string; year: number | null; alternatives: { text: string; isCorrect: boolean }[] };
+  goal: SavedGoal;
+  original: { id: string; stem: string; explanation: string | null; difficulty: QuestionDifficulty; exam: string; year: number | null; alternatives: { text: string; isCorrect: boolean; explanation: string }[] };
   adapted: AdaptedQuestion & { difficulty: QuestionDifficulty };
   hasImage: boolean;
   /** Segunda leitura, que resolve a questão sem ver o gabarito. */
@@ -69,18 +69,35 @@ export class AdaptQuestionService {
 
     return {
       goal: dto.goal,
-      original: {
-        id: source.id,
-        stem: source.stem,
-        explanation: source.explanation,
-        difficulty: source.difficulty,
-        exam: source.exam,
-        year: source.year,
-        alternatives: source.alternatives.map(({ text, isCorrect }) => ({ text, isCorrect })),
-      },
+      original: this.original(source),
       adapted: { ...adapted, difficulty: adaptedDifficulty(source.difficulty, dto.goal) },
       hasImage: source.hasImage,
       check: source.hasImage ? { status: 'SKIPPED', note: 'A LuminIA não vê a figura. Confira se o texto continua de acordo com ela.' } : await this.verify(userId, adapted),
+    };
+  }
+
+  /** Edição direta, sem IA: o rascunho começa igual à original, com o gabarito. */
+  async manual(userId: string, questionId: string): Promise<AdaptationPreview> {
+    const source = await this.questions.adaptationSource(userId, questionId);
+    const original = this.original(source);
+    return {
+      goal: 'MANUAL',
+      original,
+      adapted: { stem: original.stem, explanation: original.explanation ?? '', difficulty: original.difficulty, alternatives: original.alternatives, changes: '' },
+      hasImage: source.hasImage,
+      check: { status: 'SKIPPED', note: null },
+    };
+  }
+
+  private original(source: AdaptationSource): AdaptationPreview['original'] {
+    return {
+      id: source.id,
+      stem: source.stem,
+      explanation: source.explanation,
+      difficulty: source.difficulty,
+      exam: source.exam,
+      year: source.year,
+      alternatives: source.alternatives.map((a) => ({ text: a.text, isCorrect: a.isCorrect, explanation: a.explanation ?? '' })),
     };
   }
 
@@ -115,6 +132,10 @@ export class AdaptQuestionService {
   async save(userId: string, dto: SaveAdaptedQuestionDto): Promise<QuestionResponseDto> {
     const source = await this.questions.adaptationSource(userId, dto.questionId);
     if (foreignImages(source, dto).length) throw new BadRequestException('A adaptação só pode usar as imagens da questão original.');
+    const content = (q: Pick<SaveAdaptedQuestionDto, 'stem' | 'difficulty' | 'alternatives'> & { explanation: string | null }) =>
+      JSON.stringify([q.stem.trim(), (q.explanation ?? '').trim(), q.difficulty, q.alternatives.map((a) => [a.text.trim(), a.isCorrect])]);
+    if (content(dto) === content({ ...source, alternatives: this.original(source).alternatives })) throw new BadRequestException('A questão ainda está igual à original.');
+    const manual = dto.goal === 'MANUAL';
     return this.questions.createGeneratedQuestion(userId, {
       sourceQuestionId: source.id,
       subject: source.subject,
@@ -127,9 +148,9 @@ export class AdaptQuestionService {
       alternatives: dto.alternatives,
       adaptedFrom: { exam: source.exam, year: source.year, imageUrl: source.imageUrl },
       metadata: {
-        generator: 'LUMINIA',
+        generator: manual ? 'TEACHER' : 'LUMINIA',
         generatedFromQuestionId: source.id,
-        promptVersion: ADAPT_QUESTION_PROMPT_VERSION,
+        ...(manual ? {} : { promptVersion: ADAPT_QUESTION_PROMPT_VERSION }),
         generatedAt: new Date().toISOString(),
         reviewStatus: 'TEACHER_REVIEWED',
         // As figuras continuam guardadas na questão de onde vieram.

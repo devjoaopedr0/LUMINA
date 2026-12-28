@@ -14,6 +14,10 @@ export const ADAPT_QUESTION_PROMPT_VERSION = 'adapt-question-2026-12-28';
 export const ADAPTATION_GOALS = ['EASIER', 'HARDER', 'SIMPLE_LANGUAGE', 'READING_SUPPORT'] as const;
 export type AdaptationGoal = (typeof ADAPTATION_GOALS)[number];
 
+/** O professor também pode mudar a questão sozinho, sem IA. */
+export const SAVED_GOALS = [...ADAPTATION_GOALS, 'MANUAL'] as const;
+export type SavedGoal = (typeof SAVED_GOALS)[number];
+
 /** Observação do professor para a IA. */
 export const ADAPTATION_NOTE_MAX = 300;
 

@@ -126,6 +126,20 @@ describe('AdaptQuestionService', () => {
     await expect(service.preview('prof', dto)).rejects.toBeInstanceOf(BadGatewayException);
   });
 
+  it('edição direta: parte da original, sem IA, e só salva se algo mudou', async () => {
+    const preview = await service.manual('prof', 'q-1');
+    expect(preview).toMatchObject({ goal: 'MANUAL', adapted: { stem: source.stem, difficulty: 'MEDIA' } });
+    const { stem, explanation, difficulty, alternatives } = preview.adapted;
+    const same: SaveAdaptedQuestionDto = { questionId: 'q-1', goal: 'MANUAL', stem, explanation, difficulty, alternatives };
+    await expect(service.save('prof', same)).rejects.toBeInstanceOf(BadRequestException);
+    await service.save('prof', { ...same, alternatives: [...alternatives, { text: 'R$ 150,00', isCorrect: false }] });
+    const input = questions.createGeneratedQuestion.mock.calls[0][1];
+    expect(input.alternatives).toHaveLength(4);
+    expect(input.metadata).toMatchObject({ generator: 'TEACHER', adaptation: { goal: 'MANUAL' } });
+    expect(input.metadata).not.toHaveProperty('promptVersion');
+    expect(ai.generateStructured).not.toHaveBeenCalled();
+  });
+
   it('salva a versão do professor com a origem, sem guardar observação', async () => {
     const save: SaveAdaptedQuestionDto = { questionId: 'q-1', goal: 'EASIER', difficulty: 'FACIL', stem: 'Enunciado revisto pelo professor.', explanation: 'Porque sim.', alternatives: answer().alternatives };
     await service.save('prof', save);
@@ -137,7 +151,7 @@ describe('AdaptQuestionService', () => {
 });
 
 describe('AdaptQuestionController', () => {
-  const service = { preview: vi.fn().mockResolvedValue('previa'), save: vi.fn().mockResolvedValue('salva') };
+  const service = { preview: vi.fn().mockResolvedValue('previa'), save: vi.fn().mockResolvedValue('salva'), manual: vi.fn().mockResolvedValue('manual') };
   const withQuota = vi.fn((_u: string, _f: string, run: () => unknown) => run());
   const controller = new AdaptQuestionController(service as never, { withQuota } as never);
   const user = (accountType: string) => ({ id: 'u', accountType }) as never;
@@ -146,10 +160,12 @@ describe('AdaptQuestionController', () => {
     for (const type of ['STUDENT_INDEPENDENT', 'STUDENT_INSTITUTION', 'COORDINATOR', 'DIRECTOR']) {
       expect(() => controller.preview(user(type), {} as never)).toThrow(ForbiddenException);
       expect(() => controller.save(user(type), {} as never)).toThrow(ForbiddenException);
+      expect(() => controller.manual(user(type), 'q-1')).toThrow(ForbiddenException);
     }
     expect(withQuota).not.toHaveBeenCalled();
     await expect(controller.preview(user('TEACHER'), {} as never)).resolves.toBe('previa');
     await expect(controller.save(user('TEACHER'), {} as never)).resolves.toBe('salva');
+    await expect(controller.manual(user('TEACHER'), 'q-1')).resolves.toBe('manual');
     expect(withQuota).toHaveBeenCalledTimes(1);
   });
 
@@ -158,6 +174,7 @@ describe('AdaptQuestionController', () => {
     const errors = (cls: never, body: object) => validateSync(plainToInstance(cls, body) as object).map((e) => e.property);
     expect(errors(AdaptQuestionDto as never, { questionId: id, goal: 'EASIER' })).toEqual([]);
     expect(errors(AdaptQuestionDto as never, { questionId: id, goal: 'OUTRO', note: 'x'.repeat(301) })).toEqual(['goal', 'note']);
+    expect(errors(AdaptQuestionDto as never, { questionId: id, goal: 'MANUAL' })).toEqual(['goal']);
     expect(errors(SaveAdaptedQuestionDto as never, { questionId: id, goal: 'EASIER', difficulty: 'FACIL', stem: 'Enunciado longo o bastante', explanation: '', alternatives: [{ text: '', isCorrect: true }, { text: 'b', isCorrect: false }] })).toEqual(['alternatives']);
   });
 });
