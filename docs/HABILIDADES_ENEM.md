@@ -29,7 +29,7 @@ O texto das competências e habilidades é o oficial do Inep, extraído sem edi�
 
 ### Habilidade oficial (microdados do Inep)
 
-> Em 28/12/2026 só 75 das 2.578 questões publicadas do ENEM tinham habilidade. O script preenche 551 das 552 de 2025 (regular, Belém e PPL). **Ainda não gravado em produção: depende de autorização.**
+> Em 28/12/2026 só 75 das 2.578 questões publicadas do ENEM tinham habilidade. No mesmo dia, com autorização, o script gravou em produção 551 das 552 de 2025 (regular, Belém e PPL), cobrindo as 120 habilidades. O backup fica em `lumina-backend/.auditoria-dados/`, fora do repositório.
 
 ```bash
 cd lumina-backend
