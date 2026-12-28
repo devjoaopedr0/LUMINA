@@ -1,10 +1,10 @@
 # Como foi no ENEM: dados do Inep por questão
 
-> 28/12/2026. ENEM 2020 a 2025: 1.929 questões. Sem migration.
+> 28/12/2026. ENEM 2019 a 2025: 2.114 questões. Sem migration.
 
 ## O que o aluno vê
 
-Depois de responder uma questão do ENEM (2020 a 2025), em qualquer tela que use o cartão
+Depois de responder uma questão do ENEM (2019 a 2025), em qualquer tela que use o cartão
 de resolução, aparece o quadro **Como foi no ENEM** com o ano: quanto cada alternativa
 foi marcada, o erro mais comum, o acerto por faixa de nota da área e uma frase
 que compara com a resposta dele. Antes da resposta nada aparece, porque a
@@ -31,6 +31,7 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 | Ano | Regular | Belém | PPL |
 | --- | --- | --- | --- |
+| 2019 | 185 | | sem respostas no arquivo |
 | 2020 | 183 | | 184 |
 | 2021 | 184 | | 184 |
 | 2022 | 184 | | 90 |

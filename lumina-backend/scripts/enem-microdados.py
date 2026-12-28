@@ -32,6 +32,7 @@ BANDS = [500, 600, 700]
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {
+    2019: {'REGULAR': {'LC': 511, 'CH': 507, 'CN': 503, 'MT': 515}, 'PPL': {'LC': 551, 'CH': 547, 'CN': 545, 'MT': 557}},
     2020: {'REGULAR': {'LC': 577, 'CH': 567, 'CN': 597, 'MT': 587}, 'PPL': {'LC': 617, 'CH': 647, 'CN': 637, 'MT': 667}},
     2021: {'REGULAR': {'LC': 889, 'CH': 879, 'CN': 909, 'MT': 899}, 'PPL': {'LC': 969, 'CH': 959, 'CN': 989, 'MT': 979}},
     2022: {'REGULAR': {'LC': 1065, 'CH': 1055, 'CN': 1085, 'MT': 1075}, 'PPL': {'LC': 1105, 'CH': 1095, 'CN': 1125, 'MT': 1115}},
