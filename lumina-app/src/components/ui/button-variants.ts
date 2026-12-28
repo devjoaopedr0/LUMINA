@@ -6,7 +6,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-primary text-graphite shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:shadow-[0_10px_30px_-8px_rgba(255,193,7,0.55)] hover:-translate-y-0.5",
+          "bg-primary text-graphite shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:shadow-[0_10px_30px_-8px_var(--color-primary)] hover:-translate-y-0.5",
         secondary:
           "bg-graphite text-white hover:bg-graphite-700 hover:-translate-y-0.5",
         outline:

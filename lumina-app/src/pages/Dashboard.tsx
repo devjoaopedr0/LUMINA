@@ -1,62 +1,25 @@
 import { NotificationBell } from "@/components/NotificationBell";
-import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, profileNavLabel, storeHasClasses } from "@/lib/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
-import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, MessagesSquare, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, ListChecks } from "lucide-react";
+import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, storeHasClasses } from "@/lib/navigation";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, BookOpenCheck, Bookmark, CalendarDays, CheckCircle2, Award, Clock3, Database, FileText, Flame, History, Lightbulb, LogOut, Menu, MessagesSquare, NotebookPen, Sparkles, TrendingUp, Target, UserRound, Users, School, AlertTriangle, X, Palette } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiSimulationClasses, apiEssays, apiGetDailySession, apiGetDiagnostic, apiGetErrorNotebookSummary, apiGetProgress, apiGetTopicMastery, apiMyExams, apiGetQuestionPerformance, apiGetQuestionProgress, apiGetReviewQuestions, apiGetReviewQueue, apiSimulations, apiTeacherDashboard, apiCoordinatorDashboard, apiDirectorDashboard, apiUpdateDirectorMember, apiCoordinatorPeriods, apiCreateCoordinatorPeriod, apiUpdateCoordinatorPeriod, apiPendingInvite, apiAcceptInvite, apiCreateInstitutionInvite, apiListInstitutionInvites, apiRevokeInstitutionInvite, type AcademicPeriod, type ApiUser, type ErrorNotebookSummary, type EssaySummary, type InstitutionInvite, type PendingInvite, type PerformanceBreakdown, type ProgressEvolutionPoint, type QuestionProgressItem, type ReviewQueueResponse, type SimulationSummary, type StudyProgressSummary, type StudySchedule, type StudySession, type TeacherDashboard, type TopicMasteryEntry, type CoordinatorDashboard, type DirectorDashboard } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
+import { NAV_ITEMS } from "@/components/dashboard/nav-items";
+import { SidebarMenu } from "@/components/dashboard/SidebarMenu";
+import { CompanionCard } from "@/components/companion/CompanionCard";
+import { usePreferences } from "@/contexts/PreferencesContext";
+import { visibleBlocks, type DashboardBlock } from "@/lib/preferences";
 import { FirstStepsCard, NextStepPanel } from "@/components/dashboard/StudentGuide";
 import { StudyTrackPrompt } from "@/components/dashboard/StudyTrackPrompt";
 import { diagnosticDismissed, EMPTY_ONBOARDING, firstSteps, firstStepsDone, nextSteps, onboardingEvents, type NextStep, type OnboardingMemory } from "@/lib/next-step";
 import { trackEvent } from "@/lib/beta";
 import { DISCORD_URL } from "@/lib/config";
 import { formatCalendarDate, localDateKey } from "@/lib/utils";
-
-const NAV_ITEMS = [
-  { to: "/app", label: "Visão geral", icon: LayoutDashboard, end: true },
-  { to: "/app/cronograma", label: "Cronograma", icon: CalendarDays },
-  { to: "/app/metas", label: "Minhas metas", icon: Flag },
-  { to: "/app/conquistas", label: "Nível e conquistas", icon: Trophy },
-  { to: "/app/vespera", label: "Revisão de véspera", icon: Moon },
-  { to: "/app/revisao-espacada", label: "Revisão espaçada", icon: Clock3 },
-  { to: "/app/flashcards", label: "Flashcards", icon: Layers },
-  { to: "/app/dominio", label: "Mapa de domínio", icon: BrainCircuit },
-  { to: "/app/questoes", label: "Banco de questões", icon: Database },
-  { to: "/app/caderno-de-erros", label: "Caderno de erros", icon: NotebookPen },
-  { to: "/app/simulados", label: "Simulados", icon: BookOpenCheck },
-  { to: "/app/listas/gerar", label: "Gerador de listas", icon: ListChecks },
-  { to: "/app/provas/gerar", label: "Gerador de provas", icon: FileText },
-  { to: "/app/turmas", label: "Turmas", icon: School, onlyWithClasses: true },
-  { to: "/app/acompanhamento", label: "Acompanhamento", icon: TrendingUp },
-  { to: "/app/grupos", label: "Grupos de estudo", icon: Users },
-  { to: "/app/calculo-mental", label: "Cálculo mental", icon: Target },
-  { to: "/app/redacoes", label: "Redações", icon: BookOpenCheck },
-  { to: "/app/revisoes", label: "Revisões humanas", icon: ClipboardCheck },
-  { to: "/app/redacoes/scanner", label: "Corrigir redação por foto", icon: ScanLine },
-  { to: "/app/redacoes/modelos", label: "Modelos nota mil", icon: Award },
-  { to: "/app/capturar-questao", label: "Capturar questão", icon: Sparkles },
-  { to: "/app/capturar-questao/acervo", label: "Minhas questões", icon: BookOpenCheck },
-  { to: "/app/gabarito-inteligente", label: "Gabarito Inteligente", icon: ClipboardCheck },
-  { to: "/app/gabarito-scanner", label: "Scanner de gabarito", icon: FileText },
-  { to: "/app/provas-antigas", label: "Provas anteriores", icon: History },
-  { to: "/app/caderno-formulas", label: "Caderno de fórmulas", icon: Lightbulb },
-  { to: "/app/caderno-repertorio", label: "Caderno de repertórios", icon: BookOpenCheck },
-  { to: "/app/anotacoes", label: "Minhas anotações", icon: PenLine },
-  { to: "/app/materiais", label: "Materiais da turma", icon: FileText, onlyWithClasses: true },
-  { to: "/app/nivelamento", label: "Nivelamento", icon: Target },
-  { to: "/app/relatorios", label: "Relatórios", icon: FileText },
-  { to: "/app/comparar", label: "Evolução", icon: TrendingUp },
-  { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
-  { to: "/app/custos-ia", label: "Custo da IA", icon: TrendingUp },
-  { to: "/app/beta", label: "Beta: uso", icon: ClipboardCheck },
-  { to: "/app/banco-multibancas", label: "Banco Multibancas", icon: Database },
-  { to: "/app/grupos/denuncias", label: "Denúncias de grupos", icon: AlertTriangle },
-  { to: "/app/perfil", label: "Perfil e plano", icon: UserRound },
-];
 
 const MANAGEMENT_PANELS: Partial<Record<ApiUser['accountType'], { title: string; headline: string; action: string; to: string }>> = {
   TEACHER: { title: 'Painel do professor', headline: 'Acompanhe suas turmas e prepare as próximas atividades.', action: 'Gerenciar turmas', to: '/app/turmas' },
@@ -103,14 +66,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           <button type="button" aria-label="Fechar menu" onClick={onClose} className="rounded-lg p-2 text-white/60 hover:bg-white/10 lg:hidden"><X className="h-5 w-5" /></button>
         </div>
         <nav className="dashboard-sidebar-nav min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6" aria-label="Navegação principal">
-          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">{navSectionTitle(user?.accountType)}</p>
-          <div className="mt-3 space-y-1.5">
-            {NAV_ITEMS.filter(item => isNavItemVisible(item, navContext)).map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} onClick={onClose} className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${isActive ? "bg-primary text-graphite" : "text-white/65 hover:bg-white/10 hover:text-white"}`}>
-                <Icon className="h-[18px] w-[18px]" /><span>{to === "/app/perfil" ? profileNavLabel(user?.accountType) : label}</span><ChevronRight className="ml-auto h-4 w-4 opacity-40 transition group-hover:translate-x-0.5" />
-              </NavLink>
-            ))}
-          </div>
+          <SidebarMenu items={NAV_ITEMS.filter(item => isNavItemVisible(item, navContext))} accountType={user?.accountType} onNavigate={onClose} />
         </nav>
         <div className="shrink-0 border-t border-white/10 p-4">
           <div className="mb-3 flex items-center gap-3 rounded-xl bg-white/5 p-3">
@@ -170,6 +126,7 @@ const ATTENTION_ACCURACY = 60;
 
 export function Dashboard() {
   const { user } = useAuth();
+  const { preferences } = usePreferences();
   const isStudent = user?.accountType === 'STUDENT_INDEPENDENT' || user?.accountType === 'STUDENT_INSTITUTION';
   const isManagement = user?.accountType === 'COORDINATOR' || user?.accountType === 'DIRECTOR';
   const panel = MANAGEMENT_PANELS[user?.accountType ?? 'STUDENT_INDEPENDENT'];
@@ -191,6 +148,7 @@ export function Dashboard() {
   const [scheduleKnown, setScheduleKnown] = useState(false);
   const [diagnosticPending, setDiagnosticPending] = useState(false);
   const [topicMastery, setTopicMastery] = useState<TopicMasteryEntry[]>([]);
+  const [masteryLoaded, setMasteryLoaded] = useState(false);
   const [examsMarked, setExamsMarked] = useState(0);
   const [guideFailed, setGuideFailed] = useState(false);
   const [firstStepsHidden, setFirstStepsHidden] = useState(() => {
@@ -264,7 +222,7 @@ export function Dashboard() {
         }
         // Sem o dia nem o desempenho, o próximo passo seria chute: a tela diz que não carregou.
         setGuideFailed(daily.status === 'rejected' && performanceData.status === 'rejected');
-        if (masteryData.status === 'fulfilled') setTopicMastery(masteryData.value);
+        if (masteryData.status === 'fulfilled') { setTopicMastery(masteryData.value); setMasteryLoaded(true); }
         if (examsData.status === 'fulfilled') setExamsMarked(examsData.value.length);
         if (progressData.status === 'fulfilled') { setProgress(progressData.value.summary); setEvolution(progressData.value.evolution ?? []); }
         if (performanceData.status === 'fulfilled') setPerformance(performanceData.value);
@@ -462,6 +420,88 @@ export function Dashboard() {
     { label: "Sequência", value: loading ? "—" : `${progress?.streakDays ?? 0} dias`, detail: "continue assim", icon: Flame, color: "bg-orange-50 text-orange-500" },
   ];
 
+  // Blocos do painel do aluno; a ordem e o que aparece vêm da Minha LUMINA.
+  const studentBlocks: Record<DashboardBlock, ReactNode> = {
+    RESUMO: !isBeginner && <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5" aria-label="Resumo de desempenho">
+        {metrics.map(({ label, value, detail, icon: Icon, color }) => (
+          <Card key={label} className="bg-white p-4 sm:p-5"><div className={`flex h-9 w-9 items-center justify-center rounded-xl ${color}`}><Icon className="h-[18px] w-[18px]" /></div><p className="mt-4 text-xl font-bold text-graphite sm:text-2xl">{value}</p><p className="mt-0.5 text-xs font-medium text-graphite-500 sm:text-sm">{label}</p><p className="mt-1 hidden text-xs text-graphite-400 sm:block">{detail}</p></Card>
+        ))}
+      </section>,
+    HOJE: (
+      <section className="mt-6 grid gap-6 xl:grid-cols-[1.55fr_1fr]">
+        <Card className="bg-white p-0">
+          <div className="flex items-center justify-between border-b border-surface-line px-6 py-5"><div><h2 className="text-lg font-semibold text-graphite">Plano de hoje</h2><p className="mt-1 text-xs text-graphite-400">Sua prioridade para manter o ritmo</p></div><Link to="/app/cronograma" className="text-xs font-semibold text-primary-700 hover:text-graphite">Ver cronograma</Link></div>
+          <div className="p-4 sm:p-6">
+            {loading ? <div className="space-y-3">{[1, 2, 3].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-graphite/5" />)}</div> : pendingTasks.length > 0 ? (
+              <div className="space-y-3">{pendingTasks.slice(0, 4).map((task, index) => <Link key={task.id} to="/app/cronograma" className="group flex items-center gap-4 rounded-xl border border-surface-line p-4 transition hover:border-primary/50 hover:bg-primary/5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-graphite text-xs font-bold text-white">{String(index + 1).padStart(2, "0")}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-graphite">{task.title}</p><p className="mt-1 text-xs text-graphite-400">{task.subjectName || "Estudo geral"} · {formatMinutes(task.scheduledMinutes)}</p></div><ArrowRight className="h-4 w-4 text-graphite-300 transition group-hover:translate-x-1 group-hover:text-primary-700" /></Link>)}</div>
+            ) : <div className="flex flex-col items-center px-4 py-10 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15"><CalendarDays className="h-6 w-6 text-primary-700" /></span><h3 className="mt-4 font-semibold text-graphite">Seu dia ainda está livre</h3><p className="mt-2 max-w-sm text-sm text-graphite-400">Crie um cronograma para transformar seus objetivos em pequenas ações diárias.</p><Link to="/app/cronograma" className="mt-5"><Button size="sm">Criar cronograma</Button></Link></div>}
+          </div>
+        </Card>
+
+        <Card className="bg-white p-6">
+          <div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Meta em andamento</h2><p className="mt-1 text-xs text-graphite-400">Visão geral do seu plano</p></div><Target className="h-5 w-5 text-primary-700" /></div>
+          <div className="mt-8 flex items-center gap-5"><div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(var(--color-primary) ${completion}%, var(--color-surface-line) 0)` }}><div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-white text-xl font-bold text-graphite">{completion}%</div></div><div><p className="text-sm font-semibold text-graphite">Consistência constrói resultado</p><p className="mt-1 text-xs leading-relaxed text-graphite-400">Cada sessão concluída aproxima você do seu objetivo principal.</p></div></div>
+          <div className="mt-7 border-t border-surface-line pt-5"><Link to="/app/questoes" className="group flex items-center justify-between rounded-xl bg-surface-card p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white"><Database className="h-[18px] w-[18px]" /></span><div><p className="text-sm font-semibold text-graphite">Praticar questões</p><p className="text-xs text-graphite-400">Teste o que aprendeu</p></div></div><ArrowRight className="h-4 w-4 text-graphite-300 transition group-hover:translate-x-1" /></Link></div>
+        </Card>
+      </section>
+    ),
+    MATERIAS: !isBeginner && <section className="mt-6" aria-labelledby="subject-performance-title">
+        <Card className="bg-white p-0">
+          <div className="flex flex-col gap-3 border-b border-surface-line px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 id="subject-performance-title" className="text-lg font-semibold text-graphite">Progresso por matéria</h2><p className="mt-1 text-xs text-graphite-400">Desempenho calculado a partir das questões respondidas</p></div>
+            {performance && performance.summary.totalAttempts > 0 && <span className="w-fit rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary-700">{performance.summary.accuracy}% de acertos gerais</span>}
+          </div>
+          <div className="p-6">
+            {loading ? <div className="space-y-4">{[1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded-xl bg-graphite/5" />)}</div> : subjectPerformance.length > 0 ? <>
+              <div className="space-y-5">{subjectPerformance.map((item) => <div key={item.subject}>
+                <div className="mb-2 flex items-center justify-between gap-4"><div className="min-w-0"><p className="truncate text-sm font-semibold text-graphite">{item.subject}</p><p className="text-xs text-graphite-400">{item.correct} de {item.totalAttempts} respostas corretas</p></div><span className="text-sm font-bold text-graphite">{item.accuracy}%</span></div>
+                <div className="h-2 overflow-hidden rounded-full bg-surface-card"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${item.accuracy}%` }} /></div>
+              </div>)}</div>
+              {(strongestSubject || attentionSubject) && <div className="mt-7 grid gap-3 border-t border-surface-line pt-5 sm:grid-cols-2">
+                {strongestSubject && <div className="rounded-xl bg-success/10 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-success">Ponto forte</p><p className="mt-1 text-sm font-semibold text-graphite">{strongestSubject.subject}</p><p className="mt-1 text-xs text-graphite-400">{strongestSubject.accuracy}% de acertos em {strongestSubject.totalAttempts} questões</p></div>}
+                {attentionSubject && <div className="rounded-xl bg-orange-50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-orange-600">Ponto de atenção</p><p className="mt-1 text-sm font-semibold text-graphite">{attentionSubject.subject}</p><p className="mt-1 text-xs text-graphite-400">Pratique mais para elevar os atuais {attentionSubject.accuracy}%</p></div>}
+              </div>}
+            </> : <div className="flex flex-col items-center px-4 py-9 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15"><TrendingUp className="h-6 w-6 text-primary-700" /></span><h3 className="mt-4 font-semibold text-graphite">Seu desempenho aparecerá aqui</h3><p className="mt-2 max-w-md text-sm text-graphite-400">Responda questões para acompanhar a evolução por matéria e identificar onde concentrar seus estudos.</p><Link to="/app/questoes" className="mt-5"><Button size="sm">Responder questões</Button></Link></div>}
+          </div>
+        </Card>
+      </section>,
+    RESULTADOS: (!isBeginner || nextSimulations.length > 0) && <section className="mt-6 grid gap-6 xl:grid-cols-3" aria-label="Resultados, simulados e caderno de erros">
+        <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Notas recentes</h2><p className="mt-1 text-xs text-graphite-400">Seus últimos simulados corrigidos</p></div><Award className="h-5 w-5 text-primary-700" /></div>
+          <div className="mt-5 space-y-3">{recentResults.length ? recentResults.map((item) => <Link key={item.id} to={`/app/simulados?id=${item.id}`} className="flex items-center justify-between rounded-xl border border-surface-line p-4 hover:border-primary/50"><div><p className="text-sm font-semibold text-graphite">{item.title}</p><p className="mt-1 text-xs text-graphite-400">{new Date(item.result!.submittedAt).toLocaleDateString('pt-BR')} · {item.result!.correct} de {item.result!.total} acertos</p></div><span className="text-xl font-bold text-graphite">{Math.round((item.result!.correct / item.result!.total) * 100)}%</span></Link>) : <p className="rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Conclua um simulado para registrar sua primeira nota.</p>}</div>
+        </Card>
+        <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Próximos simulados</h2><p className="mt-1 text-xs text-graphite-400">Avaliações disponíveis para responder</p></div><BookOpenCheck className="h-5 w-5 text-primary-700" /></div>
+          <div className="mt-5 space-y-3">{nextSimulations.length ? nextSimulations.map((item) => <Link key={item.id} to={`/app/simulados?id=${item.id}`} className="group flex items-center justify-between rounded-xl border border-surface-line p-4 hover:border-primary/50"><div><p className="text-sm font-semibold text-graphite">{item.title}</p><p className="mt-1 text-xs text-graphite-400">{item.questionCount} questões{item.className ? ` · ${item.className}` : ''}</p></div><ArrowRight className="h-4 w-4 text-graphite-300 group-hover:text-primary-700" /></Link>) : <p className="rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Nenhum simulado pendente no momento.</p>}</div>
+        </Card>
+        <Card className="bg-white" data-notebook-summary><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Caderno de erros</h2><p className="mt-1 text-xs text-graphite-400">O que você errou e ainda precisa refazer</p></div><NotebookPen className="h-5 w-5 text-primary-700" /></div>
+          {notebook ? <div className="mt-5 space-y-3">
+            <div className="flex items-center justify-between rounded-xl border border-surface-line p-4"><p className="text-sm text-graphite-500">Abertas</p><span className="text-xl font-bold text-graphite">{notebook.open}</span></div>
+            <div className="flex items-center justify-between rounded-xl border border-surface-line p-4"><p className="text-sm text-graphite-500">Para revisar hoje</p><span className={`text-xl font-bold ${notebook.dueToday ? 'text-orange-600' : 'text-graphite'}`}>{notebook.dueToday}</span></div>
+            <div className="flex items-center justify-between rounded-xl border border-surface-line p-4"><p className="text-sm text-graphite-500">Sem motivo classificado</p><span className="text-xl font-bold text-graphite">{notebook.withoutReason}</span></div>
+            <p className="text-xs text-graphite-400">{notebook.mastered} {notebook.mastered === 1 ? 'questão já dominada' : 'questões já dominadas'}.</p>
+          </div> : <p className="mt-5 rounded-xl bg-surface-card p-5 text-sm text-graphite-400">{notebookError ? 'Não foi possível carregar o caderno de erros.' : 'Carregando seu caderno de erros...'}</p>}
+          <Link to="/app/caderno-de-erros" className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-primary-700">Abrir caderno de erros <ArrowRight className="h-3.5 w-3.5" /></Link>
+        </Card>
+      </section>,
+    ASSUNTOS: !isBeginner && <section className="mt-6" aria-label="Assuntos praticados">
+        <Card className="bg-white"><h2 className="text-lg font-semibold text-graphite">Progresso por assunto e habilidade</h2><p className="mt-1 text-xs text-graphite-400">Competências praticadas nas questões</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">{topicPerformance.length ? topicPerformance.map((item) => <div key={item.topic} className="rounded-xl border border-surface-line p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-graphite">{item.topic}</p><p className="mt-1 text-xs text-graphite-400">{item.totalAttempts} tentativas</p></div><span className="text-sm font-bold text-primary-700">{item.accuracy}%</span></div></div>) : <p className="col-span-full rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Os assuntos praticados aparecerão após suas primeiras respostas.</p>}</div>
+        </Card>
+      </section>,
+    HISTORICO: !isBeginner && <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_1fr]" aria-label="Histórico de estudos e meta acadêmica">
+        <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Histórico de estudos</h2><p className="mt-1 text-xs text-graphite-400">Minutos registrados nos últimos dias</p></div><History className="h-5 w-5 text-primary-700" /></div>
+          {evolution.length ? <div className="mt-6 flex h-36 items-end gap-2" aria-label="Gráfico de tempo estudado">{evolution.slice(-14).map((item) => <div key={item.date} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-2"><span className="hidden text-[10px] font-semibold text-graphite-400 group-hover:block">{item.studyMinutes}m</span><div className="w-full rounded-t bg-primary/70" style={{ height: `${Math.max(6, (item.studyMinutes / maxStudyMinutes) * 100)}%` }} title={`${item.studyMinutes} minutos em ${new Date(`${item.date}T12:00:00`).toLocaleDateString('pt-BR')}`} /><span className="text-[9px] text-graphite-300">{new Date(`${item.date}T12:00:00`).getDate()}</span></div>)}</div> : <p className="mt-5 rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Registre tempo nas tarefas para visualizar sua evolução diária.</p>}
+        </Card>
+        <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Meta acadêmica</h2><p className="mt-1 text-xs text-graphite-400">Seu objetivo principal</p></div><Target className="h-5 w-5 text-primary-700" /></div><div className="mt-5 space-y-3"><div className="rounded-xl bg-surface-card p-4"><p className="text-xs text-graphite-400">Curso desejado</p><p className="mt-1 text-sm font-semibold text-graphite">{user?.desiredCourse || 'Defina no seu perfil'}</p></div><div className="rounded-xl bg-surface-card p-4"><p className="text-xs text-graphite-400">Universidade ou vestibular</p><p className="mt-1 text-sm font-semibold text-graphite">{user?.targetUniversity || schedule?.objective || 'Defina no seu perfil ou cronograma'}</p></div></div></Card>
+      </section>,
+    RECENTES: !isBeginner && <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Históricos recentes">
+        <Card className="bg-white"><div className="flex items-center gap-3"><Database className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de questões</h2></div><div className="mt-4 space-y-3">{questionHistory.slice(0, 3).map((item) => <div key={item.questionId}><p className="truncate text-sm font-medium text-graphite">{item.subject} · {item.topic || 'Geral'}</p><p className="text-xs text-graphite-400">{item.accuracy}% de acertos · {item.attempts} tentativas</p></div>)}{!questionHistory.length && <p className="text-sm text-graphite-400">Sem questões respondidas.</p>}</div><Link to="/app/questoes" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Abrir banco de questões</Link></Card>
+        <Card className="bg-white"><div className="flex items-center gap-3"><BookOpenCheck className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de simulados</h2></div><div className="mt-4 space-y-3">{recentResults.map((item) => <div key={item.id}><p className="truncate text-sm font-medium text-graphite">{item.title}</p><p className="text-xs text-graphite-400">{item.result!.correct}/{item.result!.total} acertos · {new Date(item.result!.submittedAt).toLocaleDateString('pt-BR')}</p></div>)}{!recentResults.length && <p className="text-sm text-graphite-400">Sem simulados concluídos.</p>}</div><Link to="/app/simulados" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Ver simulados</Link></Card>
+        <Card className="bg-white"><div className="flex items-center gap-3"><FileText className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de redações</h2></div><div className="mt-4 space-y-3">{essays.slice(0, 3).map((item) => <div key={item.id}><p className="truncate text-sm font-medium text-graphite">{item.title || 'Redação sem título'}</p><p className="text-xs text-graphite-400">{item.wordCount} palavras · versão {item.version}</p></div>)}{!essays.length && <p className="text-sm text-graphite-400">Sem redações salvas.</p>}</div><Link to="/app/redacoes" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Ver redações</Link></Card>
+        <Card className="bg-white" data-review-queue><div className="flex items-center gap-3"><Bookmark className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Para revisar</h2></div><div className="mt-4 space-y-3">{reviewQueue.slice(0, 3).map((item) => <div key={item.questionId}><p className="truncate text-sm font-medium text-graphite">{item.subject} · {item.topic || 'Geral'}</p><p className="text-xs text-graphite-400">{item.attempts ? `${item.accuracy}% de acertos · ${item.attempts} tentativa${item.attempts === 1 ? '' : 's'}` : 'Ainda não respondida'}</p></div>)}{!reviewQueue.length && <p className="text-sm text-graphite-400">{reviewQueueError ? "Não foi possível carregar a fila de revisão." : 'Nada marcado para revisar. Use o botão "Revisar depois" no banco de questões.'}</p>}</div><Link to="/app/revisao-espacada" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Abrir central de revisões</Link></Card>
+      </section>,
+    PERSONAGEM: <CompanionCard mastery={masteryLoaded ? topicMastery : null} loading={loading} />,
+  };
+
   return (
     <div className="min-h-screen bg-surface-card lg:pl-[280px]">
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
@@ -552,89 +592,9 @@ export function Dashboard() {
                 <div><h3 className="text-sm font-semibold text-graphite">Conteúdos com baixo desempenho</h3><div className="mt-3 space-y-3">{classRoom.weakSubjects.slice(0, 5).map(subject => <div key={subject.subject} className="rounded-xl bg-surface-card p-4"><div className="flex justify-between gap-3"><p className="text-sm font-medium text-graphite">{subject.subject}</p><span className="text-sm font-bold">{subject.accuracy}%</span></div><p className="mt-1 text-xs text-graphite-400">{subject.attempts} respostas analisadas</p></div>)}{!classRoom.weakSubjects.length && <p className="rounded-xl bg-surface-card p-4 text-sm text-graphite-400">Os alertas aparecem após as primeiras correções.</p>}</div></div></div>
             </Card>) : <Card className="bg-white text-center"><School className="mx-auto h-8 w-8 text-primary-700" /><h2 className="mt-3 font-semibold text-graphite">Crie sua primeira turma</h2><p className="mt-2 text-sm text-graphite-400">Use a área de simulados para criar uma turma, compartilhar o código e publicar atividades.</p><Link to="/app/simulados" className="mt-5 inline-flex"><Button>Criar turma ou atividade</Button></Link></Card>}
           </section>}
-          {isStudent && !isBeginner && <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5" aria-label="Resumo de desempenho">
-            {metrics.map(({ label, value, detail, icon: Icon, color }) => (
-              <Card key={label} className="bg-white p-4 sm:p-5"><div className={`flex h-9 w-9 items-center justify-center rounded-xl ${color}`}><Icon className="h-[18px] w-[18px]" /></div><p className="mt-4 text-xl font-bold text-graphite sm:text-2xl">{value}</p><p className="mt-0.5 text-xs font-medium text-graphite-500 sm:text-sm">{label}</p><p className="mt-1 hidden text-xs text-graphite-400 sm:block">{detail}</p></Card>
-            ))}
-          </section>}
-
-          {isStudent && <section className="mt-6 grid gap-6 xl:grid-cols-[1.55fr_1fr]">
-            <Card className="bg-white p-0">
-              <div className="flex items-center justify-between border-b border-surface-line px-6 py-5"><div><h2 className="text-lg font-semibold text-graphite">Plano de hoje</h2><p className="mt-1 text-xs text-graphite-400">Sua prioridade para manter o ritmo</p></div><Link to="/app/cronograma" className="text-xs font-semibold text-primary-700 hover:text-graphite">Ver cronograma</Link></div>
-              <div className="p-4 sm:p-6">
-                {loading ? <div className="space-y-3">{[1, 2, 3].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-graphite/5" />)}</div> : pendingTasks.length > 0 ? (
-                  <div className="space-y-3">{pendingTasks.slice(0, 4).map((task, index) => <Link key={task.id} to="/app/cronograma" className="group flex items-center gap-4 rounded-xl border border-surface-line p-4 transition hover:border-primary/50 hover:bg-primary/5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-graphite text-xs font-bold text-white">{String(index + 1).padStart(2, "0")}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-graphite">{task.title}</p><p className="mt-1 text-xs text-graphite-400">{task.subjectName || "Estudo geral"} · {formatMinutes(task.scheduledMinutes)}</p></div><ArrowRight className="h-4 w-4 text-graphite-300 transition group-hover:translate-x-1 group-hover:text-primary-700" /></Link>)}</div>
-                ) : <div className="flex flex-col items-center px-4 py-10 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15"><CalendarDays className="h-6 w-6 text-primary-700" /></span><h3 className="mt-4 font-semibold text-graphite">Seu dia ainda está livre</h3><p className="mt-2 max-w-sm text-sm text-graphite-400">Crie um cronograma para transformar seus objetivos em pequenas ações diárias.</p><Link to="/app/cronograma" className="mt-5"><Button size="sm">Criar cronograma</Button></Link></div>}
-              </div>
-            </Card>
-
-            <Card className="bg-white p-6">
-              <div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Meta em andamento</h2><p className="mt-1 text-xs text-graphite-400">Visão geral do seu plano</p></div><Target className="h-5 w-5 text-primary-700" /></div>
-              <div className="mt-8 flex items-center gap-5"><div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(var(--color-primary) ${completion}%, var(--color-surface-line) 0)` }}><div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-white text-xl font-bold text-graphite">{completion}%</div></div><div><p className="text-sm font-semibold text-graphite">Consistência constrói resultado</p><p className="mt-1 text-xs leading-relaxed text-graphite-400">Cada sessão concluída aproxima você do seu objetivo principal.</p></div></div>
-              <div className="mt-7 border-t border-surface-line pt-5"><Link to="/app/questoes" className="group flex items-center justify-between rounded-xl bg-surface-card p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white"><Database className="h-[18px] w-[18px]" /></span><div><p className="text-sm font-semibold text-graphite">Praticar questões</p><p className="text-xs text-graphite-400">Teste o que aprendeu</p></div></div><ArrowRight className="h-4 w-4 text-graphite-300 transition group-hover:translate-x-1" /></Link></div>
-            </Card>
-          </section>}
-
+          {isStudent && visibleBlocks(preferences).map((block) => <Fragment key={block}>{studentBlocks[block]}</Fragment>)}
           {isStudent && isBeginner && <p className="mt-6 rounded-2xl border border-dashed border-surface-line bg-white p-5 text-sm text-graphite-500">Seu desempenho por matéria e assunto, o histórico de estudos e o caderno de erros aparecem aqui depois das primeiras atividades.</p>}
-
-          {isStudent && !isBeginner && <section className="mt-6" aria-labelledby="subject-performance-title">
-            <Card className="bg-white p-0">
-              <div className="flex flex-col gap-3 border-b border-surface-line px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-                <div><h2 id="subject-performance-title" className="text-lg font-semibold text-graphite">Progresso por matéria</h2><p className="mt-1 text-xs text-graphite-400">Desempenho calculado a partir das questões respondidas</p></div>
-                {performance && performance.summary.totalAttempts > 0 && <span className="w-fit rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary-700">{performance.summary.accuracy}% de acertos gerais</span>}
-              </div>
-              <div className="p-6">
-                {loading ? <div className="space-y-4">{[1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded-xl bg-graphite/5" />)}</div> : subjectPerformance.length > 0 ? <>
-                  <div className="space-y-5">{subjectPerformance.map((item) => <div key={item.subject}>
-                    <div className="mb-2 flex items-center justify-between gap-4"><div className="min-w-0"><p className="truncate text-sm font-semibold text-graphite">{item.subject}</p><p className="text-xs text-graphite-400">{item.correct} de {item.totalAttempts} respostas corretas</p></div><span className="text-sm font-bold text-graphite">{item.accuracy}%</span></div>
-                    <div className="h-2 overflow-hidden rounded-full bg-surface-card"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${item.accuracy}%` }} /></div>
-                  </div>)}</div>
-                  {(strongestSubject || attentionSubject) && <div className="mt-7 grid gap-3 border-t border-surface-line pt-5 sm:grid-cols-2">
-                    {strongestSubject && <div className="rounded-xl bg-success/10 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-success">Ponto forte</p><p className="mt-1 text-sm font-semibold text-graphite">{strongestSubject.subject}</p><p className="mt-1 text-xs text-graphite-400">{strongestSubject.accuracy}% de acertos em {strongestSubject.totalAttempts} questões</p></div>}
-                    {attentionSubject && <div className="rounded-xl bg-orange-50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-orange-600">Ponto de atenção</p><p className="mt-1 text-sm font-semibold text-graphite">{attentionSubject.subject}</p><p className="mt-1 text-xs text-graphite-400">Pratique mais para elevar os atuais {attentionSubject.accuracy}%</p></div>}
-                  </div>}
-                </> : <div className="flex flex-col items-center px-4 py-9 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15"><TrendingUp className="h-6 w-6 text-primary-700" /></span><h3 className="mt-4 font-semibold text-graphite">Seu desempenho aparecerá aqui</h3><p className="mt-2 max-w-md text-sm text-graphite-400">Responda questões para acompanhar a evolução por matéria e identificar onde concentrar seus estudos.</p><Link to="/app/questoes" className="mt-5"><Button size="sm">Responder questões</Button></Link></div>}
-              </div>
-            </Card>
-          </section>}
-
-          {isStudent && (!isBeginner || nextSimulations.length > 0) && <section className="mt-6 grid gap-6 xl:grid-cols-3" aria-label="Resultados, simulados e caderno de erros">
-            <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Notas recentes</h2><p className="mt-1 text-xs text-graphite-400">Seus últimos simulados corrigidos</p></div><Award className="h-5 w-5 text-primary-700" /></div>
-              <div className="mt-5 space-y-3">{recentResults.length ? recentResults.map((item) => <Link key={item.id} to={`/app/simulados?id=${item.id}`} className="flex items-center justify-between rounded-xl border border-surface-line p-4 hover:border-primary/50"><div><p className="text-sm font-semibold text-graphite">{item.title}</p><p className="mt-1 text-xs text-graphite-400">{new Date(item.result!.submittedAt).toLocaleDateString('pt-BR')} · {item.result!.correct} de {item.result!.total} acertos</p></div><span className="text-xl font-bold text-graphite">{Math.round((item.result!.correct / item.result!.total) * 100)}%</span></Link>) : <p className="rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Conclua um simulado para registrar sua primeira nota.</p>}</div>
-            </Card>
-            <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Próximos simulados</h2><p className="mt-1 text-xs text-graphite-400">Avaliações disponíveis para responder</p></div><BookOpenCheck className="h-5 w-5 text-primary-700" /></div>
-              <div className="mt-5 space-y-3">{nextSimulations.length ? nextSimulations.map((item) => <Link key={item.id} to={`/app/simulados?id=${item.id}`} className="group flex items-center justify-between rounded-xl border border-surface-line p-4 hover:border-primary/50"><div><p className="text-sm font-semibold text-graphite">{item.title}</p><p className="mt-1 text-xs text-graphite-400">{item.questionCount} questões{item.className ? ` · ${item.className}` : ''}</p></div><ArrowRight className="h-4 w-4 text-graphite-300 group-hover:text-primary-700" /></Link>) : <p className="rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Nenhum simulado pendente no momento.</p>}</div>
-            </Card>
-            <Card className="bg-white" data-notebook-summary><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Caderno de erros</h2><p className="mt-1 text-xs text-graphite-400">O que você errou e ainda precisa refazer</p></div><NotebookPen className="h-5 w-5 text-primary-700" /></div>
-              {notebook ? <div className="mt-5 space-y-3">
-                <div className="flex items-center justify-between rounded-xl border border-surface-line p-4"><p className="text-sm text-graphite-500">Abertas</p><span className="text-xl font-bold text-graphite">{notebook.open}</span></div>
-                <div className="flex items-center justify-between rounded-xl border border-surface-line p-4"><p className="text-sm text-graphite-500">Para revisar hoje</p><span className={`text-xl font-bold ${notebook.dueToday ? 'text-orange-600' : 'text-graphite'}`}>{notebook.dueToday}</span></div>
-                <div className="flex items-center justify-between rounded-xl border border-surface-line p-4"><p className="text-sm text-graphite-500">Sem motivo classificado</p><span className="text-xl font-bold text-graphite">{notebook.withoutReason}</span></div>
-                <p className="text-xs text-graphite-400">{notebook.mastered} {notebook.mastered === 1 ? 'questão já dominada' : 'questões já dominadas'}.</p>
-              </div> : <p className="mt-5 rounded-xl bg-surface-card p-5 text-sm text-graphite-400">{notebookError ? 'Não foi possível carregar o caderno de erros.' : 'Carregando seu caderno de erros...'}</p>}
-              <Link to="/app/caderno-de-erros" className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-primary-700">Abrir caderno de erros <ArrowRight className="h-3.5 w-3.5" /></Link>
-            </Card>
-          </section>}
-
-          {isStudent && !isBeginner && <section className="mt-6" aria-label="Assuntos praticados">
-            <Card className="bg-white"><h2 className="text-lg font-semibold text-graphite">Progresso por assunto e habilidade</h2><p className="mt-1 text-xs text-graphite-400">Competências praticadas nas questões</p>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">{topicPerformance.length ? topicPerformance.map((item) => <div key={item.topic} className="rounded-xl border border-surface-line p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-graphite">{item.topic}</p><p className="mt-1 text-xs text-graphite-400">{item.totalAttempts} tentativas</p></div><span className="text-sm font-bold text-primary-700">{item.accuracy}%</span></div></div>) : <p className="col-span-full rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Os assuntos praticados aparecerão após suas primeiras respostas.</p>}</div>
-            </Card>
-          </section>}
-
-          {isStudent && !isBeginner && <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_1fr]" aria-label="Histórico de estudos e meta acadêmica">
-            <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Histórico de estudos</h2><p className="mt-1 text-xs text-graphite-400">Minutos registrados nos últimos dias</p></div><History className="h-5 w-5 text-primary-700" /></div>
-              {evolution.length ? <div className="mt-6 flex h-36 items-end gap-2" aria-label="Gráfico de tempo estudado">{evolution.slice(-14).map((item) => <div key={item.date} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-2"><span className="hidden text-[10px] font-semibold text-graphite-400 group-hover:block">{item.studyMinutes}m</span><div className="w-full rounded-t bg-primary/70" style={{ height: `${Math.max(6, (item.studyMinutes / maxStudyMinutes) * 100)}%` }} title={`${item.studyMinutes} minutos em ${new Date(`${item.date}T12:00:00`).toLocaleDateString('pt-BR')}`} /><span className="text-[9px] text-graphite-300">{new Date(`${item.date}T12:00:00`).getDate()}</span></div>)}</div> : <p className="mt-5 rounded-xl bg-surface-card p-5 text-sm text-graphite-400">Registre tempo nas tarefas para visualizar sua evolução diária.</p>}
-            </Card>
-            <Card className="bg-white"><div className="flex items-center justify-between"><div><h2 className="text-lg font-semibold text-graphite">Meta acadêmica</h2><p className="mt-1 text-xs text-graphite-400">Seu objetivo principal</p></div><Target className="h-5 w-5 text-primary-700" /></div><div className="mt-5 space-y-3"><div className="rounded-xl bg-surface-card p-4"><p className="text-xs text-graphite-400">Curso desejado</p><p className="mt-1 text-sm font-semibold text-graphite">{user?.desiredCourse || 'Defina no seu perfil'}</p></div><div className="rounded-xl bg-surface-card p-4"><p className="text-xs text-graphite-400">Universidade ou vestibular</p><p className="mt-1 text-sm font-semibold text-graphite">{user?.targetUniversity || schedule?.objective || 'Defina no seu perfil ou cronograma'}</p></div></div></Card>
-          </section>}
-
-          {isStudent && !isBeginner && <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Históricos recentes">
-            <Card className="bg-white"><div className="flex items-center gap-3"><Database className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de questões</h2></div><div className="mt-4 space-y-3">{questionHistory.slice(0, 3).map((item) => <div key={item.questionId}><p className="truncate text-sm font-medium text-graphite">{item.subject} · {item.topic || 'Geral'}</p><p className="text-xs text-graphite-400">{item.accuracy}% de acertos · {item.attempts} tentativas</p></div>)}{!questionHistory.length && <p className="text-sm text-graphite-400">Sem questões respondidas.</p>}</div><Link to="/app/questoes" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Abrir banco de questões</Link></Card>
-            <Card className="bg-white"><div className="flex items-center gap-3"><BookOpenCheck className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de simulados</h2></div><div className="mt-4 space-y-3">{recentResults.map((item) => <div key={item.id}><p className="truncate text-sm font-medium text-graphite">{item.title}</p><p className="text-xs text-graphite-400">{item.result!.correct}/{item.result!.total} acertos · {new Date(item.result!.submittedAt).toLocaleDateString('pt-BR')}</p></div>)}{!recentResults.length && <p className="text-sm text-graphite-400">Sem simulados concluídos.</p>}</div><Link to="/app/simulados" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Ver simulados</Link></Card>
-            <Card className="bg-white"><div className="flex items-center gap-3"><FileText className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Histórico de redações</h2></div><div className="mt-4 space-y-3">{essays.slice(0, 3).map((item) => <div key={item.id}><p className="truncate text-sm font-medium text-graphite">{item.title || 'Redação sem título'}</p><p className="text-xs text-graphite-400">{item.wordCount} palavras · versão {item.version}</p></div>)}{!essays.length && <p className="text-sm text-graphite-400">Sem redações salvas.</p>}</div><Link to="/app/redacoes" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Ver redações</Link></Card>
-            <Card className="bg-white" data-review-queue><div className="flex items-center gap-3"><Bookmark className="h-5 w-5 text-primary-700" /><h2 className="font-semibold text-graphite">Para revisar</h2></div><div className="mt-4 space-y-3">{reviewQueue.slice(0, 3).map((item) => <div key={item.questionId}><p className="truncate text-sm font-medium text-graphite">{item.subject} · {item.topic || 'Geral'}</p><p className="text-xs text-graphite-400">{item.attempts ? `${item.accuracy}% de acertos · ${item.attempts} tentativa${item.attempts === 1 ? '' : 's'}` : 'Ainda não respondida'}</p></div>)}{!reviewQueue.length && <p className="text-sm text-graphite-400">{reviewQueueError ? "Não foi possível carregar a fila de revisão." : 'Nada marcado para revisar. Use o botão "Revisar depois" no banco de questões.'}</p>}</div><Link to="/app/revisao-espacada" className="mt-5 inline-flex text-xs font-semibold text-primary-700">Abrir central de revisões</Link></Card>
-          </section>}
+          {isStudent && <p className="mt-8 text-center text-sm"><Link to="/app/minha-lumina" className="inline-flex items-center gap-2 font-semibold text-graphite-500 hover:text-graphite"><Palette className="h-4 w-4" />Personalizar este painel</Link></p>}
         </div>
       </main>
     </div>
