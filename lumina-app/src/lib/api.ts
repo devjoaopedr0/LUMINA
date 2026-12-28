@@ -931,10 +931,24 @@ export interface SimulationTri {
   /** 1 ou 2 quando é um simulado modelo ENEM; null nos demais. */
   enemDay: number | null;
   areas: { area: StudyArea; label: string; correct: number; total: number; score: number; low: number; high: number; lowConfidence: boolean }[];
+  /** Do erro que mais custou para o que menos custou (ausente em API antiga). */
+  misses?: SimulationMiss[];
   /** Média das áreas — só no simulado modelo ENEM. */
   average: number | null;
 }
 export interface SubjectPace { name: string; questions: number; correct: number; seconds: number; secondsPerQuestion: number; correctPerHour: number }
+/** Uma questão errada e quantos pontos a área teria a mais se só ela estivesse certa. */
+export interface SimulationMiss {
+  position: number;
+  area: StudyArea;
+  subject: string;
+  topic: string | null;
+  subjectId: string | null;
+  topicId: string | null;
+  difficulty: QuestionDifficulty;
+  blank: boolean;
+  points: number;
+}
 /** Estratégia de prova (item 36): só vem quando o tempo por questão foi medido. */
 export interface ExamStrategy {
   timedQuestions: number;
@@ -1441,6 +1455,17 @@ export interface ExamCoverage {
 
 /** Sem login (o cadastro também usa): provas que já têm questões publicadas. */
 export const apiExamCoverage = (): Promise<ExamCoverage[]> => request('/public/exam-coverage');
+
+/** O que mais cai numa prova: questões publicadas por assunto e os anos em que apareceu. */
+export interface TopicIncidence {
+  exam: string;
+  questions: number;
+  years: number[];
+  topics: { topicId: string; topic: string; subjectId: string; subject: string; questions: number; years: number[] }[];
+}
+
+export const apiTopicIncidence = (token: string, exam: string): Promise<TopicIncidence> =>
+  request(`/topic-incidence?exam=${encodeURIComponent(exam)}`, { headers: authHeaders(token) });
 
 export function apiListExams(
   accessToken: string,
