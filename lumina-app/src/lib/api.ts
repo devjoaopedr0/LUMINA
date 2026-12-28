@@ -798,6 +798,18 @@ export interface AlternativeFeedback {
   explanation: string;
 }
 
+/** Uma questão do ENEM nos microdados do Inep. */
+export interface EnemItemStats {
+  year: number;
+  participants: number;
+  correctPercent: number;
+  alternatives: { position: number; percent: number }[];
+  /** A alternativa errada mais marcada. */
+  topWrong: { position: number; percent: number };
+  /** Acerto por faixa de nota da área; null = pouca gente na faixa. */
+  bands: { label: string; correctPercent: number | null }[];
+}
+
 export interface AttemptResult {
   /** Id da tentativa: o quadro branco aberto na questão se liga a ela. */
   attemptId?: string;
@@ -813,6 +825,8 @@ export interface AttemptResult {
   needsSelfAssessment?: boolean;
   explanations?: AlternativeFeedback[];
   stats?: QuestionStats | null;
+  /** Como os participantes do ENEM responderam (microdados do Inep). */
+  enemStats?: EnemItemStats | null;
   /** Estado da questão no caderno de erros depois desta tentativa. Vem junto
    * para a interface não precisar de uma segunda chamada ao responder. */
   errorNotebook?: ErrorNotebookEntry | null;

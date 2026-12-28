@@ -1,0 +1,64 @@
+import data2025 from './data-2025.json';
+
+/**
+ * Como os participantes responderam cada questão do ENEM, segundo os
+ * microdados do Inep (docs/DADOS_DO_ENEM.md). Os arquivos data-<ano>.json saem
+ * de scripts/enem-microdados.py e só têm totais.
+ */
+export interface EnemItemStats {
+  year: number;
+  participants: number;
+  correctPercent: number;
+  alternatives: { position: number; percent: number }[];
+  /** A alternativa errada mais marcada. */
+  topWrong: { position: number; percent: number };
+  /** Acerto de quem ficou em cada faixa de nota da área; null = pouca gente na faixa. */
+  bands: { label: string; correctPercent: number | null }[];
+}
+
+interface ItemRow {
+  application: string;
+  number: number;
+  language: string | null;
+  key: string;
+  participants: number;
+  choices: number[];
+  bands: (number | null)[];
+}
+
+const BAND_LABELS = ['Até 499', '500 a 599', '600 a 699', '700 ou mais'];
+const FILES: { year: number; items: ItemRow[] }[] = [data2025];
+const keyOf = (year: number, application: string, number: number, language: string | null) => [year, application, number, language ?? ''].join('|');
+const INDEX = new Map(FILES.flatMap((file) => file.items.map((item) => [keyOf(file.year, item.application, item.number, item.language), item] as const)));
+
+export interface PaperSlot {
+  year: number;
+  /** Ex.: "Belém · 1º dia · Caderno 1 · Azul · Espanhol" (pode vir cortado no fim). */
+  edition: string;
+  number: number;
+}
+
+/**
+ * Procura a questão pelo lugar dela na prova. Só o caderno azul tem a numeração
+ * dos dados. Se a alternativa correta cadastrada não é a do Inep (questão
+ * editada, alternativas em outra ordem), devolve null em vez de número errado.
+ */
+export function findEnemItemStats(slots: PaperSlot[], correctPosition: number): EnemItemStats | null {
+  for (const { year, edition, number } of slots) {
+    if (!/azul/i.test(edition) || /^PPL|reaplica/i.test(edition)) continue;
+    const application = /^bel[eé]m/i.test(edition) ? 'BELEM' : 'REGULAR';
+    const language = number <= 5 ? (/·\s*esp/i.test(edition) ? 'ESPANHOL' : 'INGLES') : null;
+    const item = INDEX.get(keyOf(year, application, number, language));
+    if (!item || item.key !== 'ABCDE'[correctPosition - 1]) continue;
+    const alternatives = item.choices.map((percent, index) => ({ position: index + 1, percent }));
+    return {
+      year,
+      participants: item.participants,
+      correctPercent: item.choices[correctPosition - 1],
+      alternatives,
+      topWrong: alternatives.filter((a) => a.position !== correctPosition).sort((a, b) => b.percent - a.percent)[0],
+      bands: BAND_LABELS.map((label, index) => ({ label, correctPercent: item.bands[index] })),
+    };
+  }
+  return null;
+}

@@ -508,6 +508,7 @@ describe('QuestionsService', () => {
         // nenhuma alternativa tem explicação escrita pelo autor neste caso
         explanations: [],
         stats: null,
+        enemStats: null,
         // questão que não está no caderno: nada a mostrar aqui
         errorNotebook: null,
       });
@@ -529,6 +530,19 @@ describe('QuestionsService', () => {
         true,
         prisma,
       );
+    });
+
+    it('questão do ENEM volta com os dados do Inep; se a busca falhar, a resposta sai do mesmo jeito', async () => {
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, exam: 'ENEM', alternatives });
+      // Questão 7 do caderno azul de 2025: gabarito C, a mesma posição correta daqui.
+      const findMany = vi.fn().mockResolvedValue([{ number: 7, paper: { year: 2025, edition: '1º dia · Caderno 1 · Azul' } }]);
+      prisma.examPaperQuestion = { findMany };
+      const result = await service.answer('user-1', 'question-1', { selectedPosition: 3 });
+      expect(findMany.mock.calls[0][0].where).toEqual({ questionId: 'question-1' });
+      expect(result.enemStats).toMatchObject({ year: 2025 });
+
+      findMany.mockRejectedValue(new Error('banco fora'));
+      expect(await service.answer('user-1', 'question-1', { selectedPosition: 3 })).toMatchObject({ isCorrect: true, enemStats: null });
     });
 
     it('a tentativa também é registrada no caderno de erros, na mesma transação', async () => {
