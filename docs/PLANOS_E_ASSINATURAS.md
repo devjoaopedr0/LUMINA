@@ -51,7 +51,18 @@ Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado
 - **Plano de correção:** pago.
 - **Gratuito:** para o professor que quer só usar o marketplace.
 
-A definir: o que o plano de correção inclui, limites e preço. O marketplace ainda não existe ([LUMINA_MARKETPLACE.md](LUMINA_MARKETPLACE.md)). Hoje toda conta de professor usa os tetos do Premium sem pagar, e a inscrição de professores está fechada; antes de reabrir, criar esses dois planos.
+O que o plano de correção inclui:
+
+| Recurso | Hoje |
+| --- | --- |
+| Correção de redação | Existe: o professor revisa a correção da IA das redações dos alunos da turma. Quem envia a redação é o aluno |
+| Gerar provas com questões do app | Existe (`/app/provas/gerar`), com versões e gabarito; também listas (`/app/listas/gerar`) |
+| Cartão-resposta e gabarito | Existe |
+| Desempenho dos alunos | Existe (`/app/acompanhamento`, `/app/comparar`, `/app/relatorios`) |
+| Adaptar questões do app para os alunos | **Falta.** Só há "criar questão parecida" |
+| Plano, limites e cobrança do professor | **Falta** |
+
+A definir: se os alunos do professor independente entram sem pagar (hoje o cadastro exige pagamento), o tipo de adaptação, limites e preço. O marketplace ainda não existe ([LUMINA_MARKETPLACE.md](LUMINA_MARKETPLACE.md)). Hoje toda conta de professor usa os tetos do Premium sem pagar, e a inscrição de professores está fechada; antes de reabrir, criar esses dois planos.
 
 ## Benefício de fundador
 
