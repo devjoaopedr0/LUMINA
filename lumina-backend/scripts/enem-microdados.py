@@ -3,6 +3,10 @@ Resume os microdados do ENEM (Inep) por questão: % em cada alternativa e % de
 acerto por faixa de nota. Gera src/questions/enem-item-stats/data-<ano>.json.
 
     python scripts/enem-microdados.py microdados_enem_2025.zip 2025
+    python scripts/enem-microdados.py microdados_enem_2025.zip 2025 --habilidades
+
+Com --habilidades, grava só a habilidade oficial de cada questão, em
+src/questions/enem-skills/official-skills-<ano>.json (segundos; inclui a PPL).
 
 - Lê direto do zip, em blocos. O arquivo de respostas usa Deflate64, que o
   Python não abre: precisa do `unzip` no PATH (vem com o Git para Windows).
@@ -29,6 +33,9 @@ MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {2025: {'REGULAR': {'LC': 1459, 'CH': 1447, 'CN': 1483, 'MT': 1471}, 'BELEM': {'LC': 1529, 'CH': 1520, 'CN': 1511, 'MT': 1502}}}
 
+# Aplicações sem gente suficiente para estatística, mas com habilidade no arquivo de itens.
+SKILLS_ONLY = {2025: {'PPL': {'LC': 1549, 'CH': 1539, 'CN': 1569, 'MT': 1559}}}
+
 LUT = np.full(256, 7, np.uint8)  # A-E = 0..4, em branco = 5, dupla marcação = 6
 for i, char in enumerate('ABCDE.*'):
     LUT[ord(char)] = i
@@ -48,6 +55,26 @@ def load_booklets(archive, folder, year):
 def full_key(area, booklet):
     order = [(l, p) for l in (0, 1) for p in range(5)] + [(None, p) for p in range(5, 45)] if area == 'LC' else [(None, p) for p in range(45)]
     return ''.join(booklet[slot][1] for slot in order) if all(slot in booklet for slot in order) else None
+
+
+def export_skills(path, year):
+    archive = zipfile.ZipFile(path)
+    codes = {code: (application, area) for application, by_area in {**BLUE[year], **SKILLS_ONLY.get(year, {})}.items() for area, code in by_area.items()}
+    rows = []
+    with archive.open(f'microdados_enem_{year}/DADOS/ITENS_PROVA_{year}.csv') as raw:
+        for row in csv.DictReader(io.TextIOWrapper(raw, 'latin-1'), delimiter=';'):
+            application, area = codes.get(int(row['CO_PROVA']), (None, None))
+            # Item anulado não tem gabarito nem habilidade que sirva.
+            if application is None or row['TX_GABARITO'] not in LETTERS or not row['CO_HABILIDADE']:
+                continue
+            number = int(row['CO_POSICAO'])
+            language = {'0': 'INGLES', '1': 'ESPANHOL'}[row['TP_LINGUA']] if number <= 5 else None
+            rows.append({'application': application, 'number': number, 'language': language, 'key': row['TX_GABARITO'], 'skill': f"{area}-H{int(row['CO_HABILIDADE'])}"})
+    rows.sort(key=lambda r: (r['application'], r['number'], r['language'] or ''))
+    out = os.path.join(os.path.dirname(__file__), '..', 'src', 'questions', 'enem-skills', f'official-skills-{year}.json')
+    with open(out, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('{"year":%d,"items":[\n%s\n]}\n' % (year, ',\n'.join(json.dumps(r, separators=(',', ':')) for r in rows)))
+    print(len(rows), 'habilidades')
 
 
 def main(path, year):
@@ -109,4 +136,4 @@ def main(path, year):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], int(sys.argv[2]))
+    (export_skills if '--habilidades' in sys.argv else main)(sys.argv[1], int(sys.argv[2]))

@@ -239,7 +239,7 @@ export class QuestionResponseDto {
 
   @ApiPropertyOptional({
     description:
-      'Habilidade da Matriz de Referência do ENEM. origin AI = sugestão automática pendente até validated; MANUAL = professor/gestão.',
+      'Habilidade da Matriz de Referência do ENEM. origin AI = sugestão automática pendente até validated; MANUAL = professor/gestão; INEP = oficial, dos microdados.',
   })
   enemSkill?: { code: string; area: string; competency: number; text: string; origin: string | null; validated: boolean; note: string | null } | null;
 
