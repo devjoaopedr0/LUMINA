@@ -44,6 +44,12 @@ BANDS = [500, 600, 700]
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {
+    # 2014 teve três aplicações. A PPL e a 3ª não tiveram caderno azul: valem o branco e o cinza.
+    2014: {
+        'REGULAR': {'LC': 205, 'CH': 195, 'CN': 199, 'MT': 209},
+        'PPL': {'LC': 213, 'CH': 211, 'CN': 212, 'MT': 214},
+        'TERCEIRA': {'LC': 225, 'CH': 223, 'CN': 224, 'MT': 226},
+    },
     # A PPL não teve caderno azul: valem o branco (1º dia) e o cinza (2º). São os itens da 2ª aplicação (271, 275, 279 e 283).
     2015: {'REGULAR': {'LC': 241, 'CH': 231, 'CN': 235, 'MT': 245}, 'PPL': {'LC': 249, 'CH': 248, 'CN': 247, 'MT': 250}},
     # Em 2016 a PPL usou a prova da 2ª aplicação: as mesmas questões, com outros códigos (356, 351, 361 e 366).
@@ -62,6 +68,9 @@ BLUE = {
         'PPL': {'LC': 1549, 'CH': 1539, 'CN': 1569, 'MT': 1559},
     },
 }
+
+# Anos em que Linguagens vem de dois jeitos: com 45 respostas (idioma escolhido e o resto) na maioria das aplicações e com 50 na PPL.
+MIXED_SIZES = {2014}
 
 LUT = np.full(256, 7, np.uint8)  # A-E = 0..4, em branco = 5, dupla marcação = 6
 for i, char in enumerate('ABCDE.*'):
@@ -127,7 +136,10 @@ def find_booklet(booklets, by_key, area, code, key):
 
 
 def answer_matrix(answers, language):
-    """Uma linha por pessoa, 45 respostas. Até 2021 Linguagens vem com 50: inglês, espanhol e o resto, com 99999 no idioma não escolhido."""
+    """
+    Uma linha por pessoa, 45 respostas. Até 2021 Linguagens vem com 50: inglês, espanhol e o resto, com 99999 no idioma não escolhido.
+    Com 45, as 5 primeiras são do idioma escolhido (conferido em 2014 pelo acerto de quem tirou 600 ou mais).
+    """
     sizes = set(answers.str.len())
     if sizes == {50}:
         spanish = language.to_numpy() == 1
@@ -177,10 +189,11 @@ def main(path, year):
             present = chunk[(chunk[f'TP_PRESENCA_{area}'] == 1) & chunk[f'TX_RESPOSTAS_{area}'].notna() & chunk[f'NU_NOTA_{area}'].notna()]
             # Em 2015, 2 pessoas em 5,7 milhões vieram com 45 respostas de Linguagens, e não 50: não dá para saber a questão de cada letra.
             size = present[f'TX_RESPOSTAS_{area}'].str.len()
-            malformed += int((size != size.max()).sum())
-            present = present[size == size.max()]
+            expected = size.isin([45, 50]) if area == 'LC' and year in MIXED_SIZES else size == size.max()
+            malformed += int((~expected).sum())
+            present = present[expected]
             # O código do caderno nem sempre bate entre os dois arquivos (Belém 2025); o gabarito inteiro, sim.
-            for (code, key), group in present.groupby([f'CO_PROVA_{area}', f'TX_GABARITO_{area}']):
+            for (code, key, _), group in present.groupby([f'CO_PROVA_{area}', f'TX_GABARITO_{area}', size[expected]]):
                 booklet = find_booklet(booklets, by_key, area, int(code), key)
                 if booklet is None:
                     unknown[area] = unknown.get(area, 0) + len(group)

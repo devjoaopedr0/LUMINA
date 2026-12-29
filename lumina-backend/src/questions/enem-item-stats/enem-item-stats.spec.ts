@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import data2014 from './data-2014.json';
 import data2015 from './data-2015.json';
 import data2016 from './data-2016.json';
 import data2017 from './data-2017.json';
@@ -12,7 +13,7 @@ import data2024 from './data-2024.json';
 import data2025 from './data-2025.json';
 import { findEnemItemStats } from './enem-item-stats';
 
-const FILES = [data2015, data2016, data2017, data2018, data2019, data2020, data2021, data2022, data2023, data2024, data2025];
+const FILES = [data2014, data2015, data2016, data2017, data2018, data2019, data2020, data2021, data2022, data2023, data2024, data2025];
 const regular = '1º dia · Caderno 1 · Azul';
 const EDITION: Record<string, string> = { REGULAR: regular, BELEM: `Belém · ${regular}`, PPL: `PPL · ${regular}` };
 
@@ -40,11 +41,12 @@ describe('dados do ENEM por questão', () => {
     expect(findEnemItemStats([{ year: 2025, edition: regular, number: 1 }], 1)).toBeNull();
   });
 
-  it('outra cor, ano sem dados, PPL de 2025 e questão anulada ficam sem número', () => {
+  it('outra cor, ano sem dados, 3ª aplicação de 2014, PPL de 2025 e questão anulada ficam sem número', () => {
     for (const slot of [
       { year: 2025, edition: `PPL · ${regular}`, number: 1 },
       { year: 2025, edition: '1º dia · Caderno 2 · Amarelo', number: 1 },
       { year: 2015, edition: '1º dia · Caderno 3 · Branco', number: 1 },
+      { year: 2014, edition: '3ª aplicação · 1º dia · Caderno 3 · Branco', number: 1 },
       { year: 2016, edition: 'PPL · 1º dia · Caderno 3 · Branco', number: 1 },
       { year: 2026, edition: regular, number: 1 },
       { year: 2025, edition: '2º dia · Caderno 7 · Azul', number: 123 },
@@ -66,6 +68,6 @@ describe('dados do ENEM por questão', () => {
       }
     }
     // 185 menos as anuladas de cada ano.
-    expect(regularCount).toEqual({ 2015: 185, 2016: 185, 2017: 185, 2018: 184, 2019: 185, 2020: 183, 2021: 184, 2022: 184, 2023: 184, 2024: 184, 2025: 182 });
+    expect(regularCount).toEqual({ 2014: 185, 2015: 185, 2016: 185, 2017: 185, 2018: 184, 2019: 185, 2020: 183, 2021: 184, 2022: 184, 2023: 184, 2024: 184, 2025: 182 });
   });
 });

@@ -6,8 +6,8 @@ interface OfficialSkill { application: string; number: number; language: string 
 const load = (year: number) => (JSON.parse(readFileSync(`src/questions/enem-skills/official-skills-${year}.json`, 'utf8')) as { items: OfficialSkill[] }).items;
 
 // Questões com habilidade por ano: 185 por aplicação, menos as anuladas.
-// Em 2015 o Inep não informou a habilidade dos itens da PPL.
-const EXPECTED: Record<number, number> = { 2015: 185, 2016: 369, 2017: 370, 2018: 369, 2019: 370, 2020: 367, 2021: 368, 2022: 369, 2023: 369, 2024: 369, 2025: 552 };
+// Em 2014 e 2015 o Inep só informou a habilidade dos itens da prova regular.
+const EXPECTED: Record<number, number> = { 2014: 185, 2015: 185, 2016: 369, 2017: 370, 2018: 369, 2019: 370, 2020: 367, 2021: 368, 2022: 369, 2023: 369, 2024: 369, 2025: 552 };
 
 describe('habilidades oficiais do Inep', () => {
   it.each(Object.entries(EXPECTED))('%s: completo, sem repetição e com habilidade da área certa', (year, expected) => {
