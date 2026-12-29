@@ -26,7 +26,9 @@ const official = JSON.parse(readFileSync(new URL(`../src/questions/enem-skills/o
 const slot = (application, number, language) => [application, number, language ?? ''].join('|');
 const bySlot = new Map(official.items.map((item) => [slot(item.application, item.number, item.language), item]));
 const applicationOf = (edition) => (/^PPL/i.test(edition) ? 'PPL' : /^bel[eé]m/i.test(edition) ? 'BELEM' : 'REGULAR');
-const languageOf = (edition, number) => (number > 5 ? null : /·\s*esp/i.test(edition) ? 'ESPANHOL' : 'INGLES');
+// Língua estrangeira: 91 a 95 até 2016 (2009 não teve), 1 a 5 desde 2017.
+const isLanguageSlot = (number) => (Number(year) >= 2017 ? number <= 5 : Number(year) >= 2010 && number >= 91 && number <= 95);
+const languageOf = (edition, number) => (!isLanguageSlot(number) ? null : /·\s*esp/i.test(edition) ? 'ESPANHOL' : 'INGLES');
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();

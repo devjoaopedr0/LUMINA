@@ -43,6 +43,8 @@ BANDS = [500, 600, 700]
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {
+    # Em 2016 a PPL usou a prova da 2ª aplicação: as mesmas questões, com outros códigos (356, 351, 361 e 366).
+    2016: {'REGULAR': {'LC': 299, 'CH': 295, 'CN': 291, 'MT': 303}, 'PPL': {'LC': 341, 'CH': 336, 'CN': 331, 'MT': 346}},
     2017: {'REGULAR': {'LC': 399, 'CH': 395, 'CN': 391, 'MT': 403}, 'PPL': {'LC': 439, 'CH': 435, 'CN': 433, 'MT': 445}},
     2018: {'REGULAR': {'LC': 455, 'CH': 451, 'CN': 447, 'MT': 459}, 'PPL': {'LC': 495, 'CH': 491, 'CN': 489, 'MT': 501}},
     2019: {'REGULAR': {'LC': 511, 'CH': 507, 'CN': 503, 'MT': 515}, 'PPL': {'LC': 551, 'CH': 547, 'CN': 545, 'MT': 557}},
@@ -67,7 +69,7 @@ def member(archive, year, *names):
     """O caminho do arquivo dentro do zip: até 2022 a pasta DADOS fica na raiz, e até 2023 as respostas vêm em MICRODADOS_ENEM."""
     for name in names:
         for path in archive.namelist():
-            if path.endswith(f'DADOS/{name}_{year}.csv'):
+            if path.lower().endswith(f'dados/{name}_{year}.csv'.lower()):
                 return path
     sys.exit(f'O zip não tem {" nem ".join(names)} de {year}.')
 
@@ -78,10 +80,11 @@ def read_items(archive, year):
         rows = list(csv.DictReader(io.TextIOWrapper(raw, 'latin-1'), delimiter=';'))
     # Até 2017 a posição recomeça em cada área, e Linguagens vai até 50: inglês, espanhol e o resto.
     restarts = max(int(row['CO_POSICAO']) for row in rows) <= 50
-    first = first_numbers(year)
+    # Onde cada área começa no arquivo. O de 2016 usa a ordem nova das áreas, que não é a do caderno.
+    first = {area: min(int(row['CO_POSICAO']) for row in rows if row['SG_AREA'] == area) for area in AREAS}
     for row in rows:
         area, position = row['SG_AREA'], int(row['CO_POSICAO'])
-        position -= 1 if restarts else first[area]
+        position -= first[area]
         if restarts and area == 'LC' and position >= 5:
             position -= 5
             language = 1 if int(row['CO_POSICAO']) <= 10 else None

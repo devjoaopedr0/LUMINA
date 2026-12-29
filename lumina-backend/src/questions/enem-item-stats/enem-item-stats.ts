@@ -1,3 +1,4 @@
+import data2016 from './data-2016.json';
 import data2017 from './data-2017.json';
 import data2018 from './data-2018.json';
 import data2019 from './data-2019.json';
@@ -35,9 +36,12 @@ interface ItemRow {
 }
 
 const BAND_LABELS = ['Até 499', '500 a 599', '600 a 699', '700 ou mais'];
-const FILES: { year: number; items: ItemRow[] }[] = [data2017, data2018, data2019, data2020, data2021, data2022, data2023, data2024, data2025];
+const FILES: { year: number; items: ItemRow[] }[] = [data2016, data2017, data2018, data2019, data2020, data2021, data2022, data2023, data2024, data2025];
 const keyOf = (year: number, application: string, number: number, language: string | null) => [year, application, number, language ?? ''].join('|');
 const INDEX = new Map(FILES.flatMap((file) => file.items.map((item) => [keyOf(file.year, item.application, item.number, item.language), item] as const)));
+
+/** As cinco questões de língua estrangeira: 91 a 95 até 2016 (2009 não teve), 1 a 5 desde 2017. */
+const isLanguageSlot = (year: number, number: number) => (year >= 2017 ? number <= 5 : year >= 2010 && number >= 91 && number <= 95);
 
 export interface PaperSlot {
   year: number;
@@ -55,7 +59,7 @@ export function findEnemItemStats(slots: PaperSlot[], correctPosition: number): 
   for (const { year, edition, number } of slots) {
     if (!/azul/i.test(edition)) continue;
     const application = /^PPL|reaplica/i.test(edition) ? 'PPL' : /^bel[eé]m/i.test(edition) ? 'BELEM' : 'REGULAR';
-    const language = number <= 5 ? (/·\s*esp/i.test(edition) ? 'ESPANHOL' : 'INGLES') : null;
+    const language = isLanguageSlot(year, number) ? (/·\s*esp/i.test(edition) ? 'ESPANHOL' : 'INGLES') : null;
     const item = INDEX.get(keyOf(year, application, number, language));
     if (!item || item.key !== 'ABCDE'[correctPosition - 1]) continue;
     const alternatives = item.choices.map((percent, index) => ({ position: index + 1, percent }));

@@ -1,10 +1,10 @@
 # Como foi no ENEM: dados do Inep por questão
 
-> 29/12/2026. ENEM 2017 a 2025: 2.653 questões. Sem migration.
+> 29/12/2026. ENEM 2016 a 2025: 3.022 questões. Sem migration.
 
 ## O que o aluno vê
 
-Depois de responder uma questão do ENEM (2017 a 2025), em qualquer tela que use o cartão
+Depois de responder uma questão do ENEM (2016 a 2025), em qualquer tela que use o cartão
 de resolução, aparece o quadro **Como foi no ENEM** com o ano: quanto cada alternativa
 foi marcada, o erro mais comum, o acerto por faixa de nota da área e uma frase
 que compara com a resposta dele. Antes da resposta nada aparece, porque a
@@ -31,6 +31,7 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 | Ano | Regular | Belém | PPL |
 | --- | --- | --- | --- |
+| 2016 | 185 | | 184 (é a mesma prova da 2ª aplicação) |
 | 2017 | 185 | | 85 (só o 1º dia, sem o idioma) |
 | 2018 | 184 | | 85 (só o 1º dia, sem o idioma) |
 | 2019 | 185 | | sem respostas no arquivo |
@@ -53,7 +54,12 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 - **Até 2017, a posição recomeça em cada área** no arquivo de itens, e Linguagens vai até 50
   (inglês, espanhol e o resto). O script reconhece e converte. Até 2016 a ordem das áreas
-  na prova também é outra (`first_numbers`); isso ainda não foi testado com arquivo real.
+  na prova também é outra (`first_numbers`): Humanas e Natureza no 1º dia, Linguagens (idioma
+  de 91 a 95) e Matemática no 2º.
+- **2016:** a prova segue a ordem antiga, mas o arquivo de itens numera as posições na ordem
+  nova. O script parte da menor posição de cada área. Os nomes dos arquivos do zip vêm em minúsculas.
+- **2016, 2ª aplicação:** as provas da 2ª aplicação e da PPL têm os mesmos itens nas mesmas posições.
+  No banco há uma só edição, a PPL, e os números juntam os participantes das duas.
 - Até 2021, Linguagens vem com 50 respostas: inglês, espanhol e o resto, com
   `99999` no idioma não escolhido. O script para se aparecer outro tamanho.
 - Questão anulada é `X` no arquivo de itens e às vezes uma letra no de respostas.
