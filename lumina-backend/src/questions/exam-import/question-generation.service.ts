@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, QuestionRevisionAction, QuestionSourceType, QuestionStatus, QuestionType } from '@prisma/client';
-import { withAiUsage } from '../../ai/ai-usage';
+import { withAiOperation, withAiUsage } from '../../ai/ai-usage';
 import { AiService } from '../../ai/ai.service';
 import { PrismaService } from '../../database/prisma.service';
 import { textSimilarity } from '../capture/capture-duplicates';
@@ -68,7 +68,12 @@ export class QuestionGenerationService {
     return { series, since, ...topicTrends(rows) };
   }
 
+  /** Uma geração é uma operação: a criação e as verificações contam juntas. */
   async generate(userId: string, dto: GenerateBankQuestionsDto) {
+    return withAiOperation({ feature: 'QUESTION_GENERATION', userId }, () => this.generateInOperation(userId, dto));
+  }
+
+  private async generateInOperation(userId: string, dto: GenerateBankQuestionsDto) {
     const bankId = await this.bank.bankId(userId);
     if (!this.ai) throw new BadRequestException('A geração por IA não está configurada neste ambiente.');
     const series = await this.prisma.examSeries.findUnique({ where: { id: dto.seriesId }, select: { id: true, name: true, examName: true } });

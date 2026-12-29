@@ -17,7 +17,7 @@
  * origem AI e não validado, até o professor ou a gestão confirmar.
  */
 import { join } from 'node:path';
-import { withAiUsage } from '../../ai/ai-usage';
+import { withAiOperation } from '../../ai/ai-usage';
 import { ConfigService } from '@nestjs/config';
 import { AiService } from '../../ai/ai.service';
 import { answerKeyModels } from '../../answer-keys/answer-key.questions';
@@ -48,6 +48,7 @@ async function main() {
   const onlyArea = opt('area');
   if (onlyArea && !isEnemArea(onlyArea)) throw new Error(`Área inválida: ${onlyArea}. Use ${ENEM_AREAS.join(', ')}.`);
   const models = opt('models')?.split(',').map((m) => m.trim()).filter(Boolean) ?? answerKeyModels();
+  let ai: AiService | undefined;
 
   try {
     const bank = (await prisma.institution.findUnique({ where: { email: QUESTION_BANK_INSTITUTION_EMAIL }, include: { workspace: true } }))?.workspace;
@@ -79,7 +80,9 @@ async function main() {
       return;
     }
 
-    const ai = new AiService(config);
+    // O terceiro argumento é o Prisma: sem ele o uso de IA não seria gravado.
+    const client = new AiService(config, undefined, prisma);
+    ai = client;
     let calls = 0;
     let saved = 0;
     let nulls = 0;
@@ -93,7 +96,7 @@ async function main() {
         const batch = items.slice(i, i + batchSize);
         const refs = batch.map((_, k) => `Q${k + 1}`);
         calls += 1;
-        const result = await withAiUsage({ feature: 'ENEM_SKILLS' }, () => ai.generateStructured({
+        const result = await withAiOperation({ feature: 'ENEM_SKILLS' }, () => client.generateStructured({
           system: SKILL_SYSTEM,
           prompt: skillBatchPrompt(area, batch.map(({ q }, k) => toInput(q, refs[k]))),
           maxTokens: 400 + 120 * batch.length,
@@ -125,6 +128,8 @@ async function main() {
       console.log(`\nChamadas: ${calls} · classificadas: ${saved} · sem habilidade segura: ${nulls}. Tudo como sugestão da IA (pendente de validação).`);
     }
   } finally {
+    // O uso de IA é gravado sem bloquear a chamada; espera antes de fechar o banco.
+    await ai?.flushUsage();
     await prisma.$disconnect();
   }
 }

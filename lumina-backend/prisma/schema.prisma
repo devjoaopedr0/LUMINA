@@ -3622,6 +3622,12 @@ model AiUsageEvent {
   userId          String?  @map("user_id") @db.Uuid
   user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   feature         String   @db.VarChar(40)
+  /// Quem paga a conta: STUDENT, ADMIN ou INSTITUTIONAL. Vazio nas linhas antigas.
+  category        String?  @db.VarChar(20)
+  /// Agrupa as chamadas (tentativas, retries e fallbacks) de uma mesma operação.
+  operationId     String?  @map("operation_id") @db.VarChar(64)
+  /// Desfecho da chamada: OK, EMPTY (resposta sem texto) ou ERROR (sem tokens).
+  status          String   @default("OK") @db.VarChar(10)
   provider        String   @db.VarChar(30)
   model           String   @db.VarChar(160)
   inputTokens     Int      @map("input_tokens")
@@ -3639,6 +3645,8 @@ model AiUsageEvent {
   @@index([createdAt])
   @@index([feature, createdAt])
   @@index([userId, createdAt])
+  @@index([operationId])
+  @@index([category, createdAt])
   @@map("ai_usage_events")
 }
 

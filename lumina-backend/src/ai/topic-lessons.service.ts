@@ -1,5 +1,5 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { withAiUsage } from './ai-usage';
+import { withAiOperation } from './ai-usage';
 import { PrismaService } from '../database/prisma.service';
 import { STUDY_SUBJECT_CODE_TO_SUBJECT_NAME } from '../schedules/study-subject-question-bank-map';
 import { topicLevel, type TopicLevel } from '../schedules/topic-sequence';
@@ -63,11 +63,15 @@ export class TopicLessonsService {
     const saved = await this.prisma.topicLesson.findUnique({ where: { topicId: topic.id } });
     if (saved) return { ...base, content: saved.content, source: saved.source, updatedAt: saved.updatedAt };
 
-    const content = await this.generateOnce(topic.id, {
-      subjectName: task.subject?.name ?? bankSubjectName,
-      topicName: topic.name,
-      level,
-    });
+    const content = await this.generateOnce(
+      topic.id,
+      {
+        subjectName: task.subject?.name ?? bankSubjectName,
+        topicName: topic.name,
+        level,
+      },
+      userId,
+    );
     if (!content) {
       throw new ServiceUnavailableException(
         'Não consegui preparar o resumo desse tópico agora. Tente de novo em instantes ou estude pelo seu material.',
@@ -85,21 +89,26 @@ export class TopicLessonsService {
   private generateOnce(
     topicId: string,
     params: { subjectName: string; topicName: string; level: TopicLevel | null },
+    /** Quem pediu a geração; a chamada compartilhada fica com o primeiro pedido. */
+    userId: string,
   ): Promise<string | null> {
     const running = this.inFlight.get(topicId);
     if (running) return running;
-    const generation = this.generate(params).finally(() => this.inFlight.delete(topicId));
+    const generation = this.generate(params, userId).finally(() => this.inFlight.delete(topicId));
     this.inFlight.set(topicId, generation);
     return generation;
   }
 
-  private async generate(params: {
-    subjectName: string;
-    topicName: string;
-    level: TopicLevel | null;
-  }): Promise<string | null> {
+  private async generate(
+    params: {
+      subjectName: string;
+      topicName: string;
+      level: TopicLevel | null;
+    },
+    userId: string,
+  ): Promise<string | null> {
     try {
-      const raw = await withAiUsage({ feature: 'TOPIC_LESSON' }, () => this.ai.generateText({
+      const raw = await withAiOperation({ feature: 'TOPIC_LESSON', userId }, () => this.ai.generateText({
         system: LESSON_SYSTEM_PROMPT,
         prompt: lessonUserPrompt(params),
         maxTokens: LESSON_MAX_TOKENS,

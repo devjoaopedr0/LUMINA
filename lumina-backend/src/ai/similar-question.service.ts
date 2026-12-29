@@ -1,5 +1,5 @@
 import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { withAiUsage } from './ai-usage';
+import { withAiOperation } from './ai-usage';
 import { QuestionResponseDto } from '../questions/dto/question-response.dto';
 import { QuestionsService } from '../questions/questions.service';
 import { AiService } from './ai.service';
@@ -30,7 +30,7 @@ export class SimilarQuestionService {
 
     let result: Awaited<ReturnType<AiService['generateStructured']>>;
     try {
-      result = await withAiUsage({ feature: 'SIMILAR_QUESTION', userId }, () => this.aiService.generateStructured({
+      result = await withAiOperation({ feature: 'SIMILAR_QUESTION', userId }, () => this.aiService.generateStructured({
         system: SIMILAR_QUESTION_SYSTEM,
         prompt: buildSimilarQuestionPrompt(source),
         maxTokens: 2500,

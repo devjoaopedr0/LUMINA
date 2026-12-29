@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, Optional, UnprocessableEntityException } from '@nestjs/common';
-import { withAiUsage } from '../ai/ai-usage';
+import { withAiOperation } from '../ai/ai-usage';
 import { AnswerKeyOrigin, AnswerKeyStatus, Prisma } from '@prisma/client';
 import { AiService } from '../ai/ai.service';
 import { SharedLimitsService } from '../common/shared-limits.service';
@@ -365,7 +365,7 @@ export class AnswerKeysService {
       const ai = this.ai;
       const question = item.question;
       if (!limitReached && question) try {
-        const result = await withAiUsage({ feature: 'ANSWER_KEY', userId: viewer.id }, () => ai.generateStructured({
+        const result = await withAiOperation({ feature: 'ANSWER_KEY', userId: viewer.id }, () => ai.generateStructured({
           system: EXPLANATION_SYSTEM_PROMPT,
           prompt: explanationPrompt({
             stem: question.stem,
@@ -699,7 +699,7 @@ export class AnswerKeysService {
       }
       const ai = this.ai;
       try {
-        const result = await withAiUsage({ feature: 'ANSWER_KEY', userId: viewer.id }, () => ai.generateStructured({
+        const result = await withAiOperation({ feature: 'ANSWER_KEY', userId: viewer.id }, () => ai.generateStructured({
           system: SUGGESTION_SYSTEM_PROMPT,
           prompt: suggestionPrompt({ stem: question.stem, subject: question.subject, area, alternatives: alternatives.map((a) => ({ position: a.position, text: a.text })) }),
           // O prompt v2 resolve antes de escolher: precisa de mais espaço.

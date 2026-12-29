@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { withAiUsage } from '../ai/ai-usage';
+import { withAiOperation } from '../ai/ai-usage';
 import { Prisma, PrismaClient, QuestionDifficulty, ErrorReason } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from '../questions/question-access.service';
@@ -94,7 +94,7 @@ export class QuestionScanService {
     if (!upload) return null;
 
     try {
-      const result = await withAiUsage({ feature: 'QUESTION_SCAN', userId: upload.userId }, () => this.readQuestion(upload.fileUrl));
+      const result = await withAiOperation({ feature: 'QUESTION_SCAN', userId: upload.userId }, () => this.readQuestion(upload.fileUrl));
       const processing = await this.prisma.questionScanProcessing.create({
         data: {
           uploadId: upload.id,
