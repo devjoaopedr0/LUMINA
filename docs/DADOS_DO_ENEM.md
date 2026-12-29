@@ -1,10 +1,10 @@
 # Como foi no ENEM: dados do Inep por questão
 
-> 29/12/2026. ENEM 2016 a 2025: 3.022 questões. Sem migration.
+> 29/12/2026. ENEM 2015 a 2025: 3.392 questões. Sem migration.
 
 ## O que o aluno vê
 
-Depois de responder uma questão do ENEM (2016 a 2025), em qualquer tela que use o cartão
+Depois de responder uma questão do ENEM (2015 a 2025), em qualquer tela que use o cartão
 de resolução, aparece o quadro **Como foi no ENEM** com o ano: quanto cada alternativa
 foi marcada, o erro mais comum, o acerto por faixa de nota da área e uma frase
 que compara com a resposta dele. Antes da resposta nada aparece, porque a
@@ -31,6 +31,7 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 | Ano | Regular | Belém | PPL |
 | --- | --- | --- | --- |
+| 2015 | 185 | | 185 |
 | 2016 | 185 | | 184 (é a mesma prova da 2ª aplicação) |
 | 2017 | 185 | | 85 (só o 1º dia, sem o idioma) |
 | 2018 | 184 | | 85 (só o 1º dia, sem o idioma) |
@@ -60,6 +61,10 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
   nova. O script parte da menor posição de cada área. Os nomes dos arquivos do zip vêm em minúsculas.
 - **2016, 2ª aplicação:** as provas da 2ª aplicação e da PPL têm os mesmos itens nas mesmas posições.
   No banco há uma só edição, a PPL, e os números juntam os participantes das duas.
+- **Até 2015, a posição vai de 1 a 180**, já na ordem da prova, e o idioma vem em `TP_LINGUA`.
+- **2015, PPL:** a prova publicada pelo Inep é o caderno 9 (Branco) no 1º dia e o 13 (Cinza) no 2º, então
+  o lugar da questão segue esses cadernos, não o azul. O arquivo de itens não traz a habilidade da PPL.
+- **2015:** duas pessoas têm 45 respostas em Linguagens, em vez de 50. O script descarta e informa.
 - Até 2021, Linguagens vem com 50 respostas: inglês, espanhol e o resto, com
   `99999` no idioma não escolhido. O script para se aparecer outro tamanho.
 - Questão anulada é `X` no arquivo de itens e às vezes uma letra no de respostas.

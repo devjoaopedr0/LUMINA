@@ -11,7 +11,8 @@ src/questions/enem-skills/official-skills-<ano>.json (segundos; inclui a PPL).
 - Lê direto do zip, em blocos. O arquivo de respostas pode usar Deflate64,
   que o Python não abre: precisa do `unzip` no PATH (vem com o Git para Windows).
 - Só saem totais. Nenhuma linha de participante é gravada.
-- O número da questão é o do caderno azul, o mesmo do nosso acervo.
+- O número da questão é o do caderno azul, o mesmo do nosso acervo
+  (na PPL até 2015, o branco no 1º dia e o cinza no 2º).
 """
 import csv
 import io
@@ -43,6 +44,8 @@ BANDS = [500, 600, 700]
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {
+    # A PPL não teve caderno azul: valem o branco (1º dia) e o cinza (2º). São os itens da 2ª aplicação (271, 275, 279 e 283).
+    2015: {'REGULAR': {'LC': 241, 'CH': 231, 'CN': 235, 'MT': 245}, 'PPL': {'LC': 249, 'CH': 248, 'CN': 247, 'MT': 250}},
     # Em 2016 a PPL usou a prova da 2ª aplicação: as mesmas questões, com outros códigos (356, 351, 361 e 366).
     2016: {'REGULAR': {'LC': 299, 'CH': 295, 'CN': 291, 'MT': 303}, 'PPL': {'LC': 341, 'CH': 336, 'CN': 331, 'MT': 346}},
     2017: {'REGULAR': {'LC': 399, 'CH': 395, 'CN': 391, 'MT': 403}, 'PPL': {'LC': 439, 'CH': 435, 'CN': 433, 'MT': 445}},
@@ -166,12 +169,16 @@ def main(path, year):
 
     columns = ['TP_LINGUA'] + [f'{name}_{area}' for area in AREAS for name in ('TP_PRESENCA', 'CO_PROVA', 'NU_NOTA', 'TX_RESPOSTAS', 'TX_GABARITO')]
     text = {f'{name}_{area}': str for area in AREAS for name in ('TX_RESPOSTAS', 'TX_GABARITO')}
-    counts, unknown, rows = {}, {}, 0
+    counts, unknown, rows, malformed = {}, {}, 0, 0
     stream = subprocess.Popen(['unzip', '-p', path, member(archive, year, 'RESULTADOS', 'MICRODADOS_ENEM')], stdout=subprocess.PIPE)
     for chunk in pd.read_csv(stream.stdout, sep=';', encoding='latin-1', usecols=columns, dtype=text, chunksize=200_000):
         rows += len(chunk)
         for area in AREAS:
             present = chunk[(chunk[f'TP_PRESENCA_{area}'] == 1) & chunk[f'TX_RESPOSTAS_{area}'].notna() & chunk[f'NU_NOTA_{area}'].notna()]
+            # Em 2015, 2 pessoas em 5,7 milhões vieram com 45 respostas de Linguagens, e não 50: não dá para saber a questão de cada letra.
+            size = present[f'TX_RESPOSTAS_{area}'].str.len()
+            malformed += int((size != size.max()).sum())
+            present = present[size == size.max()]
             # O código do caderno nem sempre bate entre os dois arquivos (Belém 2025); o gabarito inteiro, sim.
             for (code, key), group in present.groupby([f'CO_PROVA_{area}', f'TX_GABARITO_{area}']):
                 booklet = find_booklet(booklets, by_key, area, int(code), key)
@@ -216,7 +223,9 @@ def main(path, year):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write('{"year":%d,"items":[\n%s\n]}\n' % (year, ',\n'.join(json.dumps(i, separators=(',', ':')) for i in result['items'])))
-    print(rows, 'linhas;', len(result['items']), 'questões; sem caderno conhecido:', unknown, '; pouca gente:', len(few), few[:3])
+    print(rows, 'linhas;', len(result['items']), 'questões; sem caderno conhecido:', unknown, '; pouca gente:', len(few), few[:3], '; fora do formato:', malformed)
+    if malformed > 100:
+        sys.exit('Muitas respostas fora do formato: confira antes de usar.')
 
 
 if __name__ == '__main__':

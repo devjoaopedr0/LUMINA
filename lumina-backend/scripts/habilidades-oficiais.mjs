@@ -6,8 +6,8 @@
  *   node scripts/habilidades-oficiais.mjs 2025 --gravar 551         → backup e gravação
  *   node scripts/habilidades-oficiais.mjs 2025 --desfazer <backup>  → volta ao que era
  *
- * - Só questão publicada, achada pelo lugar dela no caderno azul e com o mesmo
- *   gabarito do Inep. Classificação manual (professor ou gestão) nunca muda.
+ * - Só questão publicada, achada pelo lugar dela no caderno azul (na PPL até
+ *   2015, no branco e no cinza) e com o mesmo gabarito do Inep. Classificação manual (professor ou gestão) nunca muda.
  * - A gravação é uma transação só: se o total não for o informado, nada muda.
  */
 import 'dotenv/config';
@@ -57,7 +57,7 @@ try {
          JOIN exams e ON e.id = p.exam_id
          JOIN exam_paper_questions l ON l.paper_id = p.id
          JOIN questions q ON q.id = l.question_id
-        WHERE e.name ILIKE 'enem%' AND p.year = $1 AND p.edition ILIKE '%azul%' AND q.status = 'PUBLISHED'
+        WHERE e.name ILIKE 'enem%' AND p.year = $1 AND (p.edition ILIKE '%azul%' OR (p.year <= 2015 AND p.edition ~* '^PPL.*(branco|cinza)')) AND q.status = 'PUBLISHED'
         ORDER BY p.edition, l.number`,
       [Number(year)],
     );
