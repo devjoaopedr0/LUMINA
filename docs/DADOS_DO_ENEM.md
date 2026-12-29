@@ -1,10 +1,10 @@
 # Como foi no ENEM: dados do Inep por questão
 
-> 28/12/2026. ENEM 2018 a 2025: 2.383 questões. Sem migration.
+> 29/12/2026. ENEM 2017 a 2025: 2.653 questões. Sem migration.
 
 ## O que o aluno vê
 
-Depois de responder uma questão do ENEM (2018 a 2025), em qualquer tela que use o cartão
+Depois de responder uma questão do ENEM (2017 a 2025), em qualquer tela que use o cartão
 de resolução, aparece o quadro **Como foi no ENEM** com o ano: quanto cada alternativa
 foi marcada, o erro mais comum, o acerto por faixa de nota da área e uma frase
 que compara com a resposta dele. Antes da resposta nada aparece, porque a
@@ -31,6 +31,7 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 | Ano | Regular | Belém | PPL |
 | --- | --- | --- | --- |
+| 2017 | 185 | | 85 (só o 1º dia, sem o idioma) |
 | 2018 | 184 | | 85 (só o 1º dia, sem o idioma) |
 | 2019 | 185 | | sem respostas no arquivo |
 | 2020 | 183 | | 184 |
@@ -42,7 +43,7 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 ## O que ficou de fora
 
-- **Questão com menos de 1.000 participantes**, como a PPL de 2025 e metade das de 2018 e 2022.
+- **Questão com menos de 1.000 participantes**, como a PPL de 2025 e metade das de 2017, 2018 e 2022.
 - **Questões anuladas** pelo Inep.
 - **ENEM digital de 2020 e 2021:** é outra prova, que não está no nosso banco.
 - **Ano novo:** é preciso baixar o zip e incluir os códigos do caderno azul em
@@ -50,7 +51,10 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 ## Cuidados com o formato
 
-- Em 2020 e 2021, Linguagens vem com 50 respostas: inglês, espanhol e o resto, com
+- **Até 2017, a posição recomeça em cada área** no arquivo de itens, e Linguagens vai até 50
+  (inglês, espanhol e o resto). O script reconhece e converte. Até 2016 a ordem das áreas
+  na prova também é outra (`first_numbers`); isso ainda não foi testado com arquivo real.
+- Até 2021, Linguagens vem com 50 respostas: inglês, espanhol e o resto, com
   `99999` no idioma não escolhido. O script para se aparecer outro tamanho.
 - Questão anulada é `X` no arquivo de itens e às vezes uma letra no de respostas.
 - Cadernos adaptados podem ter o mesmo gabarito do azul e uma ou outra questão
