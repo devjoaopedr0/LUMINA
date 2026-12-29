@@ -205,10 +205,12 @@ export interface ModelPrice {
 }
 
 /**
- * Preços conhecidos (US$/milhão), conferidos em 28/12/2026 em páginas de
- * provedores/agregadores de preço. Sobrescreva com AI_MODEL_PRICES quando o
- * provedor mudar a tabela (o custo de cada chamada fica gravado com o preço
- * vigente naquele momento).
+ * Preços conhecidos (US$/milhão), conferidos em 29/12/2026 nas páginas
+ * oficiais do Google (aistudio.google.com/docs/pricing) e do Groq
+ * (console.groq.com/docs/models). O Google não lista mais gemini-3.5-flash e
+ * gemini-3.7-flash: os valores deles vêm de agregadores. Sobrescreva com
+ * AI_MODEL_PRICES quando o provedor mudar a tabela (o custo de cada chamada
+ * fica gravado com o preço vigente naquele momento).
  *
  * Modelos que não estão aqui e não terminam em `:free` ficam sem custo
  * (null) e aparecem no relatório como "sem preço" — nunca como zero.
@@ -219,11 +221,11 @@ export const DEFAULT_MODEL_PRICES: Record<string, ModelPrice> = {
   'gemini-3.5-flash': { input: 1.5, output: 9, cachedInput: 0.15 },
   'gemini-3.6-flash': { input: 0.75, output: 3.75, cachedInput: 0.075 },
   'gemini-3.7-flash': { input: 0.75, output: 3.75, cachedInput: 0.075 },
-  // Gemini 3.8 Flash: preço de lançamento em 12/2026; dobra em 01/01/2027 (1.50/7.50/0.15).
   'gemini-3.8-flash': { input: 0.75, output: 3.75, cachedInput: 0.075 },
   'gemini-3.1-flash-lite': { input: 0.25, output: 1.5, cachedInput: 0.025 },
-  // Groq (tabela de 12/2026).
+  // Groq.
   'openai/gpt-oss-120b': { input: 0.33, output: 0.71, cachedInput: 0.17 },
+  'openai/gpt-oss-20b': { input: 0.17, output: 0.36, cachedInput: 0.09 },
   // Fallbacks de código (OpenAI e Anthropic).
   'gpt-4o-mini': { input: 0.15, output: 0.6, cachedInput: 0.075 },
   'claude-3-haiku-20240307': { input: 0.25, output: 1.25, cachedInput: 0.03 },
@@ -231,9 +233,25 @@ export const DEFAULT_MODEL_PRICES: Record<string, ModelPrice> = {
   'openrouter/free': { input: 0, output: 0 },
 };
 
+/**
+ * Mudanças já anunciadas, aplicadas sozinhas na data. O Google cobra o preço
+ * promocional "até 31/12/2026" (contado no fuso do Pacífico).
+ */
+const SCHEDULED_MODEL_PRICES: { from: Date; prices: Record<string, ModelPrice> }[] = [
+  {
+    from: new Date('2027-01-01T00:00:00-08:00'),
+    prices: {
+      'gemini-3.6-flash': { input: 1.5, output: 7.5, cachedInput: 0.15 },
+      'gemini-3.7-flash': { input: 1.5, output: 7.5, cachedInput: 0.15 },
+      'gemini-3.8-flash': { input: 1.5, output: 7.5, cachedInput: 0.15 },
+    },
+  },
+];
+
 /** AI_MODEL_PRICES = "gemini-3.5-flash-lite=0.30/2.50/0.03;gpt-4o-mini=0.15/0.60". */
-export function parseModelPrices(raw: string | undefined): Record<string, ModelPrice> {
+export function parseModelPrices(raw: string | undefined, now = new Date()): Record<string, ModelPrice> {
   const prices: Record<string, ModelPrice> = { ...DEFAULT_MODEL_PRICES };
+  for (const change of SCHEDULED_MODEL_PRICES) if (now >= change.from) Object.assign(prices, change.prices);
   for (const entry of (raw ?? '').split(/[;\n]/)) {
     const [name, values] = entry.split('=').map((part) => part?.trim());
     if (!name || !values) continue;

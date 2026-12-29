@@ -13,7 +13,6 @@ import {
   type AiUsageCategory,
   type AiUsageContext,
   type AiUsageStatus,
-  type ModelPrice,
   type TokenUsage,
 } from './ai-usage';
 import { ConfigService } from '@nestjs/config';
@@ -126,7 +125,6 @@ export class AiService {
   /** Instantes das chamadas do último minuto, por provedor:modelo. */
   private readonly recentCalls = new Map<string, number[]>();
   /** Tabela de preços lida uma vez (AI_MODEL_PRICES só muda num novo deploy). */
-  private prices?: Record<string, ModelPrice>;
   /** Categoria do usuário por um tempo curto (o tipo de conta quase não muda). */
   private readonly categoryCache = new Map<string, { category: AiUsageCategory; expiresAt: number }>();
   /** Gravações de uso ainda em andamento (fire-and-forget). */
@@ -241,7 +239,8 @@ export class AiService {
     if (!this.prisma || this.config.get<string>('AI_USAGE_LOG') === 'off') return;
     if (status !== 'ERROR' && !usage) return;
     const context = currentAiUsage();
-    this.prices ??= parseModelPrices(this.config.get<string>('AI_MODEL_PRICES'));
+    // Lida a cada chamada: há mudança de preço com data marcada.
+    const prices = parseModelPrices(this.config.get<string>('AI_MODEL_PRICES'));
     const tokens = usage ?? ZERO_TOKEN_USAGE;
     const base = {
       userId: context?.userId ?? null,
@@ -254,7 +253,7 @@ export class AiService {
       durationMs: Math.max(0, Math.round(Date.now() - startedAt)),
       // Tentativa sem tokens (falha) custa zero mesmo em modelo sem preço: não
       // é uso sem preço. Modelo sem preço com uso fica null e aparece no alerta.
-      costUsd: status === 'ERROR' ? 0 : callCostUsd(model, tokens, this.prices),
+      costUsd: status === 'ERROR' ? 0 : callCostUsd(model, tokens, prices),
       usdToBrl: usdToBrlRate(this.config.get<string>('AI_USD_BRL')),
     };
     const category = this.resolveCategory(context);

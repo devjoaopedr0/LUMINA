@@ -95,6 +95,7 @@ describe('preços', () => {
       'gemini-3.8-flash',
       'gemini-3.1-flash-lite',
       'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
       'gpt-4o-mini',
       'claude-3-haiku-20240307',
     ]) {
@@ -103,6 +104,17 @@ describe('preços', () => {
       expect(price!.input, model).toBeGreaterThanOrEqual(0);
       expect(price!.output, model).toBeGreaterThan(0);
     }
+  });
+
+  it('troca o preço do Gemini 3.6 a 3.8 Flash na data anunciada, sem passar por cima de AI_MODEL_PRICES', () => {
+    const before = new Date('2027-01-01T07:59:59Z');
+    const after = new Date('2027-01-01T08:00:00Z');
+    for (const model of ['gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash']) {
+      expect(parseModelPrices(undefined, before)[model]).toEqual({ input: 0.75, output: 3.75, cachedInput: 0.075 });
+      expect(parseModelPrices(undefined, after)[model]).toEqual({ input: 1.5, output: 7.5, cachedInput: 0.15 });
+    }
+    expect(parseModelPrices('gemini-3.8-flash=2/3', after)['gemini-3.8-flash']).toEqual({ input: 2, output: 3 });
+    expect(parseModelPrices(undefined, after)['gemini-3.5-flash-lite'].output).toBe(2.5);
   });
 
   it('a entrada em cache sai pelo preço de cache', () => {
