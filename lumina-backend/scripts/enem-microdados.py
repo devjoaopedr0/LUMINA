@@ -24,7 +24,18 @@ import zipfile
 import numpy as np
 import pandas as pd
 
-BASE = {'LC': 1, 'CH': 46, 'CN': 91, 'MT': 136}
+AREAS = ('LC', 'CH', 'CN', 'MT')
+
+
+def first_numbers(year):
+    """O número da primeira questão de cada área. A ordem mudou em 2010 e em 2017."""
+    if year >= 2017:
+        return {'LC': 1, 'CH': 46, 'CN': 91, 'MT': 136}
+    if year >= 2010:
+        return {'CH': 1, 'CN': 46, 'LC': 91, 'MT': 136}
+    return {'CN': 1, 'CH': 46, 'LC': 91, 'MT': 136}
+
+
 LETTERS = 'ABCDE'
 # Nota da área: até 499, 500 a 599, 600 a 699, 700 ou mais.
 BANDS = [500, 600, 700]
@@ -32,6 +43,7 @@ BANDS = [500, 600, 700]
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {
+    2017: {'REGULAR': {'LC': 399, 'CH': 395, 'CN': 391, 'MT': 403}, 'PPL': {'LC': 439, 'CH': 435, 'CN': 433, 'MT': 445}},
     2018: {'REGULAR': {'LC': 455, 'CH': 451, 'CN': 447, 'MT': 459}, 'PPL': {'LC': 495, 'CH': 491, 'CN': 489, 'MT': 501}},
     2019: {'REGULAR': {'LC': 511, 'CH': 507, 'CN': 503, 'MT': 515}, 'PPL': {'LC': 551, 'CH': 547, 'CN': 545, 'MT': 557}},
     2020: {'REGULAR': {'LC': 577, 'CH': 567, 'CN': 597, 'MT': 587}, 'PPL': {'LC': 617, 'CH': 647, 'CN': 637, 'MT': 667}},
@@ -60,14 +72,31 @@ def member(archive, year, *names):
     sys.exit(f'O zip não tem {" nem ".join(names)} de {year}.')
 
 
+def read_items(archive, year):
+    """Cada linha do arquivo de itens com a língua (ou None) e a posição na área, de 0 a 44."""
+    with archive.open(member(archive, year, 'ITENS_PROVA')) as raw:
+        rows = list(csv.DictReader(io.TextIOWrapper(raw, 'latin-1'), delimiter=';'))
+    # Até 2017 a posição recomeça em cada área, e Linguagens vai até 50: inglês, espanhol e o resto.
+    restarts = max(int(row['CO_POSICAO']) for row in rows) <= 50
+    first = first_numbers(year)
+    for row in rows:
+        area, position = row['SG_AREA'], int(row['CO_POSICAO'])
+        position -= 1 if restarts else first[area]
+        if restarts and area == 'LC' and position >= 5:
+            position -= 5
+            language = 1 if int(row['CO_POSICAO']) <= 10 else None
+        else:
+            language = int(float(row['TP_LINGUA'])) if area == 'LC' and position < 5 else None
+        if restarts and language is not None and row['TP_LINGUA'] and int(float(row['TP_LINGUA'])) != language:
+            sys.exit(f'Idioma fora do lugar esperado no caderno {row["CO_PROVA"]}: formato desconhecido.')
+        yield row, area, language, position
+
+
 def load_booklets(archive, year):
     """(área, caderno) -> {(língua ou None, posição 0..44): (item, gabarito)} e o gabarito inteiro."""
     booklets = {}
-    with archive.open(member(archive, year, 'ITENS_PROVA')) as raw:
-        for row in csv.DictReader(io.TextIOWrapper(raw, 'latin-1'), delimiter=';'):
-            area, position = row['SG_AREA'], int(row['CO_POSICAO'])
-            language = int(float(row['TP_LINGUA'])) if area == 'LC' and position <= 5 else None
-            booklets.setdefault((area, int(row['CO_PROVA'])), {})[(language, position - BASE[area])] = (int(row['CO_ITEM']), row['TX_GABARITO'])
+    for row, area, language, position in read_items(archive, year):
+        booklets.setdefault((area, int(row['CO_PROVA'])), {})[(language, position)] = (int(row['CO_ITEM']), row['TX_GABARITO'])
     return booklets
 
 
@@ -92,7 +121,7 @@ def find_booklet(booklets, by_key, area, code, key):
 
 
 def answer_matrix(answers, language):
-    """Uma linha por pessoa, 45 respostas. Em 2020 e 2021 Linguagens vem com 50: inglês, espanhol e o resto, com 99999 no idioma não escolhido."""
+    """Uma linha por pessoa, 45 respostas. Até 2021 Linguagens vem com 50: inglês, espanhol e o resto, com 99999 no idioma não escolhido."""
     sizes = set(answers.str.len())
     if sizes == {50}:
         spanish = language.to_numpy() == 1
@@ -107,17 +136,15 @@ def answer_matrix(answers, language):
 
 def export_skills(path, year):
     archive = zipfile.ZipFile(path)
-    codes = {code: (application, area) for application, by_area in BLUE[year].items() for area, code in by_area.items()}
-    rows = []
-    with archive.open(member(archive, year, 'ITENS_PROVA')) as raw:
-        for row in csv.DictReader(io.TextIOWrapper(raw, 'latin-1'), delimiter=';'):
-            application, area = codes.get(int(row['CO_PROVA']), (None, None))
-            # Item anulado não tem gabarito nem habilidade que sirva.
-            if application is None or row['TX_GABARITO'] not in LETTERS or not row['CO_HABILIDADE']:
-                continue
-            number = int(row['CO_POSICAO'])
-            language = ('INGLES', 'ESPANHOL')[int(float(row['TP_LINGUA']))] if number <= 5 else None
-            rows.append({'application': application, 'number': number, 'language': language, 'key': row['TX_GABARITO'], 'skill': f"{area}-H{int(row['CO_HABILIDADE'])}"})
+    codes = {code: application for application, by_area in BLUE[year].items() for code in by_area.values()}
+    first, rows = first_numbers(year), []
+    for row, area, lang, position in read_items(archive, year):
+        application = codes.get(int(row['CO_PROVA']))
+        # Item anulado não tem gabarito nem habilidade que sirva.
+        if application is None or row['TX_GABARITO'] not in LETTERS or not row['CO_HABILIDADE']:
+            continue
+        language = {None: None, 0: 'INGLES', 1: 'ESPANHOL'}[lang]
+        rows.append({'application': application, 'number': position + first[area], 'language': language, 'key': row['TX_GABARITO'], 'skill': f"{area}-H{int(row['CO_HABILIDADE'])}"})
     rows.sort(key=lambda r: (r['application'], r['number'], r['language'] or ''))
     out = os.path.join(os.path.dirname(__file__), '..', 'src', 'questions', 'enem-skills', f'official-skills-{year}.json')
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
@@ -126,7 +153,7 @@ def export_skills(path, year):
 
 
 def main(path, year):
-    archive = zipfile.ZipFile(path)
+    archive, first = zipfile.ZipFile(path), first_numbers(year)
     booklets = load_booklets(archive, year)
     # Com gabaritos iguais, vale o caderno que vamos publicar.
     published = {(area, code) for codes in BLUE[year].values() for area, code in codes.items()}
@@ -134,13 +161,13 @@ def main(path, year):
     # Só os itens dos cadernos que vamos publicar.
     wanted = {item for codes in BLUE[year].values() for area, code in codes.items() for item, _ in booklets[(area, code)].values()}
 
-    columns = ['TP_LINGUA'] + [f'{name}_{area}' for area in BASE for name in ('TP_PRESENCA', 'CO_PROVA', 'NU_NOTA', 'TX_RESPOSTAS', 'TX_GABARITO')]
-    text = {f'{name}_{area}': str for area in BASE for name in ('TX_RESPOSTAS', 'TX_GABARITO')}
+    columns = ['TP_LINGUA'] + [f'{name}_{area}' for area in AREAS for name in ('TP_PRESENCA', 'CO_PROVA', 'NU_NOTA', 'TX_RESPOSTAS', 'TX_GABARITO')]
+    text = {f'{name}_{area}': str for area in AREAS for name in ('TX_RESPOSTAS', 'TX_GABARITO')}
     counts, unknown, rows = {}, {}, 0
     stream = subprocess.Popen(['unzip', '-p', path, member(archive, year, 'RESULTADOS', 'MICRODADOS_ENEM')], stdout=subprocess.PIPE)
     for chunk in pd.read_csv(stream.stdout, sep=';', encoding='latin-1', usecols=columns, dtype=text, chunksize=200_000):
         rows += len(chunk)
-        for area in BASE:
+        for area in AREAS:
             present = chunk[(chunk[f'TP_PRESENCA_{area}'] == 1) & chunk[f'TX_RESPOSTAS_{area}'].notna() & chunk[f'NU_NOTA_{area}'].notna()]
             # O código do caderno nem sempre bate entre os dois arquivos (Belém 2025); o gabarito inteiro, sim.
             for (code, key), group in present.groupby([f'CO_PROVA_{area}', f'TX_GABARITO_{area}']):
@@ -168,14 +195,14 @@ def main(path, year):
                 if key not in LETTERS:
                     continue
                 if table is None or table.sum() < MIN_PARTICIPANTS:
-                    few.append((application, position + BASE[area], 0 if table is None else int(table.sum())))
+                    few.append((application, position + first[area], 0 if table is None else int(table.sum())))
                     continue
                 if table[:, 7].sum():
-                    sys.exit(f'Resposta com caractere desconhecido na questão {position + BASE[area]}.')
+                    sys.exit(f'Resposta com caractere desconhecido na questão {position + first[area]}.')
                 total, right = table.sum(), LETTERS.index(key)
                 result['items'].append({
                     'application': application,
-                    'number': position + BASE[area],
+                    'number': position + first[area],
                     'language': {None: None, 0: 'INGLES', 1: 'ESPANHOL'}[lang],
                     'key': key,
                     'participants': int(total),
