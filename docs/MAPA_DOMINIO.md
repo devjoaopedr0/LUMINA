@@ -64,6 +64,31 @@ caderno de erros; o mapa não recalcula nem sobrescreve nada.
 | 50–74 | 3 | Lima |
 | 75–100 | 4 | Verde |
 
+## O que mais cai (28/12/2026)
+
+A visão "O que mais cai" (`/app/dominio?visao=o-que-cai`) conta as questões
+publicadas de uma prova por assunto e mostra, ao lado, o domínio do aluno.
+
+- **API:** `GET /topic-incidence?exam=ENEM` (com login). Conta só questão
+  publicada, sem subitem e com assunto cadastrado. Sem migration.
+- **Grupos:** "Cai muito" são os assuntos que juntos somam metade das questões;
+  "Cai às vezes", os que completam 80%; o resto é "Cai pouco". Assuntos com a
+  mesma quantidade ficam no mesmo grupo.
+- **Comece por aqui:** quantidade de questões × quanto falta dominar
+  (`1 − masteryScore/100`). Assunto dominado sai; nunca praticado conta inteiro.
+- **Limites:** é o que já caiu, no recorte de anos do nosso banco, com todas as
+  aplicações de cada ano (regular, PPL etc.). Ano com mais aplicações pesa mais.
+  O cronograma não usa esta conta: ele tem a própria, com o banco inteiro.
+
+## Quanto custou cada erro (28/12/2026)
+
+No resultado do simulado, cada questão errada ou em branco mostra quantos pontos
+a área teria a mais se só ela estivesse certa (`missCosts`, em
+`src/schedules/enem-tri.ts`). Usa o mesmo modelo da nota estilo TRI, então tem os
+mesmos limites: a dificuldade é a cadastrada, ajustada pelo acerto dos alunos, e
+não a calibração oficial. Os valores não se somam, e área com menos de 10
+questões fica fora.
+
 ## Limites conhecidos
 
 - **Habilidade do ENEM (entregue em 14/11/2026):** a visão "Por habilidade do

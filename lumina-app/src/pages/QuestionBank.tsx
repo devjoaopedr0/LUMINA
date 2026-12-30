@@ -824,6 +824,8 @@ export function QuestionBank() {
   const [searchParams] = useSearchParams();
   const linkedSubjectId = searchParams.get("subjectId") ?? "";
   const linkedTopicId = searchParams.get("topicId") ?? "";
+  // "O que mais cai" abre o assunto só na prova escolhida (&exam=ENEM).
+  const linkedExam = searchParams.get("exam")?.trim() ?? "";
   // Vindo de uma prova anterior (?questionId=…): a questão abre no topo.
   const linkedQuestionId = searchParams.get("questionId") ?? "";
   const [linkedQuestion, setLinkedQuestion] = useState<Question | null>(null);
@@ -865,11 +867,11 @@ export function QuestionBank() {
   useEffect(() => {
     if (!coverageLoaded || trackApplied) return;
     setTrackApplied(true);
-    const exams = fromLink ? [] : trackBankExams(user?.studyTracks, coverage);
+    const exams = linkedExam ? [linkedExam] : fromLink ? [] : trackBankExams(user?.studyTracks, coverage);
     if (!exams.length) return;
     setFilters((f) => ({ ...f, exams }));
     setDraft((d) => ({ ...d, examNames: exams }));
-  }, [coverageLoaded, trackApplied, fromLink, user?.studyTracks, coverage]);
+  }, [coverageLoaded, trackApplied, linkedExam, fromLink, user?.studyTracks, coverage]);
   // Filtro de exame: só provas com questões publicadas (com a quantidade).
   // Sem os dados, cai no catálogo inteiro.
   const examFilterOptions = coverage
