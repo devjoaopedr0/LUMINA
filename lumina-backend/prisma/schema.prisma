@@ -27,6 +27,7 @@ model User {
   sessionVersion             Int                         @default(0) @map("session_version")
   authSessions               AuthSession[]
   emailPreference            EmailPreference?
+  preference                 UserPreference?
   emailMessages              EmailMessage[]
   pendingUploads             PendingUpload[]
   classMemberships           ClassMember[]
@@ -3363,6 +3364,18 @@ model EmailPreference {
   user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("email_preferences")
+}
+
+/// "Minha LUMINA": aparência, menu, painel e personagem. Fica fora de User para
+/// que nada da conta dependa desta tabela. As opções válidas estão em
+/// users/preferences.ts; opção nova não precisa de migration.
+model UserPreference {
+  userId    String   @id @map("user_id") @db.Uuid
+  data      Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
 }
 
 /// Fila e histórico de envios. Não guarda endereço nem conteúdo: a mensagem é

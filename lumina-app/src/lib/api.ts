@@ -518,6 +518,15 @@ export function apiUpdateEmailPreferences(
   return request("/email/preferences", { method: "PATCH", headers: authHeaders(accessToken), body: JSON.stringify(changes) });
 }
 
+/** Minha LUMINA: vem só o que a pessoa escolheu; readPreferences completa. */
+export function apiGetPreferences(accessToken: string): Promise<Record<string, unknown>> {
+  return request("/users/me/preferences", { headers: authHeaders(accessToken) });
+}
+
+export function apiUpdatePreferences(accessToken: string, changes: object): Promise<Record<string, unknown>> {
+  return request("/users/me/preferences", { method: "PATCH", headers: authHeaders(accessToken), body: JSON.stringify(changes) });
+}
+
 /** Descadastro pelo link do e-mail (sem login). */
 export function apiUnsubscribe(token: string, all: boolean): Promise<{ unsubscribed: string[] }> {
   return request("/email/unsubscribe", { method: "POST", body: JSON.stringify({ token, all }) });
