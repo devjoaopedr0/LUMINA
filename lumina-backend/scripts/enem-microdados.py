@@ -44,6 +44,7 @@ BANDS = [500, 600, 700]
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {
+    2013: {'REGULAR': {'LC': 177, 'CH': 167, 'CN': 171, 'MT': 181}, 'PPL': {'LC': 185, 'CH': 184, 'CN': 183, 'MT': 186}},
     # 2014 teve três aplicações. A PPL e a 3ª não tiveram caderno azul: valem o branco e o cinza.
     2014: {
         'REGULAR': {'LC': 205, 'CH': 195, 'CN': 199, 'MT': 209},
@@ -70,7 +71,7 @@ BLUE = {
 }
 
 # Anos em que Linguagens vem de dois jeitos: com 45 respostas (idioma escolhido e o resto) na maioria das aplicações e com 50 na PPL.
-MIXED_SIZES = {2014}
+MIXED_SIZES = {2013, 2014}
 
 LUT = np.full(256, 7, np.uint8)  # A-E = 0..4, em branco = 5, dupla marcação = 6
 for i, char in enumerate('ABCDE.*'):
@@ -190,6 +191,8 @@ def main(path, year):
             # Em 2015, 2 pessoas em 5,7 milhões vieram com 45 respostas de Linguagens, e não 50: não dá para saber a questão de cada letra.
             size = present[f'TX_RESPOSTAS_{area}'].str.len()
             expected = size.isin([45, 50]) if area == 'LC' and year in MIXED_SIZES else size == size.max()
+            # Em 2013, 1 resposta de Humanas em 5,2 milhões traz "9". As de 50 letras têm 99999 no idioma não escolhido, conferido em answer_matrix.
+            expected &= present[f'TX_RESPOSTAS_{area}'].str.fullmatch('[A-E.*]+') | (size == 50)
             malformed += int((~expected).sum())
             present = present[expected]
             # O código do caderno nem sempre bate entre os dois arquivos (Belém 2025); o gabarito inteiro, sim.
