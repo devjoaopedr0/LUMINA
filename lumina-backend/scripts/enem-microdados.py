@@ -44,6 +44,7 @@ BANDS = [500, 600, 700]
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {
+    2012: {'REGULAR': {'LC': 147, 'CH': 137, 'CN': 141, 'MT': 151}, 'PPL': {'LC': 155, 'CH': 154, 'CN': 153, 'MT': 156}},
     2013: {'REGULAR': {'LC': 177, 'CH': 167, 'CN': 171, 'MT': 181}, 'PPL': {'LC': 185, 'CH': 184, 'CN': 183, 'MT': 186}},
     # 2014 teve três aplicações. A PPL e a 3ª não tiveram caderno azul: valem o branco e o cinza.
     2014: {
@@ -71,7 +72,7 @@ BLUE = {
 }
 
 # Anos em que Linguagens vem de dois jeitos: com 45 respostas (idioma escolhido e o resto) na maioria das aplicações e com 50 na PPL.
-MIXED_SIZES = {2013, 2014}
+MIXED_SIZES = {2012, 2013, 2014}
 
 LUT = np.full(256, 7, np.uint8)  # A-E = 0..4, em branco = 5, dupla marcação = 6
 for i, char in enumerate('ABCDE.*'):
