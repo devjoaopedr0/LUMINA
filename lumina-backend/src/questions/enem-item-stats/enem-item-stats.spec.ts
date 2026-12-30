@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import data2011 from './data-2011.json';
 import data2012 from './data-2012.json';
 import data2013 from './data-2013.json';
 import data2014 from './data-2014.json';
@@ -15,7 +16,7 @@ import data2024 from './data-2024.json';
 import data2025 from './data-2025.json';
 import { findEnemItemStats } from './enem-item-stats';
 
-const FILES = [data2012, data2013, data2014, data2015, data2016, data2017, data2018, data2019, data2020, data2021, data2022, data2023, data2024, data2025];
+const FILES = [data2011, data2012, data2013, data2014, data2015, data2016, data2017, data2018, data2019, data2020, data2021, data2022, data2023, data2024, data2025];
 const regular = '1º dia · Caderno 1 · Azul';
 const EDITION: Record<string, string> = { REGULAR: regular, BELEM: `Belém · ${regular}`, PPL: `PPL · ${regular}` };
 
@@ -70,6 +71,6 @@ describe('dados do ENEM por questão', () => {
       }
     }
     // 185 menos as anuladas de cada ano.
-    expect(regularCount).toEqual({ 2012: 185, 2013: 185, 2014: 185, 2015: 185, 2016: 185, 2017: 185, 2018: 184, 2019: 185, 2020: 183, 2021: 184, 2022: 184, 2023: 184, 2024: 184, 2025: 182 });
+    expect(regularCount).toEqual({ 2011: 185, 2012: 185, 2013: 185, 2014: 185, 2015: 185, 2016: 185, 2017: 185, 2018: 184, 2019: 185, 2020: 183, 2021: 184, 2022: 184, 2023: 184, 2024: 184, 2025: 182 });
   });
 });

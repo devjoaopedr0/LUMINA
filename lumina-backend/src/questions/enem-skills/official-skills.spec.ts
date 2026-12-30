@@ -7,7 +7,7 @@ const load = (year: number) => (JSON.parse(readFileSync(`src/questions/enem-skil
 
 // Questões com habilidade por ano: 185 por aplicação, menos as anuladas.
 // De 2013 a 2015 o Inep só informou a habilidade dos itens da prova regular.
-const EXPECTED: Record<number, number> = { 2012: 370, 2013: 185, 2014: 185, 2015: 185, 2016: 369, 2017: 370, 2018: 369, 2019: 370, 2020: 367, 2021: 368, 2022: 369, 2023: 369, 2024: 369, 2025: 552 };
+const EXPECTED: Record<number, number> = { 2011: 370, 2012: 370, 2013: 185, 2014: 185, 2015: 185, 2016: 369, 2017: 370, 2018: 369, 2019: 370, 2020: 367, 2021: 368, 2022: 369, 2023: 369, 2024: 369, 2025: 552 };
 
 describe('habilidades oficiais do Inep', () => {
   it.each(Object.entries(EXPECTED))('%s: completo, sem repetição e com habilidade da área certa', (year, expected) => {
