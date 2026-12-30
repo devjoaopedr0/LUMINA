@@ -5,7 +5,7 @@ const FAQ_ITEMS = [
   {
     question: "A Lumina é gratuita?",
     answer:
-      "Para alunos, a Lumina é por assinatura: o Premium inclui cronograma, banco de questões, simulados ilimitados, 30 correções de redação por mês, 200 mensagens por dia para a LuminIA e flashcards gerados por IA, no plano anual em até 12x no cartão ou no mensal. Quer conhecer antes? Peça o teste grátis de 1 mês, sem cartão e sem cobrança no fim. Para escolas e cursinhos, o plano é sob consulta.",
+      "Para alunos, a Lumina é por assinatura: o Premium inclui cronograma, banco de questões, simulados ilimitados, 8 correções de redação por mês, 100 mensagens por dia para a LuminIA e flashcards gerados por IA, no plano anual em até 12x no cartão ou no mensal. Quer conhecer antes? Peça o teste grátis de 1 mês, sem cartão e sem cobrança no fim. Para escolas e cursinhos, o plano é sob consulta.",
   },
   {
     question: "Como funciona o scanner inteligente?",

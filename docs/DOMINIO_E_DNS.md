@@ -30,7 +30,7 @@ Não troque as URLs de produção antes de o novo endereço funcionar com HTTPS.
 
 | Endereço | Tipo sugerido | Uso |
 | --- | --- | --- |
-| `suporte@` | **Caixa principal** | Atendimento, respostas e e-mails de assinatura |
+| `suporte@` | **Caixa principal** | Remetente dos e-mails de assinatura. Desde 30/12/2026, o apoio e as respostas vão para `luminaeduapp.startup@gmail.com` (`EMAIL_REPLY_TO`) |
 | `notificacoes@` | Alias | Conta, segurança e estudos |
 | `contato@` | Alias | Contato e comunicados |
 | `parcerias@`, `institucional@` | Alias | Atendimento humano |

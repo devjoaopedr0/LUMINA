@@ -4,9 +4,9 @@ import { applyAsaasEvent, asaasReferenceOf, paidThrough, yearlyPaidThrough } fro
 import { AsaasClient, asaasConfigFromEnv } from './asaas.client';
 import { checkoutOffer, maxInstallmentsFromEnv, priceCentsFromEnv, webhookTokenMatches } from './billing.service';
 import { isValidCnpj, isValidCpf, isValidCpfCnpj } from './cpf-cnpj';
-import { bestAccess, grantsAccess } from './entitlements.service';
+import { bestAccess, EntitlementsService, grantsAccess } from './entitlements.service';
 import { addMonths, founderGrantEndsAt, founderPolicyFromEnv, isFounderEligible } from './founder-policy';
-import { dayPeriod, FREE_LIMITS, limitExceededMessage, periodResetsAt, snapshot } from './plan-limits';
+import { dayPeriod, FREE_LIMITS, limitExceededMessage, limitsFor, periodResetsAt, snapshot, STAFF_LIMITS } from './plan-limits';
 import { PlanLimitExceededException, PlanUsageService } from './plan-usage.service';
 
 const NOW = new Date('2026-11-11T15:00:00.000Z');
@@ -17,6 +17,24 @@ describe('limites do plano', () => {
     expect(FREE_LIMITS.SIMULATION).toEqual({ window: 'month', limit: 2 });
     expect(FREE_LIMITS.LUMINIA_MESSAGE).toEqual({ window: 'day', limit: 10 });
     expect(FREE_LIMITS.FLASHCARD_AI).toEqual({ window: 'month', limit: 0 });
+  });
+
+  it('Premium e institucional: 8 correções e 20 gerações de flashcards por mês, 100 mensagens por dia', () => {
+    for (const tier of [PlanTier.PREMIUM, PlanTier.INSTITUTIONAL]) {
+      expect(limitsFor(tier)).toEqual({
+        ESSAY_CORRECTION: { window: 'month', limit: 8 },
+        SIMULATION: { window: 'month', limit: null },
+        LUMINIA_MESSAGE: { window: 'day', limit: 100 },
+        FLASHCARD_AI: { window: 'month', limit: 20 },
+      });
+    }
+  });
+
+  it('conta de equipe tem tetos próprios, sem os limites do Premium', async () => {
+    const prisma = { user: { findUnique: vi.fn().mockResolvedValue({ accountType: 'TEACHER' }) } };
+    const entitlement = await new EntitlementsService(prisma as never).resolve('prof', NOW);
+    expect(entitlement).toMatchObject({ source: 'STAFF', limits: STAFF_LIMITS });
+    expect(STAFF_LIMITS.ESSAY_CORRECTION.limit).toBe(30);
   });
 
   it('usa o dia de Brasília e renova à meia-noite de Brasília', () => {

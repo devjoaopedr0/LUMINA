@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AccountType, PlanTier, Subscription, SubscriptionSource, SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
-import { limitsFor, PlanLimits } from './plan-limits';
+import { limitsFor, PlanLimits, STAFF_LIMITS } from './plan-limits';
 
 const STUDENT_TYPES: AccountType[] = [AccountType.STUDENT_INDEPENDENT, AccountType.STUDENT_INSTITUTION];
 
@@ -49,7 +49,7 @@ export class EntitlementsService {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { accountType: true } });
     const isStudent = !!user && STUDENT_TYPES.includes(user.accountType);
     if (user && !isStudent) {
-      return { tier: PlanTier.INSTITUTIONAL, source: 'STAFF', limits: limitsFor(PlanTier.INSTITUTIONAL), subscription: null, accessUntil: null, isStudent };
+      return { tier: PlanTier.INSTITUTIONAL, source: 'STAFF', limits: STAFF_LIMITS, subscription: null, accessUntil: null, isStudent };
     }
 
     const personal = bestAccess(

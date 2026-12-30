@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { APP_URL } from "@/lib/config";
 
 const STEPS = ["1. Sua conta", "2. Seu plano", "3. Suas escolhas"];
-const INCLUDED = ["Cronograma no seu ritmo", "Questões de provas anteriores", "30 correções de redação por mês", "200 mensagens por dia com a LuminIA"];
+const INCLUDED = ["Cronograma no seu ritmo", "Questões de provas anteriores", "8 correções de redação por mês", "100 mensagens por dia com a LuminIA"];
 
 export function Hero() {
   return (

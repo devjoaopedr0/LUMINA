@@ -6,16 +6,16 @@
 
 | Recurso | Gratuito | Premium (individual ou institucional) |
 | --- | --- | --- |
-| Correções de redação por IA | 2 por mês | 30 por mês |
+| Correções de redação por IA | 2 por mês | 8 por mês |
 | Simulados criados pelo aluno | 2 por mês | Ilimitados |
-| Mensagens para a LuminIA (chat e "criar questão parecida") | 10 por dia | 200 por dia |
-| Flashcards gerados por IA (texto ou PDF) | Não incluso | 60 gerações por mês |
+| Mensagens para a LuminIA (chat e "criar questão parecida") | 10 por dia | 100 por dia |
+| Flashcards gerados por IA (texto ou PDF) | Não incluso | 20 gerações por mês |
 | Caderno de Repertórios | Até 20 repertórios e 2 coleções | Ilimitado (ver [CADERNOS.md](CADERNOS.md)) |
 | Caderno de Fórmulas | Até 20 fórmulas e 2 coleções | Ilimitado |
 
 - Os períodos seguem o fuso de Brasília (o dia vira à meia-noite e o mês no dia 1º).
-- Os tetos do Premium existem só contra abuso e custo de IA.
-- Contas de equipe (professor, coordenação, direção, admin) não pagam e usam os tetos do Premium.
+- Limites do Premium definidos em 30/12/2026 (antes: 30 correções, 200 mensagens e 60 gerações de flashcards).
+- Contas de equipe (professor, coordenação, direção, admin) não pagam e têm tetos próprios (`STAFF_LIMITS`): 30 correções por mês, 200 mensagens por dia e 60 gerações de flashcards por mês.
 - Aluno de instituição com licença ativa usa o plano institucional.
 - Os valores ficam em `lumina-backend/src/plans/plan-limits.ts`; a tabela do app (`lumina-app/src/lib/plans.ts`) espelha esses números.
 

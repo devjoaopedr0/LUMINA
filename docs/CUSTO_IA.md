@@ -73,7 +73,7 @@ Calculada pelos limites de tokens do código, sem uso real suficiente para medir
 
 - **Gratuito típico:** cerca de R$ 0,70 por mês.
 - **Premium típico:** cerca de R$ 4 por mês.
-- **Premium no teto de 200 mensagens por dia:** cerca de R$ 110 por mês.
+- **Premium no teto de 200 mensagens por dia:** cerca de R$ 110 por mês. O teto caiu para 100 em 30/12/2026, o que reduz a parte das mensagens pela metade.
 
 Compare com o relatório depois de algumas semanas de uso.
 
