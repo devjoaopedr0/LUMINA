@@ -7,8 +7,9 @@ import { getAccessToken } from '@/lib/auth';
 import { BILLING_TYPE_LABEL, CYCLE_LABEL, formatDate, formatPrice, installmentText, maskCpfCnpj, type BillingCycle, type SubscriptionView } from '@/lib/plans';
 
 /**
- * Escolha do plano e criação da cobrança no Asaas (perfil e cadastro). O
- * pagamento em si acontece na página do Asaas, aberta pelo link da cobrança.
+ * Escolha do plano e criação da cobrança (perfil e cadastro). O pagamento em
+ * si acontece na página do provedor. No Mercado Pago, ele pede o CPF, a forma
+ * de pagamento e as parcelas lá, e devolve o aluno para a Lumina no fim.
  */
 export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe; onCreated: (subscription: SubscriptionView) => void | Promise<void>; stacked?: boolean }) {
   const [cpfCnpj, setCpfCnpj] = useState('');
@@ -19,12 +20,15 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
   const [error, setError] = useState('');
 
   const offer = me.checkout;
+  const mercadoPago = offer.provider === 'MERCADO_PAGO';
   // O anual é a oferta principal: vem selecionado quando está configurado.
   const selectedCycle: BillingCycle | null = cycle ?? offer.recommended ?? null;
   const maxInstallments = offer.yearly?.maxInstallments ?? 12;
   const selectedInstallments = installments ?? maxInstallments;
   const priceLabel =
-    selectedCycle === 'YEARLY' && offer.yearly
+    mercadoPago
+      ? formatPrice((selectedCycle === 'YEARLY' ? offer.yearly?.priceCents : offer.monthly?.priceCents) ?? null)
+      : selectedCycle === 'YEARLY' && offer.yearly
       ? installmentText(offer.yearly.priceCents, selectedInstallments)
       : offer.monthly
         ? `${formatPrice(offer.monthly.priceCents)}/mês`
@@ -38,8 +42,13 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
       const chosen = selectedCycle ?? 'YEARLY';
       const { subscription } = await apiBillingCheckout(
         getAccessToken() ?? '',
-        chosen === 'YEARLY' ? { cpfCnpj, cycle: chosen, installments: selectedInstallments } : { cpfCnpj, cycle: chosen, billingType },
+        mercadoPago ? { cycle: chosen } : chosen === 'YEARLY' ? { cpfCnpj, cycle: chosen, installments: selectedInstallments } : { cpfCnpj, cycle: chosen, billingType },
       );
+      if (subscription.source === 'MERCADO_PAGO' && subscription.invoiceUrl) {
+        // Mesma aba: o Mercado Pago traz de volta para /app/plano (ou para o cadastro).
+        window.location.assign(subscription.invoiceUrl);
+        return;
+      }
       await onCreated(subscription);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Não foi possível criar a assinatura.');
@@ -63,9 +72,13 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
               </span>
               <span className="block text-lg font-bold">Anual</span>
               <span className="mt-1 block text-2xl font-bold">
-                {offer.yearly.maxInstallments}x de {formatPrice(offer.yearly.installmentCents)}
+                {mercadoPago ? formatPrice(offer.yearly.priceCents) : `${offer.yearly.maxInstallments}x de ${formatPrice(offer.yearly.installmentCents)}`}
               </span>
-              <span className="mt-1 block text-sm text-graphite-500">{formatPrice(offer.yearly.priceCents)} por 12 meses, no cartão</span>
+              <span className="mt-1 block text-sm text-graphite-500">
+                {mercadoPago
+                  ? `12 meses de Premium${offer.yearly.maxInstallments > 1 ? `, em até ${offer.yearly.maxInstallments}x no cartão` : ''}`
+                  : `${formatPrice(offer.yearly.priceCents)} por 12 meses, no cartão`}
+              </span>
               {offer.yearly.savingsCents ? (
                 <span className="mt-3 inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
                   Economize {formatPrice(offer.yearly.savingsCents)} ({offer.yearly.savingsPercent}%) em relação ao mensal
@@ -79,14 +92,14 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
             >
               <input type="radio" name="cycle" value="MONTHLY" className="sr-only" checked={selectedCycle === 'MONTHLY'} onChange={() => setCycle('MONTHLY')} />
               <span className="block text-lg font-bold">Mensal</span>
-              <span className="mt-1 block text-2xl font-bold">{formatPrice(offer.monthly.priceCents)}/mês</span>
-              <span className="mt-1 block text-sm text-graphite-500">Renova todo mês; cancele quando quiser</span>
+              <span className="mt-1 block text-2xl font-bold">{formatPrice(offer.monthly.priceCents)}{mercadoPago ? '' : '/mês'}</span>
+              <span className="mt-1 block text-sm text-graphite-500">{mercadoPago ? '1 mês de Premium, sem renovação automática' : 'Renova todo mês; cancele quando quiser'}</span>
             </label>
           ) : null}
         </div>
       </fieldset>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      {mercadoPago ? null : <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           CPF ou CNPJ de quem paga
           <Input
@@ -130,7 +143,7 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
             </select>
           </label>
         )}
-      </div>
+      </div>}
 
       {error ? (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>
@@ -143,11 +156,21 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
       <p className="flex items-start gap-2 text-xs text-graphite-500">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
+          {mercadoPago ? (
+            <>
+              Você paga na página do Mercado Pago, onde escolhe a forma de pagamento e vê o valor das parcelas, com os juros, se houver. A Lumina não recebe os dados do seu cartão nem o seu CPF.
+              O plano não renova sozinho e pode ser cancelado com reembolso integral em até 7 dias.
+              {me.tier !== 'FREE' && me.accessUntil ? ` Como você já tem Premium, o novo período começa a contar em ${formatDate(me.accessUntil)}.` : ''}
+            </>
+          ) : (
+            <>
           O CPF/CNPJ vai direto para o Asaas, que emite a cobrança; a Lumina não o guarda.
           {selectedCycle === 'YEARLY'
             ? ' O anual é pago no cartão, não renova sozinho e pode ser cancelado com reembolso integral em até 7 dias.'
             : ' O mensal renova todo mês até você cancelar.'}
           {me.tier !== 'FREE' && me.accessUntil ? ` Como você já tem Premium, a primeira cobrança vence em ${formatDate(me.accessUntil)}.` : ''}
+            </>
+          )}
         </span>
       </p>
     </form>

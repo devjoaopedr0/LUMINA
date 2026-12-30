@@ -40,11 +40,11 @@ Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado
 - A etapa fica em `users.signup_step` (`null` = cadastro concluído, o caso de todas as contas anteriores). Quem sai no meio volta na etapa em que parou.
 - Com o Google, o e-mail já vem confirmado e a etapa do código some.
 - Quem garante a ordem é a API: com `signup_step` preenchido, só respondem as rotas marcadas com `@AllowDuringSignup()`. A etapa do plano só avança quando `EntitlementsService` mostra Premium.
-- Cobrança pendente mantém a pessoa na tela do pagamento até o webhook do Asaas confirmar.
+- Cobrança pendente mantém a pessoa na tela do pagamento até o provedor confirmar.
 - Teste grátis aprovado para um e-mail que está parado no pagamento libera a mesma conta.
 - Telas em `/cadastro/:etapa` (`lumina-app/src/pages/SignupFlow.tsx`), regras em `lumina-app/src/lib/signup-flow.ts` e `lumina-backend/src/signup`.
 
-**Antes de publicar:** aplicar a migration `20261228120000_cadastro_em_etapas` (sem a coluna, nenhum login funciona) e configurar o Asaas e os preços.
+**Antes de publicar:** aplicar a migration `20261228120000_cadastro_em_etapas` (sem a coluna, nenhum login funciona) e configurar o provedor de pagamento e os preços.
 
 ## Professores (definido em 28/12/2026)
 
@@ -95,6 +95,38 @@ Combinado em 12/11/2026 para reduzir churn: o **anual parcelado no cartão** é 
 
 Ponto a validar no sandbox: a documentação do Asaas não diz se, no cartão, todas as parcelas são confirmadas de uma vez ou mês a mês. As regras acima funcionam nos dois casos.
 
+## Provedor em uso (definido em 30/12/2026)
+
+Os dois provedores ficam no código; `PAYMENT_PROVIDER` escolhe quem recebe as cobranças **novas**: `MERCADO_PAGO` (padrão, em uso) ou `ASAAS`. As cobranças já criadas seguem no provedor delas. As seções "Plano anual" e "Cobrança (Asaas)" descrevem o Asaas.
+
+## Cobrança (Mercado Pago)
+
+Pagamento único por período, **sem renovação automática**: 1 mês ou 12 meses. A Lumina não recebe cartão nem CPF e não manda nome nem e-mail do aluno.
+
+1. "Assinar" cria uma preferência (Checkout Pro) só daquele aluno, com o id da assinatura em `external_reference`, e abre o link na mesma aba.
+2. O aluno escolhe Pix, boleto ou cartão na página do Mercado Pago. No anual, até `PLAN_YEARLY_MAX_INSTALLMENTS` parcelas; os juros dependem da configuração da conta, por isso o app não promete o valor da parcela.
+3. O Mercado Pago devolve a pessoa para `/app/plano` (quem está no cadastro volta para a etapa do pagamento). **Essa volta não libera nada.** No Pix, a pessoa pode ter que voltar por conta própria.
+4. O acesso é liberado quando a API consulta o pagamento no Mercado Pago e confere situação, valor, moeda e assinatura. A consulta acontece ao chegar o aviso e, enquanto a tela está aberta, no máximo a cada 15 segundos.
+
+Regras (`mercado-pago.service.ts` e `mercado-pago-events.ts`):
+- o aviso (`POST /billing/webhooks/mercado-pago`) precisa da assinatura `x-signature` válida; do conteúdo dele só se usa o número do pagamento;
+- avisos repetidos ou simultâneos não somam período; um segundo pagamento da mesma cobrança não soma e fica registrado em `payment_webhook_events.error`, para estorno manual;
+- quem ainda tem acesso não perde dias: o período novo começa no fim do atual;
+- estorno ou contestação encerra o acesso na hora;
+- "Cancelar" antes de pagar encerra o link; até 7 dias depois da aprovação, estorna tudo; depois disso não há o que cancelar;
+- link antigo pago depois de cancelado libera o acesso, porque o dinheiro entrou;
+- renovação: na última semana do mensal e nos últimos 30 dias do anual.
+
+### Para ligar
+
+1. Aplicar a migration `20261230150000_mercado_pago` **antes** de publicar a API: sem as colunas novas, a consulta de planos falha.
+2. Em Mercado Pago Developers > Suas integrações, criar a aplicação (Checkout Pro).
+3. Na Vercel (API), preencher `MERCADO_PAGO_ACCESS_TOKEN`, `PLAN_PREMIUM_MONTHLY_PRICE` e/ou `PLAN_PREMIUM_YEARLY_PRICE`. `FRONTEND_URL` precisa ser HTTPS para a volta automática.
+4. Em Webhooks, cadastrar `https://SEU_BACKEND/billing/webhooks/mercado-pago` com os eventos "Pagamentos" e "Contestações" e copiar a assinatura secreta para `MERCADO_PAGO_WEBHOOK_SECRET`.
+5. Testar com as credenciais de teste, fora da produção: com elas, uma compra de mentira libera acesso de verdade.
+
+A conferir no teste: o formato de encerramento do link, a busca de pagamentos por referência e a assinatura do aviso foram feitos pela documentação e pelo SDK oficial, sem chamada real.
+
 ## Cobrança (Asaas)
 
 Fluxo do aluno em `/app/plano`:
@@ -129,6 +161,9 @@ Variáveis em `lumina-backend/.env` (ver `.env.example`):
 
 | Variável | Para quê |
 | --- | --- |
+| `PAYMENT_PROVIDER` | `MERCADO_PAGO` (padrão) ou `ASAAS` |
+| `MERCADO_PAGO_ACCESS_TOKEN` | Access Token da aplicação |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta dos Webhooks |
 | `ASAAS_API_KEY` | Chave da API (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção) |
 | `ASAAS_ENVIRONMENT` | `sandbox` (padrão) ou `production` |
 | `ASAAS_WEBHOOK_TOKEN` | Token definido ao cadastrar o webhook no Asaas; valor aleatório longo, nunca a chave da API |

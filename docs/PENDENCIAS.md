@@ -48,7 +48,7 @@ Plano de 12/12/2026, em fases. Coluna "Você": o que depende de acesso, conta ou
 
 | # | Item | Depende de |
 |---|---|---|
-| 8 | Cobrança real (Asaas) | Conta, chaves, preços e teste no sandbox. A Vercel Hobby só permite uso não comercial: para cobrar, passar ao plano Pro ou mudar a API de lugar. |
+| 8 | Cobrança real (Mercado Pago) | Chaves, preços, webhook e teste, no passo a passo de `PLANOS_E_ASSINATURAS.md`. O Asaas fica como opção. A Vercel Hobby só permite uso não comercial: para cobrar, passar ao plano Pro ou mudar a API de lugar. |
 
 ## P4 — Conteúdo do Banco Multibancas
 

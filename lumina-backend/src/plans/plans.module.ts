@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Global, Headers, HttpCode, Module, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Global, Headers, HttpCode, Module, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AllowDuringSignup } from '../common/decorators/allow-during-signup.decorator';
@@ -9,6 +9,8 @@ import { AdminGrantDto, CheckoutDto } from './billing.dto';
 import { BillingService } from './billing.service';
 import { EntitlementsService } from './entitlements.service';
 import { FoundersService } from './founders.service';
+import { MercadoPagoNotification } from './mercado-pago-events';
+import { MercadoPagoService } from './mercado-pago.service';
 import { PlanUsageService } from './plan-usage.service';
 
 @ApiTags('billing')
@@ -26,7 +28,7 @@ export class BillingController {
   }
 
   @Post('checkout')
-  @ApiOperation({ summary: 'Assina o Premium no Asaas e devolve o link da cobrança.' })
+  @ApiOperation({ summary: 'Assina o Premium no provedor em uso e devolve o link da cobrança.' })
   checkout(@CurrentUser() user: UserWithProfile, @Body() dto: CheckoutDto) {
     return this.billing.checkout(user, dto);
   }
@@ -58,10 +60,23 @@ export class BillingController {
   }
 }
 
-/** Sem JWT: o Asaas se autentica pelo header `asaas-access-token`. */
+/** Sem JWT: o Asaas manda o header `asaas-access-token`; o Mercado Pago assina o aviso (`x-signature`). */
 @Controller('billing/webhooks')
 export class BillingWebhookController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(private readonly billing: BillingService, private readonly mercadoPago: MercadoPagoService) {}
+
+  @Post('mercado-pago')
+  @HttpCode(200)
+  @ApiExcludeEndpoint()
+  mercadoPagoNotification(
+    @Headers('x-signature') signature: string | undefined,
+    @Headers('x-request-id') requestId: string | undefined,
+    @Query() query: Record<string, unknown>,
+    @Body() body: MercadoPagoNotification,
+  ) {
+    const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+    return this.mercadoPago.handleWebhook({ signature, requestId, dataId: text(query['data.id']), type: text(query.type) }, body);
+  }
 
   @Post('asaas')
   @HttpCode(200)
@@ -75,7 +90,7 @@ export class BillingWebhookController {
 @Global()
 @Module({
   controllers: [BillingController, BillingWebhookController],
-  providers: [EntitlementsService, PlanUsageService, FoundersService, BillingService],
+  providers: [EntitlementsService, PlanUsageService, FoundersService, MercadoPagoService, BillingService],
   exports: [EntitlementsService, PlanUsageService, FoundersService],
 })
 export class PlansModule {}

@@ -3051,7 +3051,7 @@ export const apiContributeCommunity = (token: string, payload: { examId: string;
 export type { BillingMe, CheckoutBillingType, SubscriptionView } from "@/lib/plans";
 
 export const apiBillingMe = (token: string): Promise<BillingMe> => request('/billing/me', { headers: authHeaders(token) });
-export const apiBillingCheckout = (token: string, payload: { cpfCnpj: string; cycle: BillingCycle; installments?: number; billingType?: CheckoutBillingType }): Promise<{ subscription: SubscriptionView }> =>
+export const apiBillingCheckout = (token: string, payload: { cpfCnpj?: string; cycle: BillingCycle; installments?: number; billingType?: CheckoutBillingType }): Promise<{ subscription: SubscriptionView }> =>
   request('/billing/checkout', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 export const apiBillingCancel = (token: string): Promise<{ subscription: SubscriptionView; refunded?: boolean }> =>
   request('/billing/cancel', { method: 'POST', headers: authHeaders(token) });

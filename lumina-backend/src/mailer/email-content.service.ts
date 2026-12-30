@@ -337,7 +337,7 @@ export class EmailContentService {
   }
 
   private planFacts(sub: Subscription) {
-    const paid = sub.source === SubscriptionSource.ASAAS;
+    const paid = sub.source === SubscriptionSource.ASAAS || sub.source === SubscriptionSource.MERCADO_PAGO;
     return [
       { label: 'Plano', value: paid ? `Premium ${sub.billingCycle === BillingCycle.YEARLY ? 'anual' : 'mensal'}` : 'Premium' },
       ...(paid && sub.priceCents ? [{ label: 'Valor do plano', value: money(sub.priceCents) }] : []),

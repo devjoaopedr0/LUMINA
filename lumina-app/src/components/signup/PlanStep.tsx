@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, apiAcceptInvite, apiBillingCancel, apiBillingMe, apiPendingInvite, apiSignupAdvance, apiSignupProfile, type BillingMe, type PendingInvite } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
-import { CYCLE_LABEL, PLAN_COMPARISON, formatPrice, installmentText } from '@/lib/plans';
+import { CYCLE_LABEL, PLAN_COMPARISON, chargeText, providerLabel } from '@/lib/plans';
 import { useSignupProfiles } from '@/lib/use-signup-profiles';
 import type { SignupProfile } from '@/lib/signup-flow';
 
@@ -18,7 +18,7 @@ const CHECK_EVERY_MS = 8000;
 
 /**
  * Pagamento obrigatório do aluno. Quem libera é o servidor: a etapa só avança
- * quando o Premium está ativo (pagamento confirmado pelo Asaas, teste grátis
+ * quando o Premium está ativo (pagamento confirmado pelo provedor, teste grátis
  * aprovado ou licença da escola).
  */
 export function PlanStep() {
@@ -61,7 +61,7 @@ export function PlanStep() {
   useEffect(() => {
     if (!waiting) return;
     const id = window.setInterval(() => { if (!document.hidden) void check(); }, CHECK_EVERY_MS);
-    // Voltou da página do Asaas: confere na hora.
+    // Voltou da página de pagamento: confere na hora.
     const onReturn = () => { if (!document.hidden) void check(); };
     document.addEventListener('visibilitychange', onReturn);
     return () => {
@@ -126,13 +126,13 @@ export function PlanStep() {
           <h2 className="flex items-center gap-2 font-semibold text-graphite"><Clock3 className="h-5 w-5 text-primary-700" />Aguardando o pagamento</h2>
           <p className="mt-2 text-sm text-graphite">
             Premium {CYCLE_LABEL[billing.billingCycle].toLowerCase()}
-            {billing.priceCents ? `: ${billing.billingCycle === 'YEARLY' ? installmentText(billing.priceCents, billing.installmentCount ?? 1) : `${formatPrice(billing.priceCents)} por mês`}` : ''}
+            {billing.priceCents ? `: ${chargeText(billing)}` : ''}
           </p>
           <p className="mt-2 text-sm leading-relaxed text-graphite-500">
-            Assim que o Asaas confirmar, esta tela avança sozinha. Boleto pode levar alguns dias úteis: pode fechar e voltar depois, seu cadastro continua daqui.
+            Assim que o {providerLabel(billing.source)} confirmar, esta tela avança sozinha. Boleto pode levar alguns dias úteis: pode fechar e voltar depois, seu cadastro continua daqui.
           </p>
           {billing.invoiceUrl ? (
-            <a href={billing.invoiceUrl} target="_blank" rel="noopener noreferrer" className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-graphite">
+            <a href={billing.invoiceUrl} target={billing.source === 'MERCADO_PAGO' ? '_self' : '_blank'} rel="noopener noreferrer" className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-graphite">
               Ir para o pagamento <ExternalLink className="h-4 w-4" />
             </a>
           ) : (

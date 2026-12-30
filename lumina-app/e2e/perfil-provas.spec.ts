@@ -18,6 +18,26 @@ test('perfil e plano ficam na mesma tela, e /app/plano leva à seção do plano'
   await expect(page.getByText('Dados pessoais e acadêmicos')).toBeAttached();
 });
 
+test('plano pelo Mercado Pago: aguardando e depois liberado', async ({ page, api }) => {
+  await api.signIn();
+  const charge = {
+    id: 's1', tier: 'PREMIUM', status: 'PENDING', source: 'MERCADO_PAGO', billingType: null, billingCycle: 'MONTHLY', installmentCount: null,
+    invoiceUrl: 'https://mercadopago.e2e.test/1', priceCents: 2990, currentPeriodEnd: null as string | null, canceledAt: null, founderNumber: null,
+  };
+  const checkout = { provider: 'MERCADO_PAGO', available: true, recommended: 'MONTHLY', monthly: { priceCents: 2990 }, yearly: null };
+  let paid = false;
+  api.on('GET', '/billing/me', () => (paid
+    ? { ...billing, checkout, tier: 'PREMIUM', tierLabel: 'Premium', source: 'MERCADO_PAGO', accessUntil: '2099-01-30T15:00:00.000Z', billing: { ...charge, status: 'ACTIVE', invoiceUrl: null, currentPeriodEnd: '2099-01-30T15:00:00.000Z' } }
+    : { ...billing, checkout, billing: charge }));
+  await page.goto('/app/plano');
+  await expect(page.getByText(/Plano mensal aguardando o pagamento/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Pagar cobrança' })).toHaveAttribute('href', 'https://mercadopago.e2e.test/1');
+  paid = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText(/Plano mensal ativo até 30\/01\/2099/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Pagar cobrança' })).toHaveCount(0);
+});
+
 test('a gestão vê só o perfil, sem plano', async ({ page, api }) => {
   await api.signIn({ accountType: 'DIRECTOR' });
   await page.goto('/app/perfil');

@@ -6,7 +6,9 @@
 export type PlanTier = 'FREE' | 'PREMIUM' | 'INSTITUTIONAL';
 export type PlanFeature = 'ESSAY_CORRECTION' | 'SIMULATION' | 'LUMINIA_MESSAGE' | 'FLASHCARD_AI';
 export type SubscriptionStatus = 'PENDING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
-export type SubscriptionSource = 'ASAAS' | 'FOUNDER' | 'MANUAL' | 'TRIAL';
+export type SubscriptionSource = 'ASAAS' | 'MERCADO_PAGO' | 'FOUNDER' | 'MANUAL' | 'TRIAL';
+/** Quem recebe a cobrança. */
+export type PaymentProvider = 'ASAAS' | 'MERCADO_PAGO';
 export type EntitlementSource = SubscriptionSource | 'STAFF' | 'INSTITUTION' | 'NONE';
 export type CheckoutBillingType = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'UNDEFINED';
 export type BillingCycle = 'YEARLY' | 'MONTHLY';
@@ -46,6 +48,8 @@ export interface FounderCampaign {
 }
 
 export interface CheckoutOffer {
+  /** Provedor das cobranças novas (ausente em respostas antigas da API: Asaas). */
+  provider?: PaymentProvider;
   available: boolean;
   monthly: { priceCents: number } | null;
   yearly: { priceCents: number; maxInstallments: number; installmentCents: number; savingsCents: number | null; savingsPercent: number | null } | null;
@@ -110,6 +114,16 @@ export function usageText(usage: UsageSnapshot): string {
   return `${usage.used} de ${usage.limit} ${when}`;
 }
 
+export const providerLabel = (source: string | undefined): string => (source === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Asaas');
+
+/** Preço da cobrança. No Mercado Pago as parcelas são escolhidas na página dele, às vezes com juros. */
+export function chargeText(billing: Pick<SubscriptionView, 'source' | 'billingCycle' | 'priceCents' | 'installmentCount'>): string {
+  if (billing.priceCents === null) return '';
+  const yearly = billing.billingCycle === 'YEARLY';
+  if (billing.source === 'MERCADO_PAGO') return `${formatPrice(billing.priceCents)} por ${yearly ? '12 meses' : '1 mês'}`;
+  return yearly ? installmentText(billing.priceCents, billing.installmentCount ?? 1) : `${formatPrice(billing.priceCents)} por mês`;
+}
+
 /** Fração usada, de 0 a 1 (0 quando não há limite). */
 export function usageRatio(usage: UsageSnapshot): number {
   if (!usage.limit) return 0;
@@ -128,6 +142,8 @@ export function planOriginText(me: Pick<BillingMe, 'tier' | 'source' | 'accessUn
       return `Premium liberado pela equipe da Lumina${until || ' sem prazo'}.`;
     case 'ASAAS':
       return me.access?.status === 'CANCELED' ? `Assinatura cancelada: o Premium continua${until}.` : `Assinatura Premium ativa${until}.`;
+    case 'MERCADO_PAGO':
+      return `Premium ativo${until}. Ele não renova sozinho.`;
     case 'INSTITUTION':
       return `Plano institucional da sua escola${until}.`;
     case 'STAFF':
@@ -144,7 +160,14 @@ export function installmentText(totalCents: number, installments: number): strin
 }
 
 /** Situação da cobrança, quando existe. */
-export function billingStatusText(billing: SubscriptionView): string {
+export function billingStatusText(billing: SubscriptionView, now: Date = new Date()): string {
+  if (billing.source === 'MERCADO_PAGO') {
+    const plan = billing.billingCycle === 'YEARLY' ? 'Plano anual' : 'Plano mensal';
+    if (billing.status === 'PENDING') return `${plan} aguardando o pagamento. Assim que o Mercado Pago confirmar, o Premium é liberado aqui.`;
+    if (billing.status === 'CANCELED') return `${plan} cancelado.`;
+    const ended = !!billing.currentPeriodEnd && new Date(billing.currentPeriodEnd) <= now;
+    return ended ? `${plan} terminou em ${formatDate(billing.currentPeriodEnd)}.` : `${plan} ativo até ${formatDate(billing.currentPeriodEnd)}. Ele não renova sozinho: avisamos quando estiver perto do fim.`;
+  }
   if (billing.billingCycle === 'YEARLY') {
     switch (billing.status) {
       case 'PENDING':

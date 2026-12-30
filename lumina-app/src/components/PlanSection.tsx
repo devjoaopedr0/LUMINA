@@ -11,10 +11,10 @@ import {
   FEATURE_LABEL,
   PLAN_COMPARISON,
   billingStatusText,
+  chargeText,
   formatDate,
-  formatPrice,
-  installmentText,
   planOriginText,
+  providerLabel,
   usageRatio,
   usageText,
   type SubscriptionView,
@@ -60,6 +60,19 @@ export function PlanSection() {
     return () => window.clearTimeout(timer);
   }, [me, load]);
 
+  // Mercado Pago: o aluno volta para cá e a confirmação pode levar alguns segundos.
+  const awaiting = me?.billing?.status === 'PENDING' && me.billing.source === 'MERCADO_PAGO';
+  useEffect(() => {
+    if (!awaiting) return;
+    const check = () => { if (!document.hidden) void load(); };
+    const timer = window.setInterval(check, 15_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [awaiting, load]);
+
   async function openInvoice(subscription: SubscriptionView) {
     await load();
     if (subscription.invoiceUrl) window.open(subscription.invoiceUrl, '_blank', 'noopener,noreferrer');
@@ -72,7 +85,7 @@ export function PlanSection() {
       const result = await apiBillingCancel(token());
       setConfirmCancel(false);
       await load();
-      if (result.refunded) setNotice('Plano anual cancelado. O estorno no cartão pode levar até 10 dias úteis.');
+      if (result.refunded) setNotice('Plano cancelado e reembolso pedido. No cartão, o estorno pode levar até 10 dias úteis.');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Não foi possível cancelar.');
     } finally {
@@ -84,7 +97,9 @@ export function PlanSection() {
   const offer = me?.checkout ?? null;
   const canSubscribe =
     !!me?.isStudent && !!offer?.available && (!billing || billing.status === 'CANCELED' || billing.status === 'PENDING' || !!me.renewal?.canRenew);
-  const paying = billing && billing.status !== 'CANCELED';
+  const mercadoPago = billing?.source === 'MERCADO_PAGO';
+  const ended = mercadoPago && !!billing?.currentPeriodEnd && new Date(billing.currentPeriodEnd) <= new Date();
+  const paying = billing && billing.status !== 'CANCELED' && !ended;
 
   return (
     <section id="plano" ref={sectionRef} aria-labelledby="plano-titulo" className="mt-10 scroll-mt-6 border-t border-surface-line pt-10">
@@ -92,7 +107,7 @@ export function PlanSection() {
           <h2 id="plano-titulo" className="text-2xl font-semibold text-graphite">Meu plano</h2>
           <p className="mt-2 max-w-3xl text-sm text-graphite-500">
             Veja o que está incluído no seu plano, quanto você já usou e, se quiser, assine o Premium.
-            O pagamento acontece na página segura do Asaas: a Lumina não recebe dados do seu cartão.
+            O pagamento acontece na página segura do {providerLabel(me?.checkout.provider)}: a Lumina não recebe dados do seu cartão.
           </p>
         </header>
 
@@ -163,21 +178,19 @@ export function PlanSection() {
                 <p className="mt-2 text-sm text-graphite-500">{billingStatusText(billing)}</p>
                 {billing.priceCents ? (
                   <p className="mt-1 text-sm text-graphite-500">
-                    {billing.billingCycle === 'YEARLY'
-                      ? `${CYCLE_LABEL.YEARLY}: ${installmentText(billing.priceCents, billing.installmentCount ?? 1)}.`
-                      : `${formatPrice(billing.priceCents)} por mês.`}
+                    {billing.billingCycle === 'YEARLY' || mercadoPago ? `${CYCLE_LABEL[billing.billingCycle]}: ` : ''}{chargeText(billing)}.
                   </p>
                 ) : null}
                 {me.renewal?.canRenew ? (
                   <p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm">
-                    Seu Premium termina em {formatDate(me.renewal.endsAt)}. Renove abaixo para não perder o acesso.
+                    Seu Premium {ended ? 'terminou' : 'termina'} em {formatDate(me.renewal.endsAt)}. Renove abaixo para {ended ? 'voltar a usar' : 'não perder o acesso'}.
                   </p>
                 ) : null}
                 <div className="mt-5 flex flex-wrap gap-3">
                   {billing.invoiceUrl && billing.status !== 'CANCELED' ? (
                     <a
                       href={billing.invoiceUrl}
-                      target="_blank"
+                      target={mercadoPago ? '_self' : '_blank'}
                       rel="noopener noreferrer"
                       className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-graphite"
                     >
@@ -193,7 +206,11 @@ export function PlanSection() {
                 {confirmCancel ? (
                   <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
                     <p>
-                      {billing.billingCycle === 'YEARLY'
+                      {mercadoPago
+                        ? billing.status === 'PENDING'
+                          ? 'O link de pagamento será encerrado. Se você já pagou, espere a confirmação.'
+                          : 'Nos 7 primeiros dias o valor é devolvido por inteiro e o Premium acaba na hora. Depois disso não há o que cancelar: o plano não renova sozinho.'
+                        : billing.billingCycle === 'YEARLY'
                         ? billing.status === 'PENDING'
                           ? 'A cobrança do plano anual ainda não paga será removida.'
                           : 'Nos 7 primeiros dias o plano anual é estornado por inteiro e o Premium acaba na hora. Depois disso não há cobrança a cancelar: o anual não renova sozinho.'

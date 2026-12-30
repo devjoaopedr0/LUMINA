@@ -246,6 +246,33 @@ test.describe('cadastro em etapas', () => {
     await expect(page.getByText('Escolha o plano', { exact: true })).toBeVisible();
   });
 
+  test('Mercado Pago: vai para o link do aluno, sem pedir CPF, e segue quando o pagamento é confirmado', async ({ page, api }) => {
+    const server = signupServer(api, { emailVerified: true }, { ...OFFER, provider: 'MERCADO_PAGO' });
+    const charge = { ...CHARGE, source: 'MERCADO_PAGO', installmentCount: null, invoiceUrl: 'https://mercadopago.e2e.test/checkout?pref_id=1' };
+    api.on('POST', '/billing/checkout', () => {
+      server.billing = charge;
+      return { subscription: charge };
+    });
+    await page.route('https://mercadopago.e2e.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Pagamento de teste</h1>' }));
+    await enter(page);
+    await page.goto('/cadastro');
+    await expect(page.getByLabel('CPF ou CNPJ de quem paga')).toHaveCount(0);
+    await expect(page.getByText('em até 12x no cartão')).toBeVisible();
+    await expect(page.getByText(/Asaas/)).toHaveCount(0);
+    await shot(page, '9-mercado-pago');
+    await page.getByRole('button', { name: /Assinar anual/ }).click();
+    await expect(page.getByRole('heading', { name: 'Pagamento de teste' })).toBeVisible();
+    expect(sent(api, '/billing/checkout')).toEqual([{ cycle: 'YEARLY' }]);
+
+    // Voltar sem ter pago não libera nada.
+    await page.goto('/app/plano?status=approved&payment_id=1');
+    await expect(page).toHaveURL(/\/cadastro\/plano$/);
+    await expect(page.getByText(/Assim que o Mercado Pago confirmar/)).toBeVisible();
+    server.paid = true;
+    await page.getByRole('button', { name: 'Já paguei, conferir agora' }).click();
+    await expect(page).toHaveURL(/\/cadastro\/curso$/);
+  });
+
   test('sem o Asaas configurado, avisa e não deixa passar', async ({ page, api }) => {
     signupServer(api, { emailVerified: true }, { available: false, monthly: null, yearly: null, recommended: null });
     await enter(page);

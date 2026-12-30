@@ -10,7 +10,7 @@ import { nextChoice, previousScreen, progressOf, resolveScreen, SIGNUP_PATH, typ
 
 const TEXT: Record<Exclude<SignupScreen, 'conta'>, { title: string; subtitle: string }> = {
   email: { title: 'Confirme seu e-mail', subtitle: '' },
-  plano: { title: 'Escolha seu plano', subtitle: 'O Premium libera a Lumina inteira. O pagamento é feito na página segura do Asaas.' },
+  plano: { title: 'Escolha seu plano', subtitle: 'O Premium libera a Lumina inteira. O pagamento é feito na página segura do provedor.' },
   curso: { title: 'Qual curso você quer fazer?', subtitle: 'Usamos para calcular sua meta de nota. Dá para trocar depois, no perfil.' },
   vestibulares: { title: 'Escolha seus vestibulares', subtitle: 'O banco de questões e o plano de estudos começam por eles.' },
   universidade: { title: 'Onde você quer estudar?', subtitle: 'Com o curso, define a nota de corte que vira sua meta.' },

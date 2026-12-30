@@ -5,6 +5,14 @@ import { FoundersService } from './founders.service';
 
 const NOW = new Date('2026-11-11T15:00:00.000Z');
 
+// Este arquivo cobre o Asaas; o Mercado Pago está em mercado-pago.spec.ts.
+beforeEach(() => {
+  process.env.PAYMENT_PROVIDER = 'ASAAS';
+});
+afterEach(() => {
+  delete process.env.PAYMENT_PROVIDER;
+});
+
 function makePrisma() {
   return {
     user: { findUnique: vi.fn() },

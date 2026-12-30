@@ -69,7 +69,14 @@ export class AccountDeletionService {
   /** O que impede a exclusão agora (e o que a pessoa precisa fazer antes). */
   private async assertNothingPending(userId: string) {
     const paid = await this.prisma.subscription.count({
-      where: { userId, source: SubscriptionSource.ASAAS, status: { in: [SubscriptionStatus.PENDING, SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] } },
+      where: {
+        userId,
+        OR: [
+          { source: SubscriptionSource.ASAAS, status: { in: [SubscriptionStatus.PENDING, SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] } },
+          // Não renova sozinho: só um link ainda aberto pode gerar cobrança.
+          { source: SubscriptionSource.MERCADO_PAGO, status: SubscriptionStatus.PENDING },
+        ],
+      },
     });
     if (paid) throw new ConflictException('Cancele a assinatura em "Meu plano" antes de excluir a conta, para não haver novas cobranças.');
 

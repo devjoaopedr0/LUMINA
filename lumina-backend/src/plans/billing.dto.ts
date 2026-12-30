@@ -5,10 +5,11 @@ export const CHECKOUT_BILLING_TYPES = ['PIX', 'BOLETO', 'CREDIT_CARD', 'UNDEFINE
 export type CheckoutBillingType = (typeof CHECKOUT_BILLING_TYPES)[number];
 
 export class CheckoutDto {
-  @ApiProperty({ description: 'CPF ou CNPJ de quem paga (só repassado ao Asaas, não é guardado).', example: '123.456.789-09' })
+  @ApiPropertyOptional({ description: 'CPF ou CNPJ de quem paga. Obrigatório só no Asaas, para onde é repassado; não é guardado.', example: '123.456.789-09' })
+  @IsOptional()
   @IsString()
   @Matches(/^[\d.\-/ ]{11,20}$/, { message: 'Informe um CPF ou CNPJ válido.' })
-  cpfCnpj!: string;
+  cpfCnpj?: string;
 
   @ApiPropertyOptional({ enum: ['YEARLY', 'MONTHLY'], default: 'YEARLY', description: 'Anual (cartão, em até 12x, sem renovação automática) ou mensal (recorrente).' })
   @IsOptional()

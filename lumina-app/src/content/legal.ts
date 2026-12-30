@@ -73,7 +73,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       title: '6. Planos e pagamentos',
       paragraphs: [
-        'Parte dos recursos é gratuita, com limites de uso. Os planos pagos são cobrados pelo Asaas, nossa intermediadora de pagamentos, nas condições mostradas na página de planos no momento da contratação.',
+        'Parte dos recursos é gratuita, com limites de uso. Os planos pagos são cobrados por uma intermediadora de pagamentos (Mercado Pago ou Asaas, indicada na hora de pagar), nas condições mostradas na página de planos no momento da contratação.',
         'Você pode cancelar a renovação quando quiser. O direito de arrependimento de 7 dias, previsto no Código de Defesa do Consumidor, vale para contratações feitas pela internet.',
       ],
     },
@@ -121,7 +121,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Cadastro: nome, sobrenome, nome de usuário, e-mail, senha (guardada só em formato criptografado) e, se você usar o login do Google, os dados básicos do seu perfil Google.',
         'Perfil de estudos (opcional): telefone, data de nascimento, escola, série, curso e universidade desejados, modalidade no Sisu e preferências de horário.',
         'Uso da plataforma: respostas a questões, simulados, redações, fotos enviadas ao scanner, cadernos, flashcards, mensagens com a LuminIA e nos grupos, além de registros técnicos de acesso (data, hora e IP), que guardamos por 6 meses, como exige o Marco Civil da Internet.',
-        'Pagamento: o CPF/CNPJ e os dados de cobrança vão direto para o Asaas. A Lumina não guarda número de cartão nem o CPF/CNPJ.',
+        'Pagamento: o CPF/CNPJ e os dados de cobrança vão direto para a intermediadora de pagamentos (Mercado Pago ou Asaas). A Lumina não guarda número de cartão nem o CPF/CNPJ.',
         'Lista de interessados (página de interesse, aberta pelo QR code): nome, e-mail, se você é aluno ou professor, de onde veio e a data da sua autorização.',
         'Pedido de teste grátis: nome, sobrenome, e-mail, se você é aluno ou professor, a matéria (só para professores), a data da sua autorização e a situação do pedido (em análise, aprovado ou recusado).',
       ],
@@ -139,7 +139,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       title: '4. Com quem compartilhamos',
       paragraphs: [
-        'Provedores de infraestrutura (hospedagem e banco de dados), de envio de e-mails, de pagamento (Asaas) e de inteligência artificial, que recebem só o necessário para cada tarefa — por exemplo, o texto de uma redação para correção. Alguns desses provedores ficam fora do Brasil; nesses casos exigimos garantias de proteção compatíveis com a LGPD.',
+        'Provedores de infraestrutura (hospedagem e banco de dados), de envio de e-mails, de pagamento (Mercado Pago ou Asaas) e de inteligência artificial, que recebem só o necessário para cada tarefa — por exemplo, o texto de uma redação para correção. Alguns desses provedores ficam fora do Brasil; nesses casos exigimos garantias de proteção compatíveis com a LGPD.',
         'Sua instituição de ensino, se você entrou por meio dela, vê seu desempenho nas turmas. Professores de uma turma veem as respostas dos alunos dessa turma.',
         'Autoridades públicas, quando houver ordem judicial ou obrigação legal.',
       ],
