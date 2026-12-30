@@ -1,6 +1,7 @@
 // Regras do Worker, sem rede: npm run test:worker
 import assert from 'node:assert/strict';
 import worker from './index.mjs';
+import { CONTENT_SECURITY_POLICY, SECURITY_HEADERS, headersFile } from './security-headers.mjs';
 
 // O Node exige `duplex` ao repassar um corpo; o ambiente da Cloudflare, não.
 const NodeRequest = globalThis.Request;
@@ -32,15 +33,36 @@ for (const path of ['/login', '/app/turmas', '/redefinir-senha?token=abc', '/oau
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('X-Frame-Options'), 'SAMEORIGIN');
   assert.equal(page.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
+  assert.equal(page.headers.get('Strict-Transport-Security'), 'max-age=31536000');
+  // A política só avisa, sem bloquear.
+  assert.equal(page.headers.get('Content-Security-Policy-Report-Only'), CONTENT_SECURITY_POLICY);
+  assert.equal(page.headers.get('Content-Security-Policy'), null);
 }
 // O código do link de senha não é repassado.
 assert.deepEqual([...new Set(assets)], ['/app-shell']);
 assert.equal(sent.length, 0);
 
+// A política libera o que a plataforma usa e nada de script inline ou eval.
+const policy = Object.fromEntries(CONTENT_SECURITY_POLICY.split('; ').map((rule) => {
+  const [name, ...sources] = rule.split(' ');
+  return [name, sources];
+}));
+assert.deepEqual(policy['default-src'], ["'self'"]);
+assert.deepEqual(policy['object-src'], ["'none'"]);
+assert.ok(policy['script-src'].includes('https://www.youtube.com'));
+assert.ok(!policy['script-src'].includes("'unsafe-inline'") && !policy['script-src'].includes("'unsafe-eval'"));
+assert.ok(policy['frame-src'].includes('https://www.youtube-nocookie.com'));
+
+// Os arquivos que saem direto levam os mesmos cabeçalhos (a Cloudflare aceita até 2.000 letras por linha).
+const [everyFile] = headersFile().split('\n\n');
+assert.equal(everyFile, ['/*', ...Object.entries(SECURITY_HEADERS).map(([name, value]) => `  ${name}: ${value}`)].join('\n'));
+assert.ok(headersFile().split('\n').every((line) => line.length <= 2000));
+
 // Arquivo antigo é 404; outros métodos não recebem a página.
 assert.equal((await call('/plataforma/antigo.js')).status, 404);
 assert.equal((await call('/assets/antigo.js')).status, 404);
 assert.equal((await call('/login', { method: 'POST' })).status, 405);
+assert.equal((await call('/assets/antigo.js')).headers.get('Strict-Transport-Security'), 'max-age=31536000');
 
 // API: tira o prefixo e mantém método, corpo, busca e login.
 await call('/api/search?q=a%20b&x=/api/y', {

@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process';
 import { cpSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { headersFile } from '../worker/security-headers.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist-web');
@@ -41,19 +42,7 @@ cpSync(appDist, out, {
 });
 
 // Vale para os arquivos que saem direto. Nas páginas da plataforma, quem põe é o Worker.
-writeFileSync(join(out, '_headers'), `/*
-  X-Content-Type-Options: nosniff
-  X-Frame-Options: SAMEORIGIN
-  Referrer-Policy: strict-origin-when-cross-origin
-
-/assets/*
-  ! Cache-Control
-  Cache-Control: public, max-age=31536000, immutable
-
-/plataforma/*
-  ! Cache-Control
-  Cache-Control: public, max-age=31536000, immutable
-`);
+writeFileSync(join(out, '_headers'), headersFile());
 
 for (const file of ['index.html', 'app-shell.html', 'plataforma', 'assets', '_headers']) {
   if (!existsSync(join(out, file))) throw new Error(`Faltou ${file} em dist-web.`);
