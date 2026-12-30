@@ -44,6 +44,7 @@ BANDS = [500, 600, 700]
 MIN_PARTICIPANTS = 1000
 # Caderno azul de cada aplicação no arquivo de itens. Conferido questão a questão com o nosso gabarito.
 BLUE = {
+    2009: {'REGULAR': {'LC': 59, 'CH': 53, 'CN': 49, 'MT': 63}},
     2010: {'REGULAR': {'LC': 95, 'CH': 85, 'CN': 89, 'MT': 99}, 'PPL': {'LC': 111, 'CH': 101, 'CN': 105, 'MT': 115}},
     2011: {'REGULAR': {'LC': 127, 'CH': 117, 'CN': 121, 'MT': 131}, 'PPL': {'LC': 135, 'CH': 134, 'CN': 133, 'MT': 136}},
     2012: {'REGULAR': {'LC': 147, 'CH': 137, 'CN': 141, 'MT': 151}, 'PPL': {'LC': 155, 'CH': 154, 'CN': 153, 'MT': 156}},
@@ -105,7 +106,8 @@ def read_items(archive, year):
             position -= 5
             language = 1 if int(row['CO_POSICAO']) <= 10 else None
         else:
-            language = int(float(row['TP_LINGUA'])) if area == 'LC' and position < 5 else None
+            # Em 2009 não houve língua estrangeira: as 45 de Linguagens são comuns.
+            language = int(float(row['TP_LINGUA'])) if year >= 2010 and area == 'LC' and position < 5 else None
         if restarts and language is not None and row['TP_LINGUA'] and int(float(row['TP_LINGUA'])) != language:
             sys.exit(f'Idioma fora do lugar esperado no caderno {row["CO_PROVA"]}: formato desconhecido.')
         yield row, area, language, position
@@ -115,12 +117,13 @@ def load_booklets(archive, year):
     """(área, caderno) -> {(língua ou None, posição 0..44): (item, gabarito)} e o gabarito inteiro."""
     booklets = {}
     for row, area, language, position in read_items(archive, year):
-        booklets.setdefault((area, int(row['CO_PROVA'])), {})[(language, position)] = (int(row['CO_ITEM']), row['TX_GABARITO'])
+        # O item anulado de 2009 vem sem código (0 aqui); anulado não entra no resultado.
+        booklets.setdefault((area, int(row['CO_PROVA'])), {})[(language, position)] = (int(row['CO_ITEM'] or 0), row['TX_GABARITO'])
     return booklets
 
 
 def full_key(area, booklet):
-    order = [(l, p) for l in (0, 1) for p in range(5)] + [(None, p) for p in range(5, 45)] if area == 'LC' else [(None, p) for p in range(45)]
+    order = [(l, p) for l in (0, 1) for p in range(5)] + [(None, p) for p in range(5, 45)] if area == 'LC' and (0, 0) in booklet else [(None, p) for p in range(45)]
     return ''.join(booklet[slot][1] for slot in order) if all(slot in booklet for slot in order) else None
 
 
@@ -183,12 +186,14 @@ def main(path, year):
     # Só os itens dos cadernos que vamos publicar.
     wanted = {item for codes in BLUE[year].values() for area, code in codes.items() for item, _ in booklets[(area, code)].values()}
 
-    columns = ['TP_LINGUA'] + [f'{name}_{area}' for area in AREAS for name in ('TP_PRESENCA', 'CO_PROVA', 'NU_NOTA', 'TX_RESPOSTAS', 'TX_GABARITO')]
+    columns = ['TP_LINGUA'] * (year >= 2010) + [f'{name}_{area}' for area in AREAS for name in ('TP_PRESENCA', 'CO_PROVA', 'NU_NOTA', 'TX_RESPOSTAS', 'TX_GABARITO')]
     text = {f'{name}_{area}': str for area in AREAS for name in ('TX_RESPOSTAS', 'TX_GABARITO')}
     counts, unknown, rows, malformed = {}, {}, 0, 0
     stream = subprocess.Popen(['unzip', '-p', path, member(archive, year, 'RESULTADOS', 'MICRODADOS_ENEM')], stdout=subprocess.PIPE)
     for chunk in pd.read_csv(stream.stdout, sep=';', encoding='latin-1', usecols=columns, dtype=text, chunksize=200_000):
         rows += len(chunk)
+        if year < 2010:
+            chunk['TP_LINGUA'] = 0  # sem idioma: só para o resto do código não mudar
         for area in AREAS:
             present = chunk[(chunk[f'TP_PRESENCA_{area}'] == 1) & chunk[f'TX_RESPOSTAS_{area}'].notna() & chunk[f'NU_NOTA_{area}'].notna()]
             # Em 2015, 2 pessoas em 5,7 milhões vieram com 45 respostas de Linguagens, e não 50: não dá para saber a questão de cada letra.

@@ -1,10 +1,10 @@
 # Como foi no ENEM: dados do Inep por questão
 
-> 30/12/2026. ENEM 2010 a 2025: 4.407 questões. Sem migration.
+> 30/12/2026. ENEM 2009 a 2025: 4.586 questões. Sem migration.
 
 ## O que o aluno vê
 
-Depois de responder uma questão do ENEM (2010 a 2025), em qualquer tela que use o cartão
+Depois de responder uma questão do ENEM (2009 a 2025), em qualquer tela que use o cartão
 de resolução, aparece o quadro **Como foi no ENEM** com o ano: quanto cada alternativa
 foi marcada, o erro mais comum, o acerto por faixa de nota da área e uma frase
 que compara com a resposta dele. Antes da resposta nada aparece, porque a
@@ -31,6 +31,7 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 | Ano | Regular | Belém | PPL |
 | --- | --- | --- | --- |
+| 2009 | 179 | | não importada |
 | 2010 | 185 | | 90 (só o 1º dia) |
 | 2011 | 185 | | sem respostas no arquivo do Inep |
 | 2012 | 185 | | menos de 1.000 por questão |
@@ -73,6 +74,9 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 - **2015:** duas pessoas têm 45 respostas em Linguagens, em vez de 50. O script descarta e informa.
 - **2012:** Linguagens também vem com 45 respostas na regular, com o idioma primeiro, e 50 na PPL.
   Diferente de 2013 a 2015, o Inep deu a habilidade das duas provas.
+- **2009:** não houve língua estrangeira, então a prova tem 180 questões, com a 101 anulada. O 1º dia era Natureza (1 a 45) e
+  Humanas (46 a 90). O Inep só deu a habilidade de Linguagens e Matemática. A prova é a aplicada em dezembro, não a que vazou.
+  Ficaram de fora 1.574 pessoas em Humanas e cerca de 100 nas outras áreas, com caderno que não está no arquivo de itens.
 - **2010:** o que chamamos de PPL é também a reaplicação, e tem caderno azul (1 e 7). Só o 1º dia tem respostas no
   arquivo (4.683 participantes). O Inep só deu a habilidade da regular.
 - **2011:** os microdados não trazem as respostas da PPL, então ela fica sem número. A regular vem só com 45

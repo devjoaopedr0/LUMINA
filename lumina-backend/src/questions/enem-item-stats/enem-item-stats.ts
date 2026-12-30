@@ -1,3 +1,4 @@
+import data2009 from './data-2009.json';
 import data2010 from './data-2010.json';
 import data2011 from './data-2011.json';
 import data2012 from './data-2012.json';
@@ -42,7 +43,7 @@ interface ItemRow {
 }
 
 const BAND_LABELS = ['Até 499', '500 a 599', '600 a 699', '700 ou mais'];
-const FILES: { year: number; items: ItemRow[] }[] = [data2010, data2011, data2012, data2013, data2014, data2015, data2016, data2017, data2018, data2019, data2020, data2021, data2022, data2023, data2024, data2025];
+const FILES: { year: number; items: ItemRow[] }[] = [data2009, data2010, data2011, data2012, data2013, data2014, data2015, data2016, data2017, data2018, data2019, data2020, data2021, data2022, data2023, data2024, data2025];
 const keyOf = (year: number, application: string, number: number, language: string | null) => [year, application, number, language ?? ''].join('|');
 const INDEX = new Map(FILES.flatMap((file) => file.items.map((item) => [keyOf(file.year, item.application, item.number, item.language), item] as const)));
 
