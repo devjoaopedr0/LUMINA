@@ -104,6 +104,82 @@
   }
 }
 
+/* Flashcard em post-it (FlashcardNote). A cor vem da matéria, em data-cor. */
+@layer components {
+  .postit {
+    --postit-cor: #ffd83d;
+    --postit-papel: color-mix(in oklab, var(--postit-cor) 48%, white);
+    --postit-faixa: color-mix(in oklab, var(--postit-cor) 72%, white);
+    --postit-dobra: color-mix(in oklab, var(--postit-cor) 80%, #1f2937 12%);
+    --postit-canto: 1.75rem;
+    position: relative;
+    isolation: isolate;
+  }
+  .postit[data-cor="AZUL"] { --postit-cor: #7cc4ff; }
+  .postit[data-cor="VERDE"] { --postit-cor: #9bdc6a; }
+  .postit[data-cor="ROSA"] { --postit-cor: #ff9ec4; }
+  .postit[data-cor="LARANJA"] { --postit-cor: #ffb266; }
+  .postit[data-cor="LILAS"] { --postit-cor: #c3a6ff; }
+  .postit[data-cor="MENTA"] { --postit-cor: #6fdcc8; }
+
+  /* O cinza comum perde contraste sobre papel colorido. */
+  html:not(.dark) .postit { --color-graphite-500: #4b5563; }
+  .dark .postit {
+    --postit-papel: color-mix(in oklab, var(--postit-cor) 24%, #181d27);
+    --postit-faixa: color-mix(in oklab, var(--postit-cor) 34%, #181d27);
+    --postit-dobra: color-mix(in oklab, var(--postit-cor) 52%, #181d27);
+    --color-graphite-500: var(--color-graphite-700);
+  }
+
+  /* O papel fica atrás do texto: a sombra segue o canto dobrado sem borrar as letras. */
+  .postit::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 2px;
+    background:
+      linear-gradient(var(--postit-faixa), var(--postit-faixa)) top / 100% 1.25rem no-repeat,
+      linear-gradient(-45deg, transparent calc(var(--postit-canto) * 0.7071), var(--postit-papel) calc(var(--postit-canto) * 0.7071 + 0.5px));
+    filter: drop-shadow(0 1px 1px rgb(31 41 55 / 0.18)) drop-shadow(0 10px 10px rgb(31 41 55 / 0.16));
+  }
+  .postit::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: var(--postit-canto);
+    height: var(--postit-canto);
+    border-top-left-radius: 5px;
+    background: linear-gradient(-45deg, transparent 50%, var(--postit-dobra) calc(50% + 0.5px));
+    pointer-events: none;
+  }
+  .postit:focus { outline: none; }
+  .postit:focus-visible,
+  .postit-destacado { outline: 3px solid var(--color-graphite); outline-offset: 4px; }
+
+  .postit-mural { rotate: -0.8deg; }
+  :nth-child(even) > .postit-mural { rotate: 0.7deg; }
+  :nth-child(3n) > .postit-mural { rotate: -0.3deg; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .postit-mural { transition: rotate 200ms ease-out, translate 200ms ease-out; }
+    .postit-mural:hover,
+    .postit-mural:focus-within { rotate: 0deg; translate: 0 -3px; }
+    .postit-virar { animation: postit-virar 320ms ease-out; }
+  }
+
+  @media (forced-colors: active) {
+    .postit { border: 1px solid; }
+    .postit::before, .postit::after { display: none; }
+  }
+
+  @keyframes postit-virar {
+    from { transform: perspective(1200px) rotateY(-75deg); }
+    to { transform: perspective(1200px) rotateY(0deg); }
+  }
+}
+
 @layer utilities {
   .dashboard-sidebar {
     transform: translateX(-100%);
