@@ -69,6 +69,7 @@ export class GroupRoomsGateway implements OnGatewayInit, OnGatewayConnection, On
       const token = typeof client.handshake.auth?.token === 'string' ? client.handshake.auth.token : '';
       const payload = await this.jwt.verifyAsync<JwtPayload>(token);
       const user = await this.auth.validateUserById(payload.sub, payload.sessionVersion, payload.sessionId);
+      if (user.signupStep) throw new Error('cadastro incompleto');
       return user.id;
     } catch {
       client.emit('auth:error', { message: 'Sessão inválida.' });

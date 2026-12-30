@@ -34,6 +34,10 @@ export class UserResponseDto {
   emailVerified: boolean;
 
   @Expose()
+  @ApiProperty({ nullable: true, description: 'Etapa em que o cadastro parou (PLAN, COURSE, TRACKS, UNIVERSITY, SUBJECTS, INSTITUTION); null = concluído.' })
+  signupStep: string | null;
+
+  @Expose()
   @ApiProperty()
   status: string;
 

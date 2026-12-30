@@ -1,4 +1,4 @@
-import { AlertTriangle, Award, BookOpenCheck, BrainCircuit, CalendarDays, ClipboardCheck, Clock3, Database, FileText, Flag, History, Layers, LayoutDashboard, Lightbulb, ListChecks, Moon, NotebookPen, Palette, PenLine, ScanLine, School, Sparkles, Target, TrendingUp, Trophy, UserRound, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Award, BookOpenCheck, BrainCircuit, CalendarDays, ClipboardCheck, Wallet, Clock3, Database, FileText, Flag, History, Layers, LayoutDashboard, Lightbulb, ListChecks, Moon, NotebookPen, Palette, PenLine, ScanLine, School, Sparkles, Target, TrendingUp, Trophy, UserRound, Users, type LucideIcon } from "lucide-react";
 import type { NavRule } from "@/lib/navigation";
 
 export interface NavItem extends NavRule {
@@ -43,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/app/relatorios", label: "Relatórios", icon: FileText },
   { to: "/app/comparar", label: "Evolução", icon: TrendingUp },
   { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
+  { to: "/app/pagamentos", label: "Pagamentos por link", icon: Wallet },
   { to: "/app/custos-ia", label: "Custo da IA", icon: TrendingUp },
   { to: "/app/beta", label: "Beta: uso", icon: ClipboardCheck },
   { to: "/app/banco-multibancas", label: "Banco Multibancas", icon: Database },

@@ -1,25 +1,25 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Check, Crown, ExternalLink, Gift, Loader2, ShieldCheck } from 'lucide-react';
+import { Check, Crown, ExternalLink, Gift, Loader2 } from 'lucide-react';
+import { CheckoutForm } from '@/components/CheckoutForm';
+import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
-import { ApiError, apiBillingCancel, apiBillingCheckout, apiBillingMe, type BillingMe, type CheckoutBillingType } from '@/lib/api';
-import type { BillingCycle } from '@/lib/plans';
+import { ApiError, apiBillingCancel, apiBillingMe, type BillingMe } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import {
-  BILLING_TYPE_LABEL,
   CYCLE_LABEL,
   FEATURE_LABEL,
   PLAN_COMPARISON,
   billingStatusText,
+  chargeText,
   formatDate,
-  formatPrice,
-  installmentText,
-  maskCpfCnpj,
+  linkInReview,
   planOriginText,
+  providerLabel,
   usageRatio,
   usageText,
+  type SubscriptionView,
 } from '@/lib/plans';
 
 const token = () => getAccessToken() ?? '';
@@ -31,11 +31,6 @@ export function PlanSection() {
   const [me, setMe] = useState<BillingMe | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [cpfCnpj, setCpfCnpj] = useState('');
-  const [billingType, setBillingType] = useState<CheckoutBillingType>('UNDEFINED');
-  const [cycle, setCycle] = useState<BillingCycle | null>(null);
-  const [installments, setInstallments] = useState<number | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [notice, setNotice] = useState('');
@@ -67,23 +62,22 @@ export function PlanSection() {
     return () => window.clearTimeout(timer);
   }, [me, load]);
 
-  async function subscribe(event: FormEvent) {
-    event.preventDefault();
-    setSubmitting(true);
-    setError('');
-    try {
-      const chosen = selectedCycle ?? 'YEARLY';
-      const { subscription } = await apiBillingCheckout(
-        token(),
-        chosen === 'YEARLY' ? { cpfCnpj, cycle: chosen, installments: selectedInstallments } : { cpfCnpj, cycle: chosen, billingType },
-      );
-      await load();
-      if (subscription.invoiceUrl) window.open(subscription.invoiceUrl, '_blank', 'noopener,noreferrer');
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Não foi possível criar a assinatura.');
-    } finally {
-      setSubmitting(false);
-    }
+  // Mercado Pago: o aluno volta para cá e a confirmação pode levar alguns segundos.
+  const awaiting = me?.billing?.status === 'PENDING' && me.billing.source === 'MERCADO_PAGO';
+  useEffect(() => {
+    if (!awaiting) return;
+    const check = () => { if (!document.hidden) void load(); };
+    const timer = window.setInterval(check, 15_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [awaiting, load]);
+
+  async function openInvoice(subscription: SubscriptionView) {
+    await load();
+    if (subscription.invoiceUrl && !subscription.link) window.open(subscription.invoiceUrl, '_blank', 'noopener,noreferrer');
   }
 
   async function cancel() {
@@ -93,7 +87,8 @@ export function PlanSection() {
       const result = await apiBillingCancel(token());
       setConfirmCancel(false);
       await load();
-      if (result.refunded) setNotice('Plano anual cancelado. O estorno no cartão pode levar até 10 dias úteis.');
+      if (result.refundRequested) setNotice('Pedido de reembolso recebido. A equipe da Lumina vai devolver o valor pelo Mercado Pago.');
+      if (result.refunded) setNotice('Plano cancelado e reembolso pedido. No cartão, o estorno pode levar até 10 dias úteis.');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Não foi possível cancelar.');
     } finally {
@@ -103,19 +98,12 @@ export function PlanSection() {
 
   const billing = me?.billing ?? null;
   const offer = me?.checkout ?? null;
-  // O anual é a oferta principal: vem selecionado quando está configurado.
-  const selectedCycle: BillingCycle | null = cycle ?? offer?.recommended ?? null;
-  const maxInstallments = offer?.yearly?.maxInstallments ?? 12;
-  const selectedInstallments = installments ?? maxInstallments;
   const canSubscribe =
-    !!me?.isStudent && !!offer?.available && (!billing || billing.status === 'CANCELED' || billing.status === 'PENDING' || !!me.renewal?.canRenew);
-  const paying = billing && billing.status !== 'CANCELED';
-  const priceLabel =
-    selectedCycle === 'YEARLY' && offer?.yearly
-      ? installmentText(offer.yearly.priceCents, selectedInstallments)
-      : offer?.monthly
-        ? `${formatPrice(offer.monthly.priceCents)}/mês`
-        : '';
+    !!me?.isStudent && !!offer?.available && !(billing && linkInReview(billing)) && (!billing || billing.status === 'CANCELED' || billing.status === 'PENDING' || !!me.renewal?.canRenew);
+  const mercadoPago = billing?.source === 'MERCADO_PAGO';
+  const ended = mercadoPago && !!billing?.currentPeriodEnd && new Date(billing.currentPeriodEnd) <= new Date();
+  const byLink = !!billing?.link;
+  const paying = billing && !billing.link?.refundRequestedAt && billing.status !== 'CANCELED' && !ended;
 
   return (
     <section id="plano" ref={sectionRef} aria-labelledby="plano-titulo" className="mt-10 scroll-mt-6 border-t border-surface-line pt-10">
@@ -123,7 +111,7 @@ export function PlanSection() {
           <h2 id="plano-titulo" className="text-2xl font-semibold text-graphite">Meu plano</h2>
           <p className="mt-2 max-w-3xl text-sm text-graphite-500">
             Veja o que está incluído no seu plano, quanto você já usou e, se quiser, assine o Premium.
-            O pagamento acontece na página segura do Asaas: a Lumina não recebe dados do seu cartão.
+            O pagamento acontece na página segura do {providerLabel(me?.checkout.provider)}: a Lumina não recebe dados do seu cartão.
           </p>
         </header>
 
@@ -194,21 +182,20 @@ export function PlanSection() {
                 <p className="mt-2 text-sm text-graphite-500">{billingStatusText(billing)}</p>
                 {billing.priceCents ? (
                   <p className="mt-1 text-sm text-graphite-500">
-                    {billing.billingCycle === 'YEARLY'
-                      ? `${CYCLE_LABEL.YEARLY}: ${installmentText(billing.priceCents, billing.installmentCount ?? 1)}.`
-                      : `${formatPrice(billing.priceCents)} por mês.`}
+                    {billing.billingCycle === 'YEARLY' || mercadoPago ? `${CYCLE_LABEL[billing.billingCycle]}: ` : ''}{chargeText(billing)}.
                   </p>
                 ) : null}
                 {me.renewal?.canRenew ? (
                   <p className="mt-3 rounded-xl bg-primary/10 p-3 text-sm">
-                    Seu Premium termina em {formatDate(me.renewal.endsAt)}. Renove abaixo para não perder o acesso.
+                    Seu Premium {ended ? 'terminou' : 'termina'} em {formatDate(me.renewal.endsAt)}. Renove abaixo para {ended ? 'voltar a usar' : 'não perder o acesso'}.
                   </p>
                 ) : null}
+                {byLink && billing.status === 'PENDING' ? <div className="max-w-xl"><LinkPaymentPanel billing={billing} onSent={load} /></div> : null}
                 <div className="mt-5 flex flex-wrap gap-3">
-                  {billing.invoiceUrl && billing.status !== 'CANCELED' ? (
+                  {!byLink && billing.invoiceUrl && billing.status !== 'CANCELED' ? (
                     <a
                       href={billing.invoiceUrl}
-                      target="_blank"
+                      target={mercadoPago ? '_self' : '_blank'}
                       rel="noopener noreferrer"
                       className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-graphite"
                     >
@@ -224,7 +211,12 @@ export function PlanSection() {
                 {confirmCancel ? (
                   <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
                     <p>
-                      {billing.billingCycle === 'YEARLY'
+                      {mercadoPago
+                        ? billing.status === 'PENDING'
+                          ? byLink ? 'O pedido será cancelado. Se você já pagou, avise antes de cancelar.' : 'O link de pagamento será encerrado. Se você já pagou, espere a confirmação.'
+                          : byLink ? 'Nos 7 primeiros dias você pode pedir o reembolso integral. A equipe devolve o valor pelo Mercado Pago, e então o Premium acaba.'
+                          : 'Nos 7 primeiros dias o valor é devolvido por inteiro e o Premium acaba na hora. Depois disso não há o que cancelar: o plano não renova sozinho.'
+                        : billing.billingCycle === 'YEARLY'
                         ? billing.status === 'PENDING'
                           ? 'A cobrança do plano anual ainda não paga será removida.'
                           : 'Nos 7 primeiros dias o plano anual é estornado por inteiro e o Premium acaba na hora. Depois disso não há cobrança a cancelar: o anual não renova sozinho.'
@@ -275,104 +267,9 @@ export function PlanSection() {
               ) : null}
 
               {canSubscribe && offer ? (
-                <form onSubmit={(e) => void subscribe(e)} className="mt-6 space-y-5">
-                  <fieldset>
-                    <legend className="text-sm font-semibold">Escolha o plano</legend>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      {offer.yearly ? (
-                        <label
-                          className={`relative cursor-pointer rounded-2xl border-2 p-5 transition ${selectedCycle === 'YEARLY' ? 'border-primary bg-primary/5' : 'border-surface-line bg-white'}`}
-                        >
-                          <input type="radio" name="cycle" value="YEARLY" className="sr-only" checked={selectedCycle === 'YEARLY'} onChange={() => setCycle('YEARLY')} />
-                          <span className="absolute -top-3 left-4 rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-graphite">
-                            Mais escolhido
-                          </span>
-                          <span className="block text-lg font-bold">Anual</span>
-                          <span className="mt-1 block text-2xl font-bold">
-                            {offer.yearly.maxInstallments}x de {formatPrice(offer.yearly.installmentCents)}
-                          </span>
-                          <span className="mt-1 block text-sm text-graphite-500">{formatPrice(offer.yearly.priceCents)} por 12 meses, no cartão</span>
-                          {offer.yearly.savingsCents ? (
-                            <span className="mt-3 inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-                              Economize {formatPrice(offer.yearly.savingsCents)} ({offer.yearly.savingsPercent}%) em relação ao mensal
-                            </span>
-                          ) : null}
-                        </label>
-                      ) : null}
-                      {offer.monthly ? (
-                        <label
-                          className={`cursor-pointer rounded-2xl border-2 p-5 transition ${selectedCycle === 'MONTHLY' ? 'border-primary bg-primary/5' : 'border-surface-line bg-white'}`}
-                        >
-                          <input type="radio" name="cycle" value="MONTHLY" className="sr-only" checked={selectedCycle === 'MONTHLY'} onChange={() => setCycle('MONTHLY')} />
-                          <span className="block text-lg font-bold">Mensal</span>
-                          <span className="mt-1 block text-2xl font-bold">{formatPrice(offer.monthly.priceCents)}/mês</span>
-                          <span className="mt-1 block text-sm text-graphite-500">Renova todo mês; cancele quando quiser</span>
-                        </label>
-                      ) : null}
-                    </div>
-                  </fieldset>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-sm font-semibold">
-                      CPF ou CNPJ de quem paga
-                      <Input
-                        className="mt-2"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        value={cpfCnpj}
-                        onChange={(e) => setCpfCnpj(maskCpfCnpj(e.target.value))}
-                        placeholder="000.000.000-00"
-                        required
-                      />
-                    </label>
-                    {selectedCycle === 'YEARLY' && offer.yearly ? (
-                      <label className="block text-sm font-semibold">
-                        Parcelas no cartão
-                        <select
-                          className="mt-2 h-12 w-full rounded-xl border border-surface-line bg-white px-4 text-sm"
-                          value={selectedInstallments}
-                          onChange={(e) => setInstallments(Number(e.target.value))}
-                        >
-                          {Array.from({ length: maxInstallments }, (_, i) => maxInstallments - i).map((n) => (
-                            <option key={n} value={n}>
-                              {installmentText(offer.yearly!.priceCents, n)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : (
-                      <label className="block text-sm font-semibold">
-                        Forma de pagamento
-                        <select
-                          className="mt-2 h-12 w-full rounded-xl border border-surface-line bg-white px-4 text-sm"
-                          value={billingType}
-                          onChange={(e) => setBillingType(e.target.value as CheckoutBillingType)}
-                        >
-                          {(Object.keys(BILLING_TYPE_LABEL) as CheckoutBillingType[]).map((type) => (
-                            <option key={type} value={type}>
-                              {BILLING_TYPE_LABEL[type]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                  </div>
-
-                  <Button type="submit" disabled={submitting || !selectedCycle}>
-                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crown className="h-4 w-4" />}
-                    {me.renewal?.canRenew ? 'Renovar' : 'Assinar'} {selectedCycle ? CYCLE_LABEL[selectedCycle].toLowerCase() : ''}: {priceLabel}
-                  </Button>
-                  <p className="flex items-start gap-2 text-xs text-graphite-500">
-                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      O CPF/CNPJ vai direto para o Asaas, que emite a cobrança; a Lumina não o guarda.
-                      {selectedCycle === 'YEARLY'
-                        ? ' O anual é pago no cartão, não renova sozinho e pode ser cancelado com reembolso integral em até 7 dias.'
-                        : ' O mensal renova todo mês até você cancelar.'}
-                      {me.tier !== 'FREE' && me.accessUntil ? ` Como você já tem Premium, a primeira cobrança vence em ${formatDate(me.accessUntil)}.` : ''}
-                    </span>
-                  </p>
-                </form>
+                <div className="mt-6">
+                  <CheckoutForm me={me} onCreated={openInvoice} />
+                </div>
               ) : null}
 
               {me.isStudent && !me.checkout.available && me.tier === 'FREE' ? (

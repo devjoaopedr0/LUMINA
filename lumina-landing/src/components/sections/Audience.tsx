@@ -1,10 +1,11 @@
 import { Building2, Check, GraduationCap, Presentation } from "lucide-react";
 import { Reveal } from "@/components/ui/Reveal";
+import { CONTACT_EMAIL } from "@/lib/config";
 
-const AUDIENCES = [
+const AUDIENCES: { icon: typeof Check; title: string; note?: string; contact?: boolean; items: string[] }[] = [
   { icon: GraduationCap, title: "Para quem estuda", items: ["Cronograma e próximo passo do dia", "Questões, simulados e redação", "LuminIA para tirar dúvidas"] },
-  { icon: Presentation, title: "Para quem ensina", items: ["Gestão de turmas sem custo", "Cartão-resposta corrigido por foto", "Desempenho por turma e por aluno"] },
-  { icon: Building2, title: "Para escolas e cursinhos", items: ["Uma licença para todos os alunos", "Premium estendido à base", "Acompanhamento da coordenação"] },
+  { icon: Presentation, title: "Para quem ensina", note: "Pela sua escola ou cursinho", items: ["Gestão de turmas", "Cartão-resposta corrigido por foto", "Desempenho por turma e por aluno"] },
+  { icon: Building2, title: "Para escolas e cursinhos", note: "Plano sob consulta", contact: true, items: ["Premium para os alunos da escola", "Turmas, simulados e cartão-resposta", "Acompanhamento da coordenação"] },
 ];
 
 export function Audience() {
@@ -21,6 +22,7 @@ export function Audience() {
             <Reveal key={a.title} className="md:px-8 md:first:pl-0 md:last:pr-0">
               <a.icon className="h-8 w-8 text-primary-700" />
               <h3 className="mt-5 text-2xl font-medium text-ink">{a.title}</h3>
+              {a.note ? <p className="mt-2 text-sm font-semibold text-primary-700">{a.note}</p> : null}
               <ul className="mt-4 grid gap-3">
                 {a.items.map((item) => (
                   <li key={item} className="flex gap-2.5 text-base text-graphite-700">
@@ -29,6 +31,11 @@ export function Audience() {
                   </li>
                 ))}
               </ul>
+              {a.contact && CONTACT_EMAIL ? (
+                <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Lumina para a minha escola")}`} className="mt-5 inline-block font-semibold text-ink underline underline-offset-4">
+                  Falar com a equipe
+                </a>
+              ) : null}
             </Reveal>
           ))}
         </div>

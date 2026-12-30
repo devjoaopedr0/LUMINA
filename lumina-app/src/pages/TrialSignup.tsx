@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ApiError, apiRequestTrial } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useSignupProfiles } from "@/lib/use-signup-profiles";
 import { TEACHER_SUBJECTS } from "@/lib/teacher-subjects";
 
 type Role = "STUDENT" | "TEACHER";
@@ -22,7 +23,9 @@ const ROLES: { value: Role; label: string; icon: typeof GraduationCap }[] = [
 export function TrialSignup() {
   const [params] = useSearchParams();
   const source = /^[a-z0-9-]{1,40}$/.test(params.get("origem") ?? "") ? params.get("origem")! : "site";
-  const [role, setRole] = useState<Role | null>(null);
+  const canPick = useSignupProfiles().includes("TEACHER");
+  const [picked, setRole] = useState<Role | null>(null);
+  const role = canPick ? picked : "STUDENT";
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -87,26 +90,28 @@ export function TrialSignup() {
       </div>
 
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <fieldset>
-          <legend className="mb-1.5 block text-sm font-medium text-graphite">Você é</legend>
-          <div className="grid grid-cols-2 gap-3">
-            {ROLES.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={role === option.value}
-                onClick={() => setRole(option.value)}
-                className={cn(
-                  "flex items-center justify-center gap-2 rounded-xl border bg-white p-4 text-sm font-semibold text-graphite transition-colors",
-                  role === option.value ? "border-primary-600 ring-2 ring-primary/30" : "border-surface-line hover:border-primary-600",
-                )}
-              >
-                <option.icon className="h-4 w-4 text-primary-700" />
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        {canPick ? (
+          <fieldset>
+            <legend className="mb-1.5 block text-sm font-medium text-graphite">Você é</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {ROLES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={role === option.value}
+                  onClick={() => setRole(option.value)}
+                  className={cn(
+                    "flex items-center justify-center gap-2 rounded-xl border bg-white p-4 text-sm font-semibold text-graphite transition-colors",
+                    role === option.value ? "border-primary-600 ring-2 ring-primary/30" : "border-surface-line hover:border-primary-600",
+                  )}
+                >
+                  <option.icon className="h-4 w-4 text-primary-700" />
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
 
         <div className="grid grid-cols-2 gap-3">
           <div>

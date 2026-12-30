@@ -5,6 +5,7 @@ import {
   ArrayMaxSize,
   Equals,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsString,
   Matches,
@@ -34,6 +35,11 @@ export class RegisterDto {
   @IsOptional()
   @IsIn(['STUDENT_INDEPENDENT', 'TEACHER'])
   accountType?: 'STUDENT_INDEPENDENT' | 'TEACHER';
+
+  @ApiProperty({ required: false, description: 'Conta do responsável por uma instituição: os dados dela entram na última etapa (POST /signup/institution).' })
+  @IsOptional()
+  @IsBoolean()
+  asInstitution?: boolean;
 
   @ApiProperty({ required: false, description: 'Matéria lecionada. Preencher apenas ao cadastrar uma conta de professor.' })
   @IsOptional()

@@ -99,13 +99,13 @@ export function TrialRequestsAdmin() {
 
                 {result ? (
                   <div role="status" className="mt-4 rounded-xl border border-success/20 bg-success/5 p-3 text-sm">
-                    <p>Conta criada com Premium até {date(result.accessUntil)}.</p>
+                    <p>{result.linkExpiresAt ? "Conta criada" : "Conta que já existia liberada"} com Premium até {date(result.accessUntil)}.</p>
                     {result.emailSent ? (
                       <p className="mt-1">O link de acesso foi enviado para o e-mail da pessoa.</p>
                     ) : (
                       <>
                         <p className="mt-1 font-semibold text-alert">O e-mail não saiu (envio de e-mails desligado ou com erro).</p>
-                        <p className="mt-1">Envie este link à pessoa por outro meio. Ele vale até {date(result.linkExpiresAt)} e só uma vez:</p>
+                        <p className="mt-1">Envie este link à pessoa por outro meio. {result.linkExpiresAt ? `Ele vale até ${date(result.linkExpiresAt)} e só uma vez:` : "Ela entra com a conta que já criou:"}</p>
                         <div className="mt-2 flex gap-2">
                           <input readOnly value={result.accessUrl} className="h-10 min-w-0 flex-1 rounded-lg border border-surface-line bg-white px-3 text-xs" onFocus={(e) => e.target.select()} />
                           <Button type="button" variant="outline" onClick={() => void copy(row.id, result.accessUrl ?? "")}>

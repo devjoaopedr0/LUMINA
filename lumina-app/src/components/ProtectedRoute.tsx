@@ -3,6 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { TermsGate } from "@/components/auth/TermsGate";
 import { canAccessPath } from "@/lib/navigation";
+import { SIGNUP_PATH } from "@/lib/signup-flow";
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading, connectionError, retrySession } = useAuth();
@@ -24,6 +25,9 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
   // Sem o aceite da versão vigente dos Termos (LGPD), nada do app abre.
   if (!user.termsCurrent) return <TermsGate />;
+
+  // Cadastro pela metade (ex.: pagamento pendente): retoma da etapa em que parou.
+  if (user.signupStep && location.pathname.startsWith('/app')) return <Navigate to={SIGNUP_PATH} replace />;
 
   // Tela de outro perfil (ex.: professor no cronograma do aluno): volta à visão geral.
   if (!canAccessPath(location.pathname, user.accountType)) return <Navigate to="/app" replace />;

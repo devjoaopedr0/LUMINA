@@ -5,10 +5,11 @@ export const CHECKOUT_BILLING_TYPES = ['PIX', 'BOLETO', 'CREDIT_CARD', 'UNDEFINE
 export type CheckoutBillingType = (typeof CHECKOUT_BILLING_TYPES)[number];
 
 export class CheckoutDto {
-  @ApiProperty({ description: 'CPF ou CNPJ de quem paga (só repassado ao Asaas, não é guardado).', example: '123.456.789-09' })
+  @ApiPropertyOptional({ description: 'CPF ou CNPJ de quem paga. Obrigatório só no Asaas, para onde é repassado; não é guardado.', example: '123.456.789-09' })
+  @IsOptional()
   @IsString()
   @Matches(/^[\d.\-/ ]{11,20}$/, { message: 'Informe um CPF ou CNPJ válido.' })
-  cpfCnpj!: string;
+  cpfCnpj?: string;
 
   @ApiPropertyOptional({ enum: ['YEARLY', 'MONTHLY'], default: 'YEARLY', description: 'Anual (cartão, em até 12x, sem renovação automática) ou mensal (recorrente).' })
   @IsOptional()
@@ -55,4 +56,25 @@ export class AdminGrantDto {
   @IsString()
   @MaxLength(300)
   note!: string;
+}
+
+const OPERATION = /^\d{6,20}$/;
+const operationMessage = 'O número da operação tem só números, de 6 a 20.';
+
+export class LinkPaymentClaimDto {
+  @ApiProperty({ description: 'Nome de quem pagou, como aparece no Mercado Pago.' })
+  @IsString()
+  @MaxLength(120)
+  payerName!: string;
+
+  @ApiPropertyOptional({ description: 'Número da operação, no comprovante do Mercado Pago.' })
+  @IsOptional()
+  @Matches(OPERATION, { message: operationMessage })
+  operation?: string;
+}
+
+export class LinkPaymentConfirmDto {
+  @ApiProperty({ description: 'Número da operação conferido no painel do Mercado Pago.' })
+  @Matches(OPERATION, { message: operationMessage })
+  operation!: string;
 }

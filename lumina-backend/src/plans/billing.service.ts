@@ -19,12 +19,14 @@ import { EmailService } from '../mailer/email.service';
 import { UserWithProfile } from '../users/users.repository';
 import { AsaasClient, asaasConfigFromEnv } from './asaas.client';
 import { applyAsaasEvent, asaasReferenceOf, AsaasWebhookPayload } from './asaas-events';
-import { AdminGrantDto, CheckoutDto } from './billing.dto';
+import { AdminGrantDto, CheckoutDto, LinkPaymentClaimDto } from './billing.dto';
 import { isValidCpfCnpj, onlyDigits } from './cpf-cnpj';
 import { Entitlement, EntitlementsService } from './entitlements.service';
 import { addMonths } from './founder-policy';
 import { FoundersService } from './founders.service';
 import { dayPeriod, TIER_LABELS } from './plan-limits';
+import { MercadoPagoService } from './mercado-pago.service';
+import { isAwaitingReview, isLinkCharge, linkProgress, paymentLinkFromEnv, PaymentLinksService } from './payment-links.service';
 import { PlanUsageService } from './plan-usage.service';
 
 const OPEN_STATUSES: SubscriptionStatus[] = [SubscriptionStatus.PENDING, SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE];
@@ -34,6 +36,17 @@ const STUDENT_TYPES: AccountType[] = [AccountType.STUDENT_INDEPENDENT, AccountTy
 export const YEARLY_WITHDRAWAL_DAYS = 7;
 /** Renovação do anual fica disponível nos últimos 30 dias de acesso. */
 export const RENEWAL_WINDOW_DAYS = 30;
+/** O mês avulso (Mercado Pago) pode ser renovado na última semana. */
+export const MONTHLY_RENEWAL_WINDOW_DAYS = 7;
+
+const PAID_SOURCES: SubscriptionSource[] = [SubscriptionSource.ASAAS, SubscriptionSource.MERCADO_PAGO];
+
+export type PaymentProvider = 'MERCADO_PAGO' | 'ASAAS';
+
+/** Quem recebe as cobranças novas. As já criadas seguem no provedor delas. */
+export function paymentProviderFromEnv(raw = process.env.PAYMENT_PROVIDER): PaymentProvider {
+  return raw?.trim().toUpperCase() === 'ASAAS' ? 'ASAAS' : 'MERCADO_PAGO';
+}
 
 /** "29,90" ou "29.90" → 2990; null quando ausente ou inválido. */
 export function priceCentsFromEnv(raw: string | undefined): number | null {
@@ -99,6 +112,14 @@ export interface SubscriptionView {
   currentPeriodEnd: string | null;
   canceledAt: string | null;
   founderNumber: number | null;
+  /** Só na cobrança por link fixo, que uma pessoa confere. */
+  link: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
+}
+
+function linkView(sub: Subscription): SubscriptionView['link'] {
+  if (!isLinkCharge(sub)) return null;
+  const { claimedAt = null, rejectedAt = null, refundRequestedAt = null } = linkProgress(sub);
+  return { claimedAt, rejectedAt, refundRequestedAt };
 }
 
 function view(sub: Subscription): SubscriptionView {
@@ -115,6 +136,7 @@ function view(sub: Subscription): SubscriptionView {
     currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
     canceledAt: sub.canceledAt?.toISOString() ?? null,
     founderNumber: sub.founderNumber,
+    link: linkView(sub),
   };
 }
 
@@ -129,6 +151,8 @@ export class BillingService {
     private readonly founders: FoundersService,
     // Só avisa: pedir um e-mail nunca falha nem muda a assinatura.
     @Optional() private readonly emails?: EmailService,
+    @Optional() private readonly mercadoPago?: MercadoPagoService,
+    @Optional() private readonly links?: PaymentLinksService,
   ) {}
 
   /** Null quando a cobrança não está configurada (sem chave do Asaas). */
@@ -140,11 +164,18 @@ export class BillingService {
   // ------------------------------------------------------------ aluno
 
   async me(userId: string, now: Date = new Date()) {
-    const entitlement = await this.entitlements.resolve(userId, now);
-    let billing = await this.currentAsaasSubscription(userId);
-    if (billing && billing.status === SubscriptionStatus.PENDING && !billing.invoiceUrl) {
-      billing = await this.refreshInvoiceUrl(billing);
+    let billing = await this.currentPaidSubscription(userId);
+    if (billing?.status === SubscriptionStatus.PENDING) {
+      // Antes de ler o plano: o pagamento pode ter acabado de ser aprovado.
+      if (billing.source === SubscriptionSource.MERCADO_PAGO && !isLinkCharge(billing)) billing = (await this.mercadoPago?.reconcile(billing, now)) ?? billing;
+      else if (!billing.invoiceUrl) billing = await this.refreshInvoiceUrl(billing);
     }
+    const entitlement = await this.entitlements.resolve(userId, now);
+    const provider = paymentProviderFromEnv();
+    // No Mercado Pago, cada plano sai pelo link fixo dele ou, sem link, pela API.
+    const byApi = provider === 'ASAAS' ? !!asaasConfigFromEnv() : !!this.mercadoPago?.configured();
+    const manual = provider === 'MERCADO_PAGO' && !!(paymentLinkFromEnv(BillingCycle.MONTHLY) || paymentLinkFromEnv(BillingCycle.YEARLY));
+    const payable = (cycle: BillingCycle) => !manual || byApi || !!paymentLinkFromEnv(cycle);
     return {
       tier: entitlement.tier,
       tierLabel: TIER_LABELS[entitlement.tier],
@@ -154,13 +185,16 @@ export class BillingService {
       access: entitlement.subscription ? view(entitlement.subscription) : null,
       billing: billing ? view(billing) : null,
       usage: await this.usage.usage(userId, entitlement, now),
-      checkout: checkoutOffer(
-        entitlement.isStudent,
-        !!asaasConfigFromEnv(),
-        monthlyPriceCents(),
-        yearlyPriceCents(),
-        maxInstallmentsFromEnv(),
-      ),
+      checkout: {
+        provider,
+        ...checkoutOffer(
+          entitlement.isStudent,
+          byApi || manual,
+          payable(BillingCycle.MONTHLY) ? monthlyPriceCents() : null,
+          payable(BillingCycle.YEARLY) ? yearlyPriceCents() : null,
+          maxInstallmentsFromEnv(),
+        ),
+      },
       renewal: billing ? this.renewalInfo(billing, now) : null,
       founderCampaign: await this.founders.campaign(now),
     };
@@ -170,7 +204,10 @@ export class BillingService {
     if (!STUDENT_TYPES.includes(user.accountType)) {
       throw new ForbiddenException('O Premium individual é para contas de aluno.');
     }
-    const cpfCnpj = onlyDigits(dto.cpfCnpj);
+    // No cadastro, o e-mail vem antes: recibo e senha dependem dele.
+    if (user.signupStep && !user.emailVerified) throw new ForbiddenException('Confirme seu e-mail antes de assinar.');
+    if (paymentProviderFromEnv() === 'MERCADO_PAGO') return this.checkoutMercadoPago(user, dto, now);
+    const cpfCnpj = onlyDigits(dto.cpfCnpj ?? '');
     if (!isValidCpfCnpj(cpfCnpj)) throw new BadRequestException('CPF ou CNPJ inválido.');
     const cycle = dto.cycle === 'MONTHLY' ? BillingCycle.MONTHLY : BillingCycle.YEARLY;
     const yearly = cycle === BillingCycle.YEARLY;
@@ -187,7 +224,7 @@ export class BillingService {
       throw new BadRequestException(`Escolha de 1 a ${maxInstallments} parcelas.`);
     }
 
-    const open = await this.currentAsaasSubscription(user.id);
+    const open = await this.currentPaidSubscription(user.id);
     if (open && (open.status === SubscriptionStatus.ACTIVE || open.status === SubscriptionStatus.PAST_DUE) && !this.renewalInfo(open, now).canRenew) {
       throw new ConflictException('Você já tem o Premium. A renovação abre nos últimos 30 dias do seu plano.');
     }
@@ -196,7 +233,7 @@ export class BillingService {
       if (open.billingCycle === cycle && (!yearly || open.installmentCount === installments)) {
         return { subscription: view(await this.refreshInvoiceUrl(open)) };
       }
-      await this.discardPending(open, asaas, now);
+      await this.discardPending(open, now);
     }
 
     // Quem já tem acesso (fundador, concessão ou plano que está acabando) só
@@ -266,6 +303,58 @@ export class BillingService {
     }
   }
 
+  private async checkoutMercadoPago(user: UserWithProfile, dto: CheckoutDto, now: Date) {
+    const cycle = dto.cycle === 'MONTHLY' ? BillingCycle.MONTHLY : BillingCycle.YEARLY;
+    const priceCents = cycle === BillingCycle.YEARLY ? yearlyPriceCents() : monthlyPriceCents();
+    const link = this.links ? paymentLinkFromEnv(cycle) : null;
+    if ((!link && !this.mercadoPago?.configured()) || priceCents === null) {
+      throw new ServiceUnavailableException('Este plano ainda não está disponível. Tente novamente em breve.');
+    }
+    let open = await this.currentPaidSubscription(user.id);
+    // Trocar de plano logo depois de pagar não pode gerar outra cobrança.
+    if (open?.source === SubscriptionSource.MERCADO_PAGO && !isLinkCharge(open)) open = (await this.mercadoPago?.reconcile(open, now, true)) ?? open;
+    if (open && (open.status === SubscriptionStatus.ACTIVE || open.status === SubscriptionStatus.PAST_DUE) && !this.renewalInfo(open, now).canRenew) {
+      throw new ConflictException('Você já tem o Premium. A renovação abre quando o seu período estiver perto do fim.');
+    }
+    if (open?.status === SubscriptionStatus.PENDING) {
+      if (isLinkCharge(open) && isAwaitingReview(open)) throw new ConflictException('Seu pagamento está em conferência. Espere a confirmação antes de escolher outro plano.');
+      const sameWay = link ? open.invoiceUrl === link : !isLinkCharge(open);
+      if (open.source === SubscriptionSource.MERCADO_PAGO && open.billingCycle === cycle && open.priceCents === priceCents && open.invoiceUrl && sameWay) {
+        return { subscription: view(open) };
+      }
+      await this.discardPending(open, now);
+    }
+    if (link && this.links) return { subscription: view(await this.links.start(user.id, cycle, priceCents, link)) };
+    if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
+    return { subscription: view(await this.mercadoPago.start(user.id, cycle, priceCents, maxInstallmentsFromEnv())) };
+  }
+
+  /** O aluno avisa que pagou pelo link fixo. */
+  async claimLinkPayment(userId: string, dto: LinkPaymentClaimDto) {
+    if (!this.links) throw new ServiceUnavailableException('O pagamento por link não está configurado.');
+    return { subscription: view(await this.links.claim(userId, dto.payerName, dto.operation)) };
+  }
+
+  private async cancelLink(sub: Subscription, now: Date) {
+    // Se já pagou, o pedido continua na fila da administração mesmo cancelado.
+    if (sub.status === SubscriptionStatus.PENDING) return { subscription: view(await this.discardPending(sub, now)) };
+    if (!this.links) throw new ServiceUnavailableException('O pagamento por link não está configurado.');
+    return { subscription: view(await this.links.requestRefund(sub, now)), refundRequested: true };
+  }
+
+  private async cancelMercadoPago(sub: Subscription, now: Date) {
+    if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
+    if (sub.status === SubscriptionStatus.PENDING) {
+      if ((await this.mercadoPago.reconcile(sub, now, true)).status !== SubscriptionStatus.PENDING) {
+        throw new ConflictException('Seu pagamento acabou de ser confirmado. Atualize a página para ver o plano.');
+      }
+      return { subscription: view(await this.mercadoPago.discard(sub, now)) };
+    }
+    const refunded = await this.mercadoPago.refund(sub, now);
+    await this.notifyCancelled(sub.userId as string, sub.id);
+    return { subscription: view(refunded), refunded: true };
+  }
+
   /**
    * Mensal: encerra a recorrência; o que já foi pago vale até o fim.
    * Anual: sem pagamento, remove a cobrança; pago há até 7 dias, estorna tudo
@@ -273,15 +362,17 @@ export class BillingService {
    * anual não renova sozinho.
    */
   async cancel(userId: string, now: Date = new Date()) {
-    const open = await this.currentAsaasSubscription(userId);
+    const open = await this.currentPaidSubscription(userId);
     if (!open) throw new NotFoundException('Você não tem assinatura ativa para cancelar.');
     if (open.status === SubscriptionStatus.CANCELED) throw new ConflictException('Esta assinatura já foi cancelada.');
+    if (isLinkCharge(open)) return this.cancelLink(open, now);
+    if (open.source === SubscriptionSource.MERCADO_PAGO) return this.cancelMercadoPago(open, now);
     const asaas = this.asaas();
     if (!asaas) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
 
     if (open.billingCycle === BillingCycle.YEARLY) {
       if (open.status === SubscriptionStatus.PENDING) {
-        return { subscription: view(await this.discardPending(open, asaas, now)) };
+        return { subscription: view(await this.discardPending(open, now)) };
       }
       if (now.getTime() - open.createdAt.getTime() > YEARLY_WITHDRAWAL_DAYS * 86_400_000) {
         const until = open.currentPeriodEnd ? ` e vale até ${open.currentPeriodEnd.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : '';
@@ -316,13 +407,17 @@ export class BillingService {
   private renewalInfo(sub: Subscription, now: Date) {
     const end = sub.currentPeriodEnd;
     const paid = sub.status === SubscriptionStatus.ACTIVE || sub.status === SubscriptionStatus.PAST_DUE || sub.status === SubscriptionStatus.CANCELED;
-    const recurring = sub.billingCycle === BillingCycle.MONTHLY && sub.status !== SubscriptionStatus.CANCELED;
-    const canRenew = paid && !recurring && !!end && end.getTime() - now.getTime() <= RENEWAL_WINDOW_DAYS * 86_400_000;
+    const mercadoPago = sub.source === SubscriptionSource.MERCADO_PAGO;
+    const recurring = !mercadoPago && sub.billingCycle === BillingCycle.MONTHLY && sub.status !== SubscriptionStatus.CANCELED;
+    const windowDays = mercadoPago && sub.billingCycle === BillingCycle.MONTHLY ? MONTHLY_RENEWAL_WINDOW_DAYS : RENEWAL_WINDOW_DAYS;
+    const canRenew = paid && !recurring && !!end && end.getTime() - now.getTime() <= windowDays * 86_400_000;
     return { canRenew, endsAt: end?.toISOString() ?? null };
   }
 
-  /** Desfaz uma cobrança ainda não paga, no Asaas e aqui. */
-  private async discardPending(sub: Subscription, asaas: AsaasClient | null, now: Date): Promise<Subscription> {
+  /** Desfaz uma cobrança ainda não paga, no provedor dela e aqui. */
+  private async discardPending(sub: Subscription, now: Date): Promise<Subscription> {
+    if (sub.source === SubscriptionSource.MERCADO_PAGO && this.mercadoPago) return this.mercadoPago.discard(sub, now);
+    const asaas = this.asaas();
     if (asaas) {
       if (sub.providerSubscriptionId) await asaas.deleteSubscription(sub.providerSubscriptionId);
       else if (sub.providerInstallmentId) {
@@ -436,7 +531,7 @@ export class BillingService {
     await this.assertAdmin(adminId);
     const sub = await this.prisma.subscription.findUnique({ where: { id: subscriptionId } });
     if (!sub) throw new NotFoundException('Concessão não encontrada.');
-    if (sub.source === SubscriptionSource.ASAAS) throw new BadRequestException('Assinatura paga: cancele pela conta do aluno ou no Asaas.');
+    if (PAID_SOURCES.includes(sub.source)) throw new BadRequestException('Assinatura paga: cancele pela conta do aluno ou no provedor de pagamento.');
     const updated = await this.prisma.subscription.update({
       where: { id: sub.id },
       data: { status: SubscriptionStatus.CANCELED, canceledAt: now, currentPeriodEnd: now },
@@ -461,14 +556,14 @@ export class BillingService {
   }
 
   /** Assinatura paga mais recente ainda aberta (ou cancelada com acesso). */
-  private async currentAsaasSubscription(userId: string): Promise<Subscription | null> {
+  private async currentPaidSubscription(userId: string): Promise<Subscription | null> {
     const open = await this.prisma.subscription.findFirst({
-      where: { userId, source: SubscriptionSource.ASAAS, status: { in: OPEN_STATUSES } },
+      where: { userId, source: { in: PAID_SOURCES }, status: { in: OPEN_STATUSES } },
       orderBy: { createdAt: 'desc' },
     });
     if (open) return open;
     return this.prisma.subscription.findFirst({
-      where: { userId, source: SubscriptionSource.ASAAS, status: SubscriptionStatus.CANCELED, currentPeriodEnd: { gt: new Date() } },
+      where: { userId, source: { in: PAID_SOURCES }, status: SubscriptionStatus.CANCELED, currentPeriodEnd: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
     });
   }

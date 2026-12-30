@@ -77,6 +77,7 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   // Grupos de estudo são dos alunos; o admin entra para moderar denúncias.
   [/^\/app\/grupos/, ['student', 'admin']],
   [/^\/app\/testes/, A],
+  [/^\/app\/pagamentos/, A],
   [/^\/app\/custos-ia/, A],
   [/^\/app\/beta/, A],
   [/^\/app\/banco-multibancas/, A],

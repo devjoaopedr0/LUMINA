@@ -148,12 +148,32 @@ class EnvironmentVariables {
   @IsIn(['true', 'false'])
   EMAIL_MARKETING_ENABLED?: string;
 
-  // Planos e cobrança (Asaas). Opcionais: sem ASAAS_API_KEY ou sem preço, o
+  // Planos e cobrança. Opcionais: sem a chave do provedor em uso ou sem preço, o
   // app funciona e a assinatura aparece como "em breve".
   // Videoaulas da LuminIA (YouTube Data API v3). Sem ela, o app mostra só o link da busca.
   @IsOptional()
   @IsString()
   YOUTUBE_API_KEY?: string;
+
+  @IfSet('PAYMENT_PROVIDER')
+  @IsIn(['MERCADO_PAGO', 'ASAAS'])
+  PAYMENT_PROVIDER?: string;
+
+  @IsOptional()
+  @IsString()
+  MERCADO_PAGO_ACCESS_TOKEN?: string;
+
+  @IsOptional()
+  @IsString()
+  MERCADO_PAGO_WEBHOOK_SECRET?: string;
+
+  @IsOptional()
+  @IsString()
+  MERCADO_PAGO_MONTHLY_LINK?: string;
+
+  @IsOptional()
+  @IsString()
+  MERCADO_PAGO_YEARLY_LINK?: string;
 
   @IsOptional()
   @IsString()

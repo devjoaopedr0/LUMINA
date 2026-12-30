@@ -16,7 +16,7 @@ export function Offer() {
             <div className="relative grid gap-10 md:grid-cols-[1.25fr_1fr] md:items-center md:gap-24">
               <div className="md:pr-6">
                 <h2 className="text-4xl leading-[1.04] font-medium text-ink lg:text-[3.4rem]">1 mês de Premium, sem pagar nada.</h2>
-                <p className="mt-4 max-w-md text-lg leading-relaxed text-ink/80">Para alunos e professores. Sem cartão e sem cobrança no fim. A equipe confere o pedido e libera por e-mail.</p>
+                <p className="mt-4 max-w-md text-lg leading-relaxed text-ink/80">Para alunos. Sem cartão e sem cobrança no fim. A equipe confere o pedido e libera por e-mail.</p>
                 <a href={`${APP_URL}/teste-gratis`} className={buttonVariants({ variant: "secondary", size: "lg", className: "mt-7 bg-ink" })}>
                   Pedir meu teste
                   <ArrowRight className="h-5 w-5" />

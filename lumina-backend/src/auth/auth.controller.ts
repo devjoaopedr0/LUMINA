@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Req, 
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { AllowDuringSignup } from '../common/decorators/allow-during-signup.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { UsersService } from '../users/users.service';
@@ -9,6 +10,7 @@ import { UserWithProfile } from '../users/users.repository';
 import { AuthService } from './auth.service';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ChangeSignupEmailDto } from './dto/change-signup-email.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -24,6 +26,7 @@ import { clearRefreshCookie, deliverSession, readRefreshCookie, refreshCookieCon
 /** Controller só recebe a requisição e delega ao AuthService — nenhuma regra
  * de negócio vive aqui. */
 @ApiTags('auth')
+@AllowDuringSignup()
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -221,6 +224,17 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Código reenviado (ou nada se já verificado).' })
   resendVerification(@CurrentUser() user: UserWithProfile): Promise<void> {
     return this.authService.resendVerificationCode(user.id);
+  }
+
+  @Post('change-signup-email')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Corrige o e-mail digitado errado no cadastro (só antes de confirmar) e manda um novo código.' })
+  @ApiResponse({ status: 200, type: UserResponseDto })
+  @ApiResponse({ status: 409, description: 'E-mail já cadastrado ou já confirmado.' })
+  changeSignupEmail(@CurrentUser() user: UserWithProfile, @Body() dto: ChangeSignupEmailDto): Promise<UserResponseDto> {
+    return this.authService.changeSignupEmail(user.id, dto.email);
   }
 
   @Get('me')

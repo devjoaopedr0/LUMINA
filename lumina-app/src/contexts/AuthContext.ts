@@ -4,6 +4,7 @@ import type { ApiUser, UpdateProfilePayload } from '@/lib/api';
 export interface SignupData {
   institution?: { name: string; email: string; phone?: string };
   accountType?: 'STUDENT_INDEPENDENT' | 'TEACHER';
+  asInstitution?: boolean;
   firstName: string;
   lastName: string;
   username: string;
@@ -31,6 +32,8 @@ export interface AuthContextValue {
   verifyEmail: (code: string) => Promise<ApiUser>;
   resendVerification: () => Promise<void>;
   updateProfile: (data: UpdateProfilePayload) => Promise<ApiUser>;
+  /** Guarda a conta devolvida por uma etapa do cadastro. */
+  replaceUser: (user: ApiUser) => void;
   /** Registra o aceite da versão vigente dos Termos. */
   acceptTerms: () => Promise<ApiUser>;
   logout: () => void;

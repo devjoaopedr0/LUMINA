@@ -180,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     verifyEmail,
     resendVerification,
     updateProfile,
+    replaceUser: setUser,
     acceptTerms,
     logout,
     logoutAll,

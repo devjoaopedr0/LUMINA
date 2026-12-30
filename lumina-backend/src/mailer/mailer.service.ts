@@ -22,18 +22,22 @@ export class MailerService {
   }
 
   /** Pedido de teste grátis aprovado: link para criar a senha e entrar. */
-  sendTrialAccessEmail(to: string, input: { firstName: string; accessUrl: string; accessUntil: Date }): Promise<void> {
+  sendTrialAccessEmail(to: string, input: { firstName: string; accessUrl: string; accessUntil: Date; existingAccount?: boolean }): Promise<void> {
     const until = input.accessUntil.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     return this.emails.sendDirect('trial_access', to, {
       subject: 'Seu acesso de teste à Lumina está liberado',
-      preheader: `Premium grátis até ${until}. Crie sua senha para entrar.`,
+      preheader: `Premium grátis até ${until}. ${input.existingAccount ? 'Entre para continuar.' : 'Crie sua senha para entrar.'}`,
       title: `${input.firstName}, seu teste começou`,
       paragraphs: [
         `Seu pedido foi aprovado: você tem o Premium da Lumina grátis até ${until}, sem cartão e sem cobrança no fim.`,
-        'Para entrar, crie sua senha pelo botão abaixo. Seu login é este e-mail.',
-        'O link vale por 7 dias e só pode ser usado uma vez. Se ele vencer, use "Esqueceu a senha?" na tela de login.',
+        ...(input.existingAccount
+          ? ['Sua conta já existe: entre com este e-mail para continuar o cadastro de onde parou.']
+          : [
+              'Para entrar, crie sua senha pelo botão abaixo. Seu login é este e-mail.',
+              'O link vale por 7 dias e só pode ser usado uma vez. Se ele vencer, use "Esqueceu a senha?" na tela de login.',
+            ]),
       ],
-      cta: { label: 'Criar minha senha', url: input.accessUrl },
+      cta: { label: input.existingAccount ? 'Entrar na Lumina' : 'Criar minha senha', url: input.accessUrl },
       note: 'Se você não pediu um teste na Lumina, ignore este e-mail. Não encaminhe esta mensagem.',
     });
   }

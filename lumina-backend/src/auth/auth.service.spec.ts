@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -16,6 +16,8 @@ describe('AuthService', () => {
   let mailerService: any;
   let emails: any;
   let baseUser: any;
+
+  afterEach(() => vi.unstubAllEnvs());
 
   beforeEach(async () => {
     // Menos rounds só para os testes rodarem rápido — o valor de produção
@@ -173,6 +175,7 @@ describe('AuthService', () => {
     });
 
     it('guarda as trilhas do aluno; o texto de "outro" só vale com OUTRO; professor não tem trilha', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
@@ -189,6 +192,7 @@ describe('AuthService', () => {
     });
 
     it('professor pode ter várias matérias; a primeira é a principal', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
@@ -197,8 +201,35 @@ describe('AuthService', () => {
       await service.register({ ...registerDto, accountType: 'TEACHER', teacherSubjects: ['Física', 'Matemática', 'Física'] });
       expect(usersRepository.createWithProfile).toHaveBeenLastCalledWith(expect.objectContaining({ teacherSubjects: ['Física', 'Matemática'] }), expect.anything());
 
-      await expect(service.register({ ...registerDto, accountType: 'TEACHER', teacherSubjects: [] })).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.register({ ...registerDto, teacherSubjects: ['Física'] })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('por enquanto só aluno se inscreve: professor e instituição são recusados antes de criar a conta', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', '');
+      for (const over of [{ accountType: 'TEACHER' as const }, { accountType: 'TEACHER' as const, teacherSubjects: ['Física'] }, { asInstitution: true }, { institution: { name: 'Colégio', email: 'c@escola.com' } }]) {
+        await expect(service.register({ ...registerDto, ...over })).rejects.toBeInstanceOf(ForbiddenException);
+      }
+      expect(usersRepository.createWithProfile).not.toHaveBeenCalled();
+    });
+
+    it('cada perfil começa na sua etapa do cadastro', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
+      usersRepository.findByEmail.mockResolvedValue(null);
+      usersRepository.findByUsername.mockResolvedValue(null);
+      usersRepository.createWithProfile.mockResolvedValue(baseUser);
+      usersRepository.findById.mockResolvedValue(baseUser);
+      const stepOf = async (over: object) => {
+        await service.register({ ...registerDto, ...over });
+        return usersRepository.createWithProfile.mock.lastCall[0];
+      };
+
+      expect(await stepOf({})).toMatchObject({ accountType: 'STUDENT_INDEPENDENT', signupStep: 'PLAN' });
+      expect(await stepOf({ accountType: 'TEACHER' })).toMatchObject({ accountType: 'TEACHER', signupStep: 'SUBJECTS' });
+      // Ainda não é DIRECTOR: só depois de cadastrar a instituição.
+      expect(await stepOf({ asInstitution: true })).toMatchObject({ accountType: 'STUDENT_INDEPENDENT', signupStep: 'INSTITUTION' });
+      // App antigo, que manda tudo junto: nada mais a preencher.
+      expect(await stepOf({ accountType: 'TEACHER', teacherSubjects: ['Física'] })).toMatchObject({ signupStep: null });
+      await expect(service.register({ ...registerDto, asInstitution: true, accountType: 'TEACHER' })).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('lança ConflictException se o e-mail já está cadastrado', async () => {
@@ -224,6 +255,7 @@ describe('AuthService', () => {
     });
 
     it('cria o usuário como DIRECTOR e a instituição na mesma transação quando o cadastro inclui dados institucionais', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
@@ -275,6 +307,7 @@ describe('AuthService', () => {
     });
 
     it('desfaz todo o cadastro se o e-mail da instituição já está em uso', async () => {
+      vi.stubEnv('SIGNUP_OPEN_PROFILES', 'STUDENT,TEACHER,INSTITUTION');
       usersRepository.findByEmail.mockResolvedValue(null);
       usersRepository.findByUsername.mockResolvedValue(null);
       usersRepository.createWithProfile.mockResolvedValue(baseUser);
@@ -415,6 +448,35 @@ describe('AuthService', () => {
     avatarUrl: 'https://lh3.googleusercontent.com/a/foto.jpg',
   };
 
+  describe('changeSignupEmail', () => {
+    const pending = () => ({ ...baseUser, signupStep: 'PLAN' });
+    beforeEach(() => {
+      (service as any).limits = { allow: vi.fn().mockResolvedValue(true) };
+      usersRepository.changeUnverifiedEmail = vi.fn().mockResolvedValue(true);
+    });
+
+    it('troca o e-mail, invalida o código antigo e manda outro para o endereço novo', async () => {
+      usersRepository.findById.mockResolvedValueOnce(pending()).mockResolvedValue({ ...pending(), email: 'certo@exemplo.com' });
+      usersRepository.findByEmail.mockResolvedValue(null);
+      const result = await service.changeSignupEmail('user-1', 'certo@exemplo.com');
+      expect(usersRepository.changeUnverifiedEmail).toHaveBeenCalledWith('user-1', 'certo@exemplo.com');
+      expect(emailVerificationCodesRepository.invalidateForUser).toHaveBeenCalledWith('user-1');
+      expect(mailerService.sendVerificationCodeEmail).toHaveBeenCalledWith('certo@exemplo.com', expect.stringMatching(/^\d{6}$/));
+      expect(result.email).toBe('certo@exemplo.com');
+    });
+
+    it('recusa e-mail de outra conta, conta já confirmada e cadastro concluído', async () => {
+      usersRepository.findById.mockResolvedValue(pending());
+      usersRepository.findByEmail.mockResolvedValue({ ...baseUser, id: 'outra' });
+      await expect(service.changeSignupEmail('user-1', 'outra@exemplo.com')).rejects.toBeInstanceOf(ConflictException);
+      for (const user of [{ ...pending(), emailVerified: true }, { ...baseUser, signupStep: null }]) {
+        usersRepository.findById.mockResolvedValue(user);
+        await expect(service.changeSignupEmail('user-1', 'novo@exemplo.com')).rejects.toBeInstanceOf(ConflictException);
+      }
+      expect(usersRepository.changeUnverifiedEmail).not.toHaveBeenCalled();
+    });
+  });
+
   describe('validateGoogleUser', () => {
     it('retorna o usuário existente quando já está vinculado por google_id', async () => {
       const googleUser = { ...baseUser, googleId: googleProfile.googleId };
@@ -455,7 +517,7 @@ describe('AuthService', () => {
 
       expect(prisma.$transaction).toHaveBeenCalledOnce();
       expect(usersRepository.createFromGoogle).toHaveBeenCalledWith(
-        expect.objectContaining({ email: googleProfile.email, googleId: googleProfile.googleId }),
+        expect.objectContaining({ email: googleProfile.email, googleId: googleProfile.googleId, signupStep: 'PLAN' }),
         expect.anything(),
       );
       expect(result.passwordHash).toBeNull();

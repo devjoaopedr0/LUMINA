@@ -1,38 +1,8 @@
 import { test, expect, makeUser } from './mock-api';
 import { newStudent } from './fixtures';
 
-/** Trilhas (várias), matérias do professor (várias) e filtros de várias opções no banco. */
+/** Trilhas (várias) no painel e filtros de várias opções no banco. As do cadastro ficam em cadastro.spec.ts. */
 test.describe('campos de várias opções', () => {
-  test('o cadastro do aluno pede uma ou mais trilhas e manda junto com a conta', async ({ page, api }) => {
-    api.on('POST', '/auth/register', { accessToken: 'token-e2e', refreshToken: 'refresh-e2e', user: makeUser({ emailVerified: false, studyTracks: ['ENEM', 'OUTRO'], studyTrackOther: 'ESA' }) });
-    await page.goto('/signup');
-    await page.getByRole('button', { name: /Sou aluno/ }).click();
-
-    await expect(page.getByText('Quais vestibulares você quer trilhar agora?')).toBeVisible();
-    await expect(page.getByText('Questões da Unicamp no banco em breve.', { exact: false })).toBeVisible();
-    for (const name of [/^UECE/, /^ITA/, /^IME/]) await expect(page.getByRole('checkbox', { name })).toBeVisible();
-
-    await page.getByLabel('Nome', { exact: true }).fill('Marina');
-    await page.getByLabel('Sobrenome').fill('Teste');
-    await page.getByLabel('Nome de usuário').fill('marina.teste');
-    await page.getByLabel('E-mail', { exact: true }).fill('marina@e2e.test');
-    await page.getByLabel('Confirmar e-mail').fill('marina@e2e.test');
-    await page.getByLabel('Senha', { exact: true }).fill('SenhaForte123');
-    await page.getByLabel('Confirmar senha').fill('SenhaForte123');
-    await page.getByRole('checkbox', { name: /Li e concordo/ }).check();
-
-    // Sem trilha, não cria.
-    await page.getByRole('button', { name: 'Criar minha conta' }).click();
-    await expect(page.getByText('Escolha pelo menos um vestibular que você quer trilhar agora.')).toBeVisible();
-
-    await page.getByRole('checkbox', { name: /Outro vestibular ou concurso/ }).check();
-    await page.getByRole('checkbox', { name: /^ENEM/ }).check();
-    await page.getByLabel(/Qual outro\?/).fill('ESA');
-    await page.getByRole('button', { name: 'Criar minha conta' }).click();
-
-    await expect.poll(() => api.calls.find((c) => c.method === 'POST' && c.path === '/auth/register')?.body).toMatchObject({ studyTracks: ['ENEM', 'OUTRO'], studyTrackOther: 'ESA', accountType: 'STUDENT_INDEPENDENT' });
-  });
-
   test('UECE, ITA e IME são trilhas, com as questões do banco', async ({ page, api }) => {
     api.on('GET', '/public/exam-coverage', [{ exam: 'UECE', questions: 691, years: [2026] }, { exam: 'ITA', questions: 411, years: [2026] }, { exam: 'IME', questions: 234, years: [2025] }]);
     await api.signIn({ studyTracks: [] });
@@ -48,26 +18,6 @@ test.describe('campos de várias opções', () => {
 
     await expect(page.getByRole('heading', { name: 'Escolha suas trilhas' })).toHaveCount(0);
     expect(api.calls.find((c) => c.method === 'PATCH' && c.path === '/users/me/profile')?.body).toEqual({ studyTracks: ['UECE', 'ITA', 'IME'], studyTrackOther: null });
-  });
-
-  test('o professor marca mais de uma matéria', async ({ page, api }) => {
-    api.on('POST', '/auth/register', { accessToken: 'token-e2e', refreshToken: 'refresh-e2e', user: makeUser({ accountType: 'TEACHER', emailVerified: false, teacherSubject: 'Física', teacherSubjects: ['Física', 'Matemática'] }) });
-    await page.goto('/signup');
-    await page.getByRole('button', { name: /Sou professor/ }).click();
-
-    await page.getByRole('checkbox', { name: 'Física' }).check();
-    await page.getByRole('checkbox', { name: 'Matemática' }).check();
-    await page.getByLabel('Nome', { exact: true }).fill('Paulo');
-    await page.getByLabel('Sobrenome').fill('Teste');
-    await page.getByLabel('Nome de usuário').fill('paulo.teste');
-    await page.getByLabel('E-mail', { exact: true }).fill('paulo@e2e.test');
-    await page.getByLabel('Confirmar e-mail').fill('paulo@e2e.test');
-    await page.getByLabel('Senha', { exact: true }).fill('SenhaForte123');
-    await page.getByLabel('Confirmar senha').fill('SenhaForte123');
-    await page.getByRole('checkbox', { name: /Li e concordo/ }).check();
-    await page.getByRole('button', { name: 'Criar minha conta' }).click();
-
-    await expect.poll(() => api.calls.find((c) => c.method === 'POST' && c.path === '/auth/register')?.body).toMatchObject({ accountType: 'TEACHER', teacherSubjects: ['Física', 'Matemática'] });
   });
 
   test('quem entrou sem trilha escolhe no painel, e o cartão some depois de salvar', async ({ page, api }) => {

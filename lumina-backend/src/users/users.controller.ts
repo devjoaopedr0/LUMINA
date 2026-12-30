@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AllowDuringSignup } from '../common/decorators/allow-during-signup.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UserWithProfile } from './users.repository';
@@ -11,6 +12,7 @@ import { AcceptTermsDto } from './dto/accept-terms.dto';
 @ApiTags('users')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
+@AllowDuringSignup()
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}

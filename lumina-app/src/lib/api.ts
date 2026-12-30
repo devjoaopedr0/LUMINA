@@ -16,6 +16,8 @@ export interface ApiUser {
   id: string;
   email: string;
   emailVerified: boolean;
+  /** Etapa em que o cadastro parou; null = concluído (lib/signup-flow.ts). */
+  signupStep?: import("@/lib/signup-flow").SignupStep | null;
   status: string;
   lastLogin: string | null;
   createdAt: string;
@@ -461,6 +463,7 @@ export function apiMathHistory(token: string): Promise<MathHistory> {
 export function apiRegister(payload: {
   institution?: { name: string; email: string; phone?: string };
   accountType?: 'STUDENT_INDEPENDENT' | 'TEACHER';
+  asInstitution?: boolean;
   firstName: string;
   lastName: string;
   username: string;
@@ -478,6 +481,15 @@ export function apiRegister(payload: {
 export function apiLogin(payload: { email: string; password: string }): Promise<AuthResponse> {
   return request("/auth/login", { method: "POST", body: JSON.stringify(payload) });
 }
+
+// Cadastro em etapas: cada chamada devolve a conta já na etapa seguinte.
+const signupPost = (path: string, accessToken: string, payload: object): Promise<ApiUser> =>
+  request(path, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(payload) });
+export const apiSignupAdvance = (token: string, from: import("@/lib/signup-flow").StudentStep) => signupPost("/signup/advance", token, { from });
+export const apiSignupSubjects = (token: string, subjects: string[]) => signupPost("/signup/subjects", token, { subjects });
+export const apiSignupInstitution = (token: string, institution: { name: string; email: string; phone?: string }) => signupPost("/signup/institution", token, institution);
+export const apiSignupProfile = (token: string, profile: import("@/lib/signup-flow").SignupProfile) => signupPost("/signup/profile", token, { profile });
+export const apiChangeSignupEmail = (token: string, email: string) => signupPost("/auth/change-signup-email", token, { email });
 
 export function apiMe(accessToken: string): Promise<ApiUser> {
   return request("/auth/me", {
@@ -1498,6 +1510,8 @@ export interface ExamCoverage {
 }
 
 /** Sem login (o cadastro também usa): provas que já têm questões publicadas. */
+/** Quem pode se inscrever agora (a regra fica na API). */
+export const apiSignupProfiles = (): Promise<{ profiles: import('./signup-flow').SignupProfile[] }> => request('/public/signup-profiles');
 export const apiExamCoverage = (): Promise<ExamCoverage[]> => request('/public/exam-coverage');
 
 /** O que mais cai numa prova: questões publicadas por assunto e os anos em que apareceu. */
@@ -3106,10 +3120,31 @@ export const apiContributeCommunity = (token: string, payload: { examId: string;
 export type { BillingMe, CheckoutBillingType, SubscriptionView } from "@/lib/plans";
 
 export const apiBillingMe = (token: string): Promise<BillingMe> => request('/billing/me', { headers: authHeaders(token) });
-export const apiBillingCheckout = (token: string, payload: { cpfCnpj: string; cycle: BillingCycle; installments?: number; billingType?: CheckoutBillingType }): Promise<{ subscription: SubscriptionView }> =>
+export const apiBillingCheckout = (token: string, payload: { cpfCnpj?: string; cycle: BillingCycle; installments?: number; billingType?: CheckoutBillingType }): Promise<{ subscription: SubscriptionView }> =>
   request('/billing/checkout', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
-export const apiBillingCancel = (token: string): Promise<{ subscription: SubscriptionView; refunded?: boolean }> =>
+export const apiBillingCancel = (token: string): Promise<{ subscription: SubscriptionView; refunded?: boolean; refundRequested?: boolean }> =>
   request('/billing/cancel', { method: 'POST', headers: authHeaders(token) });
+export const apiBillingClaimLink = (token: string, payload: { payerName: string; operation?: string }): Promise<{ subscription: SubscriptionView }> =>
+  request('/billing/link-payment', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+
+export interface LinkPaymentRow {
+  id: string;
+  email: string | null;
+  name: string;
+  cycle: BillingCycle;
+  priceCents: number | null;
+  createdAt: string;
+  accessUntil: string | null;
+  claimedAt?: string;
+  payerName?: string;
+  rejectedAt?: string;
+  operation: string | null;
+  /** REVIEW: conferir; REFUND: devolver; OPEN: ainda não avisou; DONE: encerrado. */
+  stage: 'REVIEW' | 'REFUND' | 'OPEN' | 'DONE';
+}
+export const apiLinkPayments = (token: string): Promise<LinkPaymentRow[]> => request('/billing/admin/link-payments', { headers: authHeaders(token) });
+export const apiLinkPaymentAct = (token: string, id: string, action: 'confirm' | 'reject' | 'refunded', operation?: string): Promise<unknown> =>
+  request(`/billing/admin/link-payments/${id}/${action}`, { method: 'POST', headers: authHeaders(token), ...(operation ? { body: JSON.stringify({ operation }) } : {}) });
 
 // ------------------------------------------------- provas anteriores (PDF e importação)
 
@@ -3509,7 +3544,8 @@ export interface TrialApproval {
   emailSent: boolean;
   accessUrl?: string;
   accessUntil: string;
-  linkExpiresAt: string;
+  /** null: a pessoa já tinha conta (parou no pagamento) e só precisa entrar. */
+  linkExpiresAt: string | null;
 }
 /** (Admin) Pedidos de teste, pendentes primeiro. */
 export const apiListTrials = (token: string): Promise<TrialRequestRow[]> => request('/trials', { headers: authHeaders(token) });

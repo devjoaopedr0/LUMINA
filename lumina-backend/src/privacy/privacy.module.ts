@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags 
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AllowDuringSignup } from '../common/decorators/allow-during-signup.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserWithProfile } from '../users/users.repository';
 import { AccessLogInterceptor } from './access-log.interceptor';
@@ -29,6 +30,7 @@ export class DeleteAccountDto {
 @ApiTags('users')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
+@AllowDuringSignup()
 @Controller('users/me')
 export class PrivacyController {
   constructor(

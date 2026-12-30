@@ -118,7 +118,7 @@ export function Login() {
       <p className="mt-8 text-center text-sm text-graphite-500">
         Ainda não tem conta?{" "}
         <Link to="/signup" className="font-semibold text-graphite hover:text-primary-600">
-          Criar conta grátis
+          Criar conta
         </Link>
       </p>
       <p className="mt-3 text-center text-sm text-graphite-500">

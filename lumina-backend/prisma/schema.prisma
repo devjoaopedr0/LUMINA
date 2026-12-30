@@ -25,6 +25,9 @@ model User {
   deletedAt                  DateTime?                   @map("deleted_at")
   googleId                   String?                     @unique @map("google_id")
   sessionVersion             Int                         @default(0) @map("session_version")
+  /// Etapa em que o cadastro parou (src/signup/signup-steps.ts). Nulo = cadastro
+  /// concluído: é o caso de toda conta criada antes do cadastro em etapas.
+  signupStep                 String?                     @map("signup_step") @db.VarChar(20)
   authSessions               AuthSession[]
   emailPreference            EmailPreference?
   preference                 UserPreference?
@@ -2722,10 +2725,12 @@ enum SubscriptionStatus {
   CANCELED
 }
 
-/// ASAAS: cobrança recorrente no Asaas. FOUNDER: benefício de fundador (sem
+/// ASAAS: cobrança recorrente no Asaas. MERCADO_PAGO: pagamento único por
+/// período (um mês ou um ano), sem renovação automática. FOUNDER: benefício de fundador (sem
 /// cobrança, com prazo). MANUAL: concessão da administração.
 enum SubscriptionSource {
   ASAAS
+  MERCADO_PAGO
   FOUNDER
   MANUAL
   /// Teste grátis de 1 mês, liberado pela página /teste-gratis.
@@ -2766,6 +2771,9 @@ model Subscription {
   providerSubscriptionId String?            @unique @map("provider_subscription_id")
   /// Parcelamento do Asaas (plano anual).
   providerInstallmentId  String?            @unique @map("provider_installment_id")
+  /// Link de pagamento do Mercado Pago (preferência) e o pagamento que liberou o acesso.
+  providerPreferenceId   String?            @map("provider_preference_id")
+  providerPaymentId      String?            @unique @map("provider_payment_id")
   billingCycle           BillingCycle       @default(MONTHLY) @map("billing_cycle")
   installmentCount       Int?               @map("installment_count")
   billingType            String?            @map("billing_type") @db.VarChar(20)

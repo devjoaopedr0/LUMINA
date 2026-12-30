@@ -1,6 +1,6 @@
 # Planos e assinaturas
 
-> **Status: Implementado, aguardando configuração.** Código, testes e migration (`20261111120000_plans_billing`) prontos em 11/11/2026. Para cobrar de verdade faltam a conta no Asaas, a chave da API, o token do webhook e o preço (ver "Configuração"). Sem eles o app funciona normalmente e a assinatura aparece como "em breve".
+> **Status: Implementado, aguardando configuração.** Código, testes e migration (`20261111120000_plans_billing`) prontos em 11/11/2026. Para cobrar de verdade faltam a conta no Asaas, a chave da API, o token do webhook e o preço (ver "Configuração"). Sem eles as contas atuais funcionam normalmente, mas **aluno novo não passa do cadastro** (ver "Cadastro com pagamento").
 
 ## Planos
 
@@ -20,6 +20,50 @@
 - Os valores ficam em `lumina-backend/src/plans/plan-limits.ts`; a tabela do app (`lumina-app/src/lib/plans.ts`) espelha esses números.
 
 Simulados que contam: `POST /simulations` (só quando quem cria é aluno), `POST /simulations/enem` e `POST /simulations/adaptive/start`. O simulado da tarefa do cronograma não conta. Se a operação falhar depois de consumir o limite, o crédito volta.
+
+## Cadastro com pagamento
+
+Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado ou por escola com licença. O Gratuito não é mais oferecido no cadastro; ele continua valendo para as contas que já existiam e para quem deixa de ter Premium.
+
+| Perfil | Etapas |
+| --- | --- |
+| Aluno | conta → e-mail → plano e pagamento → curso → vestibulares → universidade |
+| Professor | conta → e-mail → matérias |
+| Instituição | conta → e-mail → dados da instituição |
+
+**Por enquanto, só alunos se inscrevem** (decisão de 28/12/2026). A API recusa professor e instituição no cadastro, na troca de perfil e no pedido de teste grátis, e o app pergunta a ela o que mostrar.
+
+- Professor não volta a se inscrever sozinho (ver "Professores"). Para reabrir a inscrição de instituições: `SIGNUP_OPEN_PROFILES=STUDENT,INSTITUTION` na API e reiniciar. A regra fica em `lumina-backend/src/signup/open-profiles.ts`. Os textos da página inicial (`Offer`, `Faq` e `Audience`) se ajustam à mão.
+- Contas existentes entram normalmente.
+- **Convites de escola não mudaram:** a pessoa convidada precisa ter conta, então se inscreve como aluno e, ao aceitar o convite, passa ao perfil do cargo (professor, coordenação ou direção).
+
+- A etapa fica em `users.signup_step` (`null` = cadastro concluído, o caso de todas as contas anteriores). Quem sai no meio volta na etapa em que parou.
+- Com o Google, o e-mail já vem confirmado e a etapa do código some.
+- Quem garante a ordem é a API: com `signup_step` preenchido, só respondem as rotas marcadas com `@AllowDuringSignup()`. A etapa do plano só avança quando `EntitlementsService` mostra Premium.
+- Cobrança pendente mantém a pessoa na tela do pagamento até o provedor confirmar.
+- Teste grátis aprovado para um e-mail que está parado no pagamento libera a mesma conta.
+- Telas em `/cadastro/:etapa` (`lumina-app/src/pages/SignupFlow.tsx`), regras em `lumina-app/src/lib/signup-flow.ts` e `lumina-backend/src/signup`.
+
+**Antes de publicar:** aplicar a migration `20261228120000_cadastro_em_etapas` (sem a coluna, nenhum login funciona) e configurar o provedor de pagamento e os preços.
+
+## Professores (definido em 28/12/2026)
+
+Uma conta de professor só existe de duas formas:
+
+1. **Por uma instituição**, que convida a pessoa. Já funciona: ela se inscreve como aluno, aceita o convite antes de pagar e passa a professor.
+2. **Vendendo no marketplace**, com conta gratuita. Ainda não existe ([LUMINA_MARKETPLACE.md](LUMINA_MARKETPLACE.md)).
+
+Não há inscrição avulsa nem plano individual de professor. As ferramentas dele fazem parte do plano da instituição (sob consulta):
+
+| Recurso | Hoje |
+| --- | --- |
+| Correção de redação | Existe: o professor revisa a correção da IA. Quem envia a redação é o aluno |
+| Gerar provas com questões do app | Existe (`/app/provas/gerar`), com versões e gabarito; também listas (`/app/listas/gerar`) |
+| Cartão-resposta e gabarito | Existe |
+| Desempenho dos alunos | Existe (`/app/acompanhamento`, `/app/comparar`, `/app/relatorios`) |
+| Adaptar questões do app para os alunos | **Falta.** Só há "criar questão parecida" |
+
+A definir: o que acontece com contas de professor sem instituição criadas antes desta regra. Por enquanto, elas continuam funcionando.
 
 ## Benefício de fundador
 
@@ -51,6 +95,56 @@ Combinado em 12/11/2026 para reduzir churn: o **anual parcelado no cartão** é 
 
 Ponto a validar no sandbox: a documentação do Asaas não diz se, no cartão, todas as parcelas são confirmadas de uma vez ou mês a mês. As regras acima funcionam nos dois casos.
 
+## Provedor em uso (definido em 30/12/2026)
+
+Os dois provedores ficam no código; `PAYMENT_PROVIDER` escolhe quem recebe as cobranças **novas**: `MERCADO_PAGO` (padrão, em uso) ou `ASAAS`. As cobranças já criadas seguem no provedor delas. As seções "Plano anual" e "Cobrança (Asaas)" descrevem o Asaas.
+
+## Links fixos do Mercado Pago (modo escolhido em 30/12/2026)
+
+A administração cria um link por plano no painel do Mercado Pago e o coloca em `MERCADO_PAGO_MONTHLY_LINK` e `MERCADO_PAGO_YEARLY_LINK`. Preços combinados: mensal R$ 36,99; anual R$ 358,80 (12x de R$ 29,90). **O valor do link e o preço da configuração precisam ser iguais**: o app mostra o preço, mas quem cobra é o link.
+
+O link é igual para todos e não diz quem pagou. Por isso o acesso não é liberado sozinho:
+1. O aluno escolhe o plano, abre o link e paga.
+2. Volta ao app, informa o nome de quem pagou (e o número da operação, se tiver) e envia.
+3. A administração abre `/app/pagamentos`, acha o pagamento no Mercado Pago, confere nome, valor e situação, digita o número da operação e confirma. O Premium vale a partir daí, por 1 ou 12 meses.
+
+Regras (`payment-links.service.ts`):
+- o mesmo número de operação não libera duas contas;
+- "Não encontrei" avisa o aluno, que corrige os dados e envia de novo;
+- quem avisou e cancelou continua na fila, porque o dinheiro pode ter entrado;
+- reembolso: o aluno pede até 7 dias depois da confirmação; a administração devolve no Mercado Pago e depois encerra o acesso em `/app/pagamentos`;
+- contestação do cartão não chega ao app: acompanhar no Mercado Pago.
+
+Não usa token nem webhook. Sem link, o plano sai pela API, como na próxima seção, com liberação automática. A cobrança por link se identifica por `billing_type = 'LINK'`; o andamento fica em `note` (JSON). Sem migration.
+
+## Cobrança (Mercado Pago)
+
+Pagamento único por período, **sem renovação automática**: 1 mês ou 12 meses. A Lumina não recebe cartão nem CPF e não manda nome nem e-mail do aluno.
+
+1. "Assinar" cria uma preferência (Checkout Pro) só daquele aluno, com o id da assinatura em `external_reference`, e abre o link na mesma aba.
+2. O aluno escolhe Pix, boleto ou cartão na página do Mercado Pago. No anual, até `PLAN_YEARLY_MAX_INSTALLMENTS` parcelas; os juros dependem da configuração da conta, por isso o app não promete o valor da parcela.
+3. O Mercado Pago devolve a pessoa para `/app/plano` (quem está no cadastro volta para a etapa do pagamento). **Essa volta não libera nada.** No Pix, a pessoa pode ter que voltar por conta própria.
+4. O acesso é liberado quando a API consulta o pagamento no Mercado Pago e confere situação, valor, moeda e assinatura. A consulta acontece ao chegar o aviso e, enquanto a tela está aberta, no máximo a cada 15 segundos.
+
+Regras (`mercado-pago.service.ts` e `mercado-pago-events.ts`):
+- o aviso (`POST /billing/webhooks/mercado-pago`) precisa da assinatura `x-signature` válida; do conteúdo dele só se usa o número do pagamento;
+- avisos repetidos ou simultâneos não somam período; um segundo pagamento da mesma cobrança não soma e fica registrado em `payment_webhook_events.error`, para estorno manual;
+- quem ainda tem acesso não perde dias: o período novo começa no fim do atual;
+- estorno ou contestação encerra o acesso na hora;
+- "Cancelar" antes de pagar encerra o link; até 7 dias depois da aprovação, estorna tudo; depois disso não há o que cancelar;
+- link antigo pago depois de cancelado libera o acesso, porque o dinheiro entrou;
+- renovação: na última semana do mensal e nos últimos 30 dias do anual.
+
+### Para ligar
+
+1. Aplicar a migration `20261230150000_mercado_pago` **antes** de publicar a API: sem as colunas novas, a consulta de planos falha.
+2. Em Mercado Pago Developers > Suas integrações, criar a aplicação (Checkout Pro).
+3. Na Vercel (API), preencher `MERCADO_PAGO_ACCESS_TOKEN`, `PLAN_PREMIUM_MONTHLY_PRICE` e/ou `PLAN_PREMIUM_YEARLY_PRICE`. `FRONTEND_URL` precisa ser HTTPS para a volta automática.
+4. Em Webhooks, cadastrar `https://SEU_BACKEND/billing/webhooks/mercado-pago` com os eventos "Pagamentos" e "Contestações" e copiar a assinatura secreta para `MERCADO_PAGO_WEBHOOK_SECRET`.
+5. Testar com as credenciais de teste, fora da produção: com elas, uma compra de mentira libera acesso de verdade. O token de teste e o de produção começam com o mesmo prefixo (`APP_USR`): confira o seletor "Teste" ou "Produção" ao copiar. Pagamentos de teste não enviam aviso; a tela confirma pela consulta, e o aviso se testa com o botão "Simular" do painel.
+
+A conferir no teste: o formato de encerramento do link, a busca de pagamentos por referência e a assinatura do aviso foram feitos pela documentação e pelo SDK oficial, sem chamada real.
+
 ## Cobrança (Asaas)
 
 Fluxo do aluno em `/app/plano`:
@@ -77,7 +171,7 @@ Só contas `ADMIN`:
 - `POST /billing/admin/grants`: Premium para um aluno (`email`) ou licença institucional (`institutionId`), com `months`, `endsAt` ou sem prazo, e `note` obrigatória;
 - `POST /billing/admin/grants/:id/revoke`: revoga concessão manual ou de fundador (assinatura paga se cancela pelo aluno ou no Asaas).
 
-Licença institucional ainda é concedida pela administração (contrato fora do app). Cobrança institucional pelo Asaas fica para a Fase 3.
+Licença institucional ainda é concedida pela administração (contrato fora do app). Cobrança institucional pelo Asaas fica para a Fase 3. No site, o plano de escolas aparece só como **sob consulta** (28/12/2026); o valor é combinado pela quantidade de alunos/usuários, mas **o sistema ainda não controla essa quantidade**.
 
 ## Configuração
 
@@ -85,12 +179,17 @@ Variáveis em `lumina-backend/.env` (ver `.env.example`):
 
 | Variável | Para quê |
 | --- | --- |
+| `PAYMENT_PROVIDER` | `MERCADO_PAGO` (padrão) ou `ASAAS` |
+| `MERCADO_PAGO_MONTHLY_LINK` / `MERCADO_PAGO_YEARLY_LINK` | Links criados no painel do Mercado Pago; com eles, a liberação é manual |
+| `MERCADO_PAGO_ACCESS_TOKEN` | Access Token da aplicação |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta dos Webhooks |
 | `ASAAS_API_KEY` | Chave da API (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção) |
 | `ASAAS_ENVIRONMENT` | `sandbox` (padrão) ou `production` |
 | `ASAAS_WEBHOOK_TOKEN` | Token definido ao cadastrar o webhook no Asaas; valor aleatório longo, nunca a chave da API |
 | `PLAN_PREMIUM_YEARLY_PRICE` | Preço total do anual, ex.: `299.00` (sem valor, só o mensal é oferecido) |
 | `PLAN_YEARLY_MAX_INSTALLMENTS` | Máximo de parcelas do anual (1 a 12, padrão 12) |
 | `PLAN_PREMIUM_MONTHLY_PRICE` | Preço mensal, ex.: `29.90` |
+| `SIGNUP_OPEN_PROFILES` | Quem pode se inscrever; vazio = só alunos |
 
 No painel do Asaas, cadastre o webhook apontando para `https://SEU_BACKEND/billing/webhooks/asaas`, com o mesmo token, e os eventos de cobrança e de assinatura.
 
@@ -103,4 +202,5 @@ Antes de produção:
 
 - `lumina-backend/src/plans/plans.spec.ts`: limites, períodos, fundador, CPF/CNPJ, regras do webhook, cliente do Asaas e consumo atômico.
 - `lumina-backend/src/plans/billing.service.spec.ts`: webhook (token, idempotência, entrega simultânea), checkout (Asaas, fundador, falhas) e concessão de fundador.
+- `lumina-backend/src/signup/signup.spec.ts`, `lumina-app/test/cadastro-etapas.check.ts` e `lumina-app/e2e/cadastro.spec.ts`: cadastro em etapas.
 - `lumina-app/test/planos.check.ts`: textos e máscaras da página "Meu plano".

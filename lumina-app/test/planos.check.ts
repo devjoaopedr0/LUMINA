@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {
   PLAN_COMPARISON,
   billingStatusText,
+  chargeText,
+  providerLabel,
   formatPrice,
   installmentText,
   maskCpfCnpj,
@@ -55,5 +57,13 @@ assert.equal(installmentText(29900, 12).replace(/\s/g, ' '), '12x de R$ 24,92 (R
 assert.equal(installmentText(29900, 1).replace(/\s/g, ' '), 'R$ 299,00 à vista');
 const yearlyActive = { status: 'ACTIVE', billingCycle: 'YEARLY', invoiceUrl: null, currentPeriodEnd: '2027-11-14T03:00:00.000Z' } as never;
 assert.match(billingStatusText(yearlyActive), /Plano anual ativo até 14\/11\/2027\. Ele não renova sozinho/);
+
+// Mercado Pago: pagamento por período, sem renovação nem promessa de valor de parcela.
+const mp = { source: 'MERCADO_PAGO', status: 'ACTIVE', billingCycle: 'MONTHLY', priceCents: 2990, installmentCount: null, invoiceUrl: null, currentPeriodEnd: '2027-01-30T15:00:00.000Z' } as never;
+assert.equal(chargeText(mp).replace(/\s/g, ' '), 'R$ 29,90 por 1 mês');
+assert.match(billingStatusText(mp, new Date('2027-01-10T00:00:00.000Z')), /Plano mensal ativo até 30\/01\/2027\. Ele não renova sozinho/);
+assert.equal(billingStatusText(mp, new Date('2027-02-10T00:00:00.000Z')), 'Plano mensal terminou em 30/01/2027.');
+assert.equal(providerLabel('MERCADO_PAGO'), 'Mercado Pago');
+assert.equal(providerLabel(undefined), 'Asaas');
 
 console.log('planos: ok');
