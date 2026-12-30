@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { QuestionAnswerStatus, QuestionDifficulty, QuestionSourceType, QuestionStatus, QuestionType } from '@prisma/client';
 import { ErrorNotebookEntryDto } from './error-notebook.dto';
+import type { EnemItemStats } from '../enem-item-stats/enem-item-stats';
 
 /**
  * Formato público de uma questão. As alternativas vêm SEM marcar a correta
@@ -238,7 +239,7 @@ export class QuestionResponseDto {
 
   @ApiPropertyOptional({
     description:
-      'Habilidade da Matriz de Referência do ENEM. origin AI = sugestão automática pendente até validated; MANUAL = professor/gestão.',
+      'Habilidade da Matriz de Referência do ENEM. origin AI = sugestão automática pendente até validated; MANUAL = professor/gestão; INEP = oficial, dos microdados.',
   })
   enemSkill?: { code: string; area: string; competency: number; text: string; origin: string | null; validated: boolean; note: string | null } | null;
 
@@ -324,6 +325,9 @@ export class AttemptResultDto {
     description: 'Estatísticas agregadas de acerto da questão, já contando esta tentativa.',
   })
   stats?: QuestionStatsDto | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Como os participantes do ENEM responderam a questão (microdados do Inep). Null quando não há dados.' })
+  enemStats?: EnemItemStats | null;
 
   @ApiPropertyOptional({
     type: () => ErrorNotebookEntryDto,

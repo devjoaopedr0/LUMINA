@@ -60,8 +60,14 @@ export function FeedbackButton() {
     }
   }
 
+  // O painel (/app) tem o menu lateral fixo de 280px em telas largas: ali o botão
+  // fica ao lado dele. No celular, z-25 deixa o botão atrás do menu aberto (z-40).
+  const besideMenu = /^\/app\/?$/.test(pathname) ? 'lg:left-[304px]' : '';
+  // Aberto no celular, o formulário ocupa a largura toda: sobe para não ficar sob a LuminIA.
+  const bottom = open ? 'bottom-24' : 'bottom-5';
+
   return (
-    <div className="fixed bottom-5 left-5 z-40 sm:bottom-6 sm:left-6 print:hidden">
+    <div className={`fixed left-5 z-25 sm:bottom-6 sm:left-6 print:hidden ${bottom} ${besideMenu}`}>
       {open ? (
         <section role="dialog" aria-label="Enviar feedback" className="w-[min(360px,calc(100vw-40px))] rounded-2xl border border-surface-line bg-white p-4 shadow-2xl shadow-graphite/20">
           <div className="flex items-start justify-between gap-3">

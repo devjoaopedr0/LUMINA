@@ -18,7 +18,8 @@ import {
 } from './dto/catalog-response.dto';
 import { QueryQuestionsDto } from './dto/query-questions.dto';
 import { PaginatedQuestionsDto } from './dto/question-response.dto';
-import { QuestionCatalogService, type ExamCoverageDto } from './question-catalog.service';
+import { TopicIncidenceQueryDto } from './dto/topic-incidence-query.dto';
+import { QuestionCatalogService, type ExamCoverageDto, type TopicIncidenceDto } from './question-catalog.service';
 import { ExamPaperImportService } from './exam-paper-import.service';
 import { ImportEnemPapersDto } from './dto/import-exam-papers.dto';
 
@@ -68,6 +69,13 @@ export class QuestionCatalogController {
     @Param() params: SubjectIdParamsDto,
   ): Promise<SubjectWithTopicsDto> {
     return this.catalogService.listSubjectTopics(user.id, params.id);
+  }
+
+  @Get('topic-incidence')
+  @ApiOperation({ summary: 'O que mais cai: questões publicadas de uma prova por assunto, com os anos em que apareceu.' })
+  @ApiResponse({ status: 400, description: 'Sem o nome da prova.' })
+  topicIncidence(@Query() query: TopicIncidenceQueryDto): Promise<TopicIncidenceDto> {
+    return this.catalogService.topicIncidence(query.exam);
   }
 
   @Get('exams')

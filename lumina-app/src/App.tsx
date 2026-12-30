@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthProvider";
+import { PreferencesProvider } from "@/contexts/PreferencesProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Login } from "@/pages/Login";
 
@@ -40,6 +41,7 @@ const StudySchedulePage = lazy(() => import("@/pages/StudySchedulePage").then((m
 const Profile = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.Profile })));
 const EveReviewPage = lazy(() => import("@/pages/EveReviewPage").then((m) => ({ default: m.EveReviewPage })));
 const AchievementsPage = lazy(() => import("@/pages/AchievementsPage").then((m) => ({ default: m.AchievementsPage })));
+const MyLuminaPage = lazy(() => import("@/pages/MyLuminaPage").then((m) => ({ default: m.MyLuminaPage })));
 const GoalsPage = lazy(() => import("@/pages/GoalsPage").then((m) => ({ default: m.GoalsPage })));
 const MentalMath = lazy(() => import("@/pages/MentalMath").then((m) => ({ default: m.MentalMath })));
 const Essays = lazy(() => import("@/pages/Essays").then((m) => ({ default: m.Essays })));
@@ -74,6 +76,7 @@ const ClassRoomPage = lazy(() => import("@/pages/ClassRoomPage").then((m) => ({ 
 function App() {
   return (
     <AuthProvider>
+      <PreferencesProvider>
       <Suspense fallback={<p role="status" className="p-8 text-sm text-graphite-500">Carregando…</p>}>
       <Routes>
         <Route path="/app/turmas" element={<ProtectedRoute><Classes /></ProtectedRoute>} />
@@ -116,6 +119,7 @@ function App() {
         <Route path="/app/redacoes/scanner/:scanId" element={<ProtectedRoute><EssayScanner /></ProtectedRoute>} />
         <Route path="/app/vespera" element={<ProtectedRoute><EveReviewPage /></ProtectedRoute>} />
         <Route path="/app/conquistas" element={<ProtectedRoute><AchievementsPage /></ProtectedRoute>} />
+        <Route path="/app/minha-lumina" element={<ProtectedRoute><MyLuminaPage /></ProtectedRoute>} />
         <Route path="/app/metas" element={<ProtectedRoute><GoalsPage /></ProtectedRoute>} />
         <Route path="/app/calculo-mental" element={<ProtectedRoute><MentalMath /></ProtectedRoute>} />
         <Route path="/app/provas-antigas" element={<ProtectedRoute><PastExams /></ProtectedRoute>} />
@@ -233,6 +237,7 @@ function App() {
       <GlobalNotificationBell />
       <RoomPresenceBar />
       <ClassPresenceBar />
+      </PreferencesProvider>
     </AuthProvider>
   );
 }

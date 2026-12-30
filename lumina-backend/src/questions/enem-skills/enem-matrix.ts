@@ -5,7 +5,7 @@ export * from './enem-matrix-data';
 /** Código de uma habilidade: área + número, ex.: "MT-H17". */
 export const ENEM_SKILL_CODE = /^(LC|CH|CN|MT)-H([1-9]|[12][0-9]|30)$/;
 
-export type EnemSkillOrigin = 'AI' | 'MANUAL';
+export type EnemSkillOrigin = 'AI' | 'MANUAL' | 'INEP';
 
 const normalize = (value: string) =>
   value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();

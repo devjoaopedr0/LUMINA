@@ -1,5 +1,5 @@
 import { Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { withAiUsage } from './ai-usage';
+import { withAiOperation } from './ai-usage';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -74,7 +74,7 @@ export class AiController {
     // Cada mensagem conta no limite diário do plano; se a IA falhar, a
     // mensagem volta para o aluno.
     return this.planUsage.withQuota(user.id, 'LUMINIA_MESSAGE', () =>
-      withAiUsage({ feature: 'LUMINIA_CHAT', userId: user.id }, () => this.aiService.sendMessage({ ...dto, history }, context || undefined, user.profile?.firstName)),
+      withAiOperation({ feature: 'LUMINIA_CHAT', userId: user.id }, () => this.aiService.sendMessage({ ...dto, history }, context || undefined, user.profile?.firstName)),
     );
   }
 
@@ -118,7 +118,7 @@ export class AiController {
     if (!summary) throw new NotFoundException('Você ainda não tem um cronograma.');
     const estimate = await this.scoreEstimates.forUser(user.id);
     try {
-      const comment = await withAiUsage({ feature: 'WEEKLY_COMMENT', userId: user.id }, () => this.aiService.generateText({
+      const comment = await withAiOperation({ feature: 'WEEKLY_COMMENT', userId: user.id }, () => this.aiService.generateText({
         system: `${luminiaSystemPrompt(user.profile?.firstName)}\n\n${weeklySummaryContext(summary, estimate.average ? estimate.message : null)}`,
         prompt: 'Como foi a minha semana de estudos?',
       }));

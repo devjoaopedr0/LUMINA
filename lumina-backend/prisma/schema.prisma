@@ -30,6 +30,7 @@ model User {
   signupStep                 String?                     @map("signup_step") @db.VarChar(20)
   authSessions               AuthSession[]
   emailPreference            EmailPreference?
+  preference                 UserPreference?
   emailMessages              EmailMessage[]
   pendingUploads             PendingUpload[]
   classMemberships           ClassMember[]
@@ -858,7 +859,7 @@ model Question {
   /// Habilidade da Matriz de Referência do ENEM (ex.: "MT-H17"). Nula = ainda
   /// não classificada. Ver src/questions/enem-skills.
   enemSkill          String?                  @map("enem_skill") @db.VarChar(6)
-  /// Quem classificou: AI (sugestão, pendente) ou MANUAL (professor/gestão).
+  /// Quem classificou: AI (sugestão, pendente), MANUAL (professor/gestão) ou INEP (oficial, dos microdados).
   enemSkillOrigin    String?                  @map("enem_skill_origin") @db.VarChar(10)
   enemSkillValidated Boolean                  @default(false) @map("enem_skill_validated")
   /// Justificativa curta da classificação automática.
@@ -3368,6 +3369,18 @@ model EmailPreference {
   @@map("email_preferences")
 }
 
+/// "Minha LUMINA": aparência, menu, painel e personagem. Fica fora de User para
+/// que nada da conta dependa desta tabela. As opções válidas estão em
+/// users/preferences.ts; opção nova não precisa de migration.
+model UserPreference {
+  userId    String   @id @map("user_id") @db.Uuid
+  data      Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
 /// Fila e histórico de envios. Não guarda endereço nem conteúdo: a mensagem é
 /// montada na hora do envio a partir de `refs` (só ids e datas).
 model EmailMessage {
@@ -3625,6 +3638,12 @@ model AiUsageEvent {
   userId          String?  @map("user_id") @db.Uuid
   user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   feature         String   @db.VarChar(40)
+  /// Quem paga a conta: STUDENT, ADMIN ou INSTITUTIONAL. Vazio nas linhas antigas.
+  category        String?  @db.VarChar(20)
+  /// Agrupa as chamadas (tentativas, retries e fallbacks) de uma mesma operação.
+  operationId     String?  @map("operation_id") @db.VarChar(64)
+  /// Desfecho da chamada: OK, EMPTY (resposta sem texto) ou ERROR (sem tokens).
+  status          String   @default("OK") @db.VarChar(10)
   provider        String   @db.VarChar(30)
   model           String   @db.VarChar(160)
   inputTokens     Int      @map("input_tokens")
@@ -3642,6 +3661,8 @@ model AiUsageEvent {
   @@index([createdAt])
   @@index([feature, createdAt])
   @@index([userId, createdAt])
+  @@index([operationId])
+  @@index([category, createdAt])
   @@map("ai_usage_events")
 }
 

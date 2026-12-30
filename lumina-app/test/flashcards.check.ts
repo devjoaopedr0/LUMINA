@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {
+  corDoPostIt,
   descreverDesempenhoDoCartao,
   FILTROS_FLASHCARDS,
   filtrarFlashcards,
   MAX_FLASHCARD_PDF_BYTES,
   NOTAS,
+  precisaDeResumo,
   ROTULO_FONTE,
   ROTULO_NOTA,
   validarArquivoPdf,
@@ -82,5 +84,21 @@ assert.equal(
   validarArquivoPdf({ name: 'grande.pdf', type: 'application/pdf', size: MAX_FLASHCARD_PDF_BYTES + 1 }),
   'O PDF passa do limite de 8 MB.',
 );
+
+// Cor do post-it: regra fixa por matéria, sem depender de acento ou de caixa.
+assert.equal(corDoPostIt(null), 'AMARELO');
+assert.equal(corDoPostIt('  '), 'AMARELO');
+assert.equal(corDoPostIt('Matemática'), 'AZUL');
+assert.equal(corDoPostIt('MATEMATICA e suas Tecnologias'), 'AZUL');
+assert.equal(corDoPostIt('Física'), 'LILAS');
+assert.equal(corDoPostIt('Língua Portuguesa'), 'ROSA');
+assert.equal(corDoPostIt('Sociologia'), corDoPostIt('sociologia'));
+assert.notEqual(corDoPostIt('Sociologia'), 'AMARELO', 'amarelo é só de quem não tem matéria');
+
+assert.equal(precisaDeResumo('O que é entropia?'), false);
+assert.equal(precisaDeResumo('Quanto vale $\\frac{1}{2}$?'), false);
+assert.equal(precisaDeResumo('a'.repeat(241)), true);
+assert.equal(precisaDeResumo('Observe:\n![gráfico](https://exemplo.test/g.png)'), true);
+assert.equal(precisaDeResumo('| a | b |\n| 1 | 2 |'), true);
 
 console.log('flashcards: checks ok');
