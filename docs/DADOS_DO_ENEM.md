@@ -1,10 +1,10 @@
 # Como foi no ENEM: dados do Inep por questão
 
-> 30/12/2026. ENEM 2011 a 2025: 4.132 questões. Sem migration.
+> 30/12/2026. ENEM 2010 a 2025: 4.407 questões. Sem migration.
 
 ## O que o aluno vê
 
-Depois de responder uma questão do ENEM (2011 a 2025), em qualquer tela que use o cartão
+Depois de responder uma questão do ENEM (2010 a 2025), em qualquer tela que use o cartão
 de resolução, aparece o quadro **Como foi no ENEM** com o ano: quanto cada alternativa
 foi marcada, o erro mais comum, o acerto por faixa de nota da área e uma frase
 que compara com a resposta dele. Antes da resposta nada aparece, porque a
@@ -31,6 +31,7 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 
 | Ano | Regular | Belém | PPL |
 | --- | --- | --- | --- |
+| 2010 | 185 | | 90 (só o 1º dia) |
 | 2011 | 185 | | sem respostas no arquivo do Inep |
 | 2012 | 185 | | menos de 1.000 por questão |
 | 2013 | 185 | | menos de 1.000 por questão |
@@ -72,6 +73,8 @@ aparece: melhor sem número do que com número errado. Em 28/12/2026 todas batia
 - **2015:** duas pessoas têm 45 respostas em Linguagens, em vez de 50. O script descarta e informa.
 - **2012:** Linguagens também vem com 45 respostas na regular, com o idioma primeiro, e 50 na PPL.
   Diferente de 2013 a 2015, o Inep deu a habilidade das duas provas.
+- **2010:** o que chamamos de PPL é também a reaplicação, e tem caderno azul (1 e 7). Só o 1º dia tem respostas no
+  arquivo (4.683 participantes). O Inep só deu a habilidade da regular.
 - **2011:** os microdados não trazem as respostas da PPL, então ela fica sem número. A regular vem só com 45
   respostas em Linguagens, com o idioma primeiro. O Inep deu a habilidade das duas provas.
 - **2013:** Linguagens vem como em 2014 (45 respostas na regular, 50 na PPL). Uma pessoa tem um `9` nas
