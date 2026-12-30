@@ -14,7 +14,7 @@ import {
   SavedGoal,
 } from './adapt-question';
 import { AdaptQuestionDto, SaveAdaptedQuestionDto } from './adapt-question.dto';
-import { withAiUsage } from './ai-usage';
+import { withAiOperation, withAiUsage } from './ai-usage';
 import { AiService } from './ai.service';
 
 export interface AdaptationPreview {
@@ -40,7 +40,12 @@ export class AdaptQuestionService {
     private readonly questions: QuestionsService,
   ) {}
 
-  async preview(userId: string, dto: AdaptQuestionDto): Promise<AdaptationPreview> {
+  preview(userId: string, dto: AdaptQuestionDto): Promise<AdaptationPreview> {
+    // A proposta e a conferência do gabarito contam como uma operação só.
+    return withAiOperation({ feature: 'QUESTION_ADAPTATION', userId }, () => this.previewInOperation(userId, dto));
+  }
+
+  private async previewInOperation(userId: string, dto: AdaptQuestionDto): Promise<AdaptationPreview> {
     const source = await this.questions.adaptationSource(userId, dto.questionId);
     let result: Awaited<ReturnType<AiService['generateStructured']>>;
     try {
