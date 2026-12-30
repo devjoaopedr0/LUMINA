@@ -123,7 +123,7 @@ Regras (`mercado-pago.service.ts` e `mercado-pago-events.ts`):
 2. Em Mercado Pago Developers > Suas integrações, criar a aplicação (Checkout Pro).
 3. Na Vercel (API), preencher `MERCADO_PAGO_ACCESS_TOKEN`, `PLAN_PREMIUM_MONTHLY_PRICE` e/ou `PLAN_PREMIUM_YEARLY_PRICE`. `FRONTEND_URL` precisa ser HTTPS para a volta automática.
 4. Em Webhooks, cadastrar `https://SEU_BACKEND/billing/webhooks/mercado-pago` com os eventos "Pagamentos" e "Contestações" e copiar a assinatura secreta para `MERCADO_PAGO_WEBHOOK_SECRET`.
-5. Testar com as credenciais de teste, fora da produção: com elas, uma compra de mentira libera acesso de verdade.
+5. Testar com as credenciais de teste, fora da produção: com elas, uma compra de mentira libera acesso de verdade. O token de teste e o de produção começam com o mesmo prefixo (`APP_USR`): confira o seletor "Teste" ou "Produção" ao copiar. Pagamentos de teste não enviam aviso; a tela confirma pela consulta, e o aviso se testa com o botão "Simular" do painel.
 
 A conferir no teste: o formato de encerramento do link, a busca de pagamentos por referência e a assinatura do aviso foram feitos pela documentação e pelo SDK oficial, sem chamada real.
 
