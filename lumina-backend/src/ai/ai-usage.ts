@@ -36,6 +36,7 @@ export const AI_FEATURES = [
   'ENEM_SKILLS',
   'EXAM_IMPORT',
   'QUESTION_GENERATION',
+  'QUESTION_ADAPTATION',
   'OTHER',
 ] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
@@ -57,6 +58,7 @@ export const AI_FEATURE_LABEL: Record<AiFeature, string> = {
   ENEM_SKILLS: 'Habilidades do ENEM',
   EXAM_IMPORT: 'Importação de provas em PDF',
   QUESTION_GENERATION: 'Questões geradas pela LuminIA',
+  QUESTION_ADAPTATION: 'Adaptação de questões',
   OTHER: 'Outras',
 };
 

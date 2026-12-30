@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, FileText, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, FileText, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { getAccessToken } from '@/lib/auth';
+import { canAdaptQuestions } from '@/lib/adapt-question';
+import { AdaptQuestionDialog } from '@/components/question/AdaptQuestionDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { stemPreview } from "@/lib/question-text";
 import {
@@ -45,6 +47,9 @@ export function ExamGeneratorPage() {
   const [created, setCreated] = useState<CreatedExam | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Questão da prévia aberta para adaptar; a versão salva entra no lugar dela. */
+  const [adapting, setAdapting] = useState<string | null>(null);
+  const canAdapt = canAdaptQuestions(user?.accountType);
   const isStaff = Boolean(user && STAFF.includes(user.accountType));
 
   useEffect(() => {
@@ -195,6 +200,9 @@ export function ExamGeneratorPage() {
                     <span className="block">{stemPreview(q.stem)}</span>
                     <span className="block text-xs text-graphite-500">{q.subject} · {q.topic} · {DIFF_LABEL[q.difficulty]}{q.enemSkill ? ` · ${q.enemSkill}` : ''} · {q.exam}{q.year ? ` ${q.year}` : ''}</span>
                   </span>
+                  {canAdapt && (
+                    <button type="button" aria-label={`Adaptar a questão ${i + 1}`} onClick={() => setAdapting(q.id)} className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold"><Sparkles size={12} />Adaptar</button>
+                  )}
                   <button type="button" aria-label={`Tirar a questão ${i + 1}`} onClick={() => setPreview({ ...preview, questions: preview.questions.filter((x) => x.id !== q.id) })} className="rounded-full p-1 text-graphite-400 hover:text-red-700"><Trash2 size={14} /></button>
                 </li>
               ))}
@@ -249,6 +257,18 @@ export function ExamGeneratorPage() {
             </ul>
             <button type="button" onClick={() => { setCreated(null); setPreview(null); }} className="mt-4 rounded-full border px-4 py-2 font-semibold">Gerar outra prova</button>
           </section>
+        )}
+
+        {adapting && preview && (
+          <AdaptQuestionDialog
+            questionId={adapting}
+            saveLabel="Salvar e usar na prova"
+            onClose={() => setAdapting(null)}
+            onSaved={(saved) => {
+              setPreview({ ...preview, questions: preview.questions.map((q) => (q.id === adapting ? { ...q, id: saved.id, stem: saved.stem, difficulty: saved.difficulty, exam: saved.exam, year: saved.year } : q)) });
+              setAdapting(null);
+            }}
+          />
         )}
       </div>
     </main>

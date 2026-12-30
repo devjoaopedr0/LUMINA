@@ -21,9 +21,11 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { QuestionResolution } from "@/components/QuestionResolution";
+import { AdaptQuestionDialog } from "@/components/question/AdaptQuestionDialog";
 import { QuestionStem } from "@/components/question/QuestionStem";
 import { QuestionProvenance } from "@/components/question/QuestionProvenance";
 import { QuestionSolutions } from "@/components/question/QuestionSolutions";
+import { canAdaptQuestions } from "@/lib/adapt-question";
 import { canAccessPath } from "@/lib/navigation";
 import { TYPE_LABEL, type QuestionType } from "@/lib/question-formats";
 import type { BankBoard } from "@/lib/exam-bank";
@@ -575,9 +577,11 @@ interface QuestionCardProps {
   onEdit: (question: Question) => void;
   onDelete: (question: Question) => void;
   showSimilar?: boolean;
+  /** Só para professores: abre a adaptação desta questão. */
+  onAdapt?: (question: Question) => void;
 }
 
-function QuestionCard({ question, onEdit, onDelete, showSimilar = true }: QuestionCardProps) {
+function QuestionCard({ question, onEdit, onDelete, showSimilar = true, onAdapt }: QuestionCardProps) {
   const [similarItems, setSimilarItems] = useState<Question[] | null>(null);
   const [similarLoading, setSimilarLoading] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
@@ -735,6 +739,13 @@ function QuestionCard({ question, onEdit, onDelete, showSimilar = true }: Questi
         />
       )}
 
+      {onAdapt && (!question.type || question.type === "MULTIPLE_CHOICE") && (
+        <Button variant="outline" size="sm" className="mt-4" onClick={() => onAdapt(question)}>
+          <Sparkles className="h-4 w-4" />
+          Adaptar para meus alunos
+        </Button>
+      )}
+
       <div className="mt-4">
         <QuestionSolutions questionId={question.id} />
       </div>
@@ -792,6 +803,7 @@ function QuestionCard({ question, onEdit, onDelete, showSimilar = true }: Questi
                   onEdit={onEdit}
                   onDelete={onDelete}
                   showSimilar={false}
+                  onAdapt={onAdapt}
                 />
               ))}
             </div>
@@ -875,6 +887,9 @@ export function QuestionBank() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const canAdapt = canAdaptQuestions(user?.accountType);
+  const [adapting, setAdapting] = useState<Question | null>(null);
+  const [adaptedSaved, setAdaptedSaved] = useState(false);
   const [view, setView] = useState<"list" | "form">("list");
   const [editing, setEditing] = useState<Question | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -935,6 +950,7 @@ export function QuestionBank() {
       years: draft.years.length ? draft.years.map(Number) : undefined,
       types: draft.types.length ? (draft.types as QuestionType[]) : undefined,
       boardIds: draft.boardIds.length ? draft.boardIds : undefined,
+      adapted: filters.adapted,
     });
   }
 
@@ -943,6 +959,14 @@ export function QuestionBank() {
     setSort("newest");
     setLimit(10);
     setFilters({ page: 1, limit: 10, sort: "newest" });
+  }
+
+  /** Liga ou desliga "minhas adaptações". Os filtros da busca saem, para nenhuma ficar escondida. */
+  function showAdapted(on: boolean) {
+    setDraft(EMPTY_DRAFT);
+    setSkillFilter("");
+    setAdaptedSaved(false);
+    setFilters({ page: 1, limit, sort, adapted: on || undefined });
   }
 
   function changeSort(value: QuestionSort) {
@@ -1070,11 +1094,18 @@ export function QuestionBank() {
                   Banco de questões
                 </h1>
                 <p className="mt-1 text-sm text-graphite-500">
-                  Questões de vestibulares como ENEM, UECE e FUVEST, com filtros por
-                  matéria, conteúdo, dificuldade e origem.
+                  {filters.adapted
+                    ? "Só as questões que você adaptou."
+                    : "Questões de vestibulares como ENEM, UECE e FUVEST, com filtros por matéria, conteúdo, dificuldade e origem."}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {canAdapt ? (
+                  <Button variant="outline" aria-pressed={Boolean(filters.adapted)} onClick={() => showAdapted(!filters.adapted)}>
+                    <Sparkles className="h-4 w-4" />
+                    {filters.adapted ? "Ver o banco todo" : "Minhas adaptações"}
+                  </Button>
+                ) : null}
                 {canAccessPath("/app/capturar-questao", user?.accountType) ? (
                   <Button variant="outline" onClick={() => navigate("/app/capturar-questao")}>
                     <Camera className="h-4 w-4" />
@@ -1154,6 +1185,13 @@ export function QuestionBank() {
                   </div>
                 )}
               </Card>
+            )}
+
+            {adaptedSaved && (
+              <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-success/25 bg-success/10 p-4 text-sm">
+                <span>Questão adaptada salva. Você pode usá-la nas suas provas e listas.</span>
+                <button type="button" onClick={() => showAdapted(true)} className="font-semibold underline">Ver minhas adaptações</button>
+              </div>
             )}
 
             <Card className="mt-8 bg-white">
@@ -1285,7 +1323,9 @@ export function QuestionBank() {
                 <p className="mx-auto mt-1 max-w-sm text-xs text-graphite-400">
                   {data?.canManageBank
                     ? "Ajuste os filtros ou crie a primeira questão do banco."
-                    : "Ajuste os filtros para encontrar questões."}
+                    : filters.adapted
+                      ? "Abra uma questão do banco e toque em Adaptar para meus alunos."
+                      : "Ajuste os filtros para encontrar questões."}
                 </p>
                 {data?.canManageBank && (
                   <Button className="mt-5" size="sm" onClick={startCreate}>
@@ -1299,7 +1339,7 @@ export function QuestionBank() {
                 {linkedQuestion ? (
                   <div className="rounded-3xl ring-2 ring-primary">
                     <p className="px-6 pt-4 text-xs font-semibold uppercase tracking-wider text-primary-700">Questão aberta a partir da prova</p>
-                    <QuestionCard question={linkedQuestion} onEdit={startEdit} onDelete={handleDelete} showSimilar={false} />
+                    <QuestionCard question={linkedQuestion} onEdit={startEdit} onDelete={handleDelete} showSimilar={false} onAdapt={canAdapt ? setAdapting : undefined} />
                   </div>
                 ) : null}
                 {data?.items.map((question) => (
@@ -1308,6 +1348,7 @@ export function QuestionBank() {
                     question={question}
                     onEdit={startEdit}
                     onDelete={handleDelete}
+                    onAdapt={canAdapt ? setAdapting : undefined}
                   />
                 ))}
 
@@ -1341,6 +1382,17 @@ export function QuestionBank() {
           </>
         )}
       </main>
+      {adapting && (
+        <AdaptQuestionDialog
+          questionId={adapting.id}
+          onClose={() => setAdapting(null)}
+          onSaved={() => {
+            setAdapting(null);
+            if (filters.adapted) setFilters((current) => ({ ...current }));
+            else setAdaptedSaved(true);
+          }}
+        />
+      )}
     </div>
   );
 }

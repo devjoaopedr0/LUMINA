@@ -92,6 +92,9 @@ export interface QuestionProvenanceView {
   style: string | null;
 }
 
+/** Versão de outra questão, feita com a LuminIA e conferida pelo professor (docs/ADAPTAR_QUESTOES.md). */
+const isAdapted = (metadata: unknown): boolean => Boolean((metadata as { adaptation?: unknown } | null)?.adaptation);
+
 /** Exame que serviu de estilo para a questão gerada pela LuminIA. */
 function styleOf(metadata: unknown): string | null {
   const name = (metadata as { generated?: { styleOf?: { name?: unknown } } } | null)?.generated?.styleOf?.name;
@@ -121,7 +124,7 @@ export function provenanceView(
   const booklet = [paper?.bookletName, paper?.bookletColor].filter(Boolean).join(' · ') || null;
   return {
     origin,
-    originLabel: ORIGIN_LABEL[origin],
+    originLabel: isAdapted(question.metadata) ? 'Adaptada pelo professor' : ORIGIN_LABEL[origin],
     board: series?.board ?? null,
     series: series ? { id: series.id, name: series.name } : null,
     edition: question.examRef ? { id: question.examRef.id, name: question.examRef.name, year: question.examRef.year } : null,

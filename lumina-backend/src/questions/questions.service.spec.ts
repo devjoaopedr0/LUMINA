@@ -1150,6 +1150,36 @@ describe('QuestionsService', () => {
       expect(prisma.questionAsset.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'img-1', questionId: { in: ['item-a', 'mae-1'] } } }));
     });
 
+    it('a adaptada usa as figuras da original', async () => {
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, metadata: { adaptation: { goal: 'EASIER', assetsFrom: 'original' } } });
+      prisma.questionAsset = { findFirst: vi.fn().mockResolvedValue({ data: new Uint8Array([1]), mimeType: 'image/png', storageKey: null }) };
+      await service.getAsset('user-1', 'question-1', 'img-1');
+      expect(prisma.questionAsset.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'img-1', questionId: { in: ['question-1', 'original'] } } }));
+    });
+
+    it('sem acesso ao espaço, a figura só abre para quem recebeu a questão na turma', async () => {
+      questionsRepository.findById.mockResolvedValue(null);
+      prisma.questionAsset = { findFirst: vi.fn().mockResolvedValue({ data: new Uint8Array([1]), mimeType: 'image/png', storageKey: null }) };
+      prisma.simulationItem = { findFirst: vi.fn().mockResolvedValue(null) };
+      await expect(service.getAsset('aluno', 'question-1', 'img-1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.questionAsset.findFirst).not.toHaveBeenCalled();
+      expect(prisma.simulationItem.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { questionId: 'question-1', simulation: { class: { members: { some: { userId: 'aluno' } } } } } }));
+      prisma.simulationItem.findFirst.mockResolvedValue({ question: { id: 'question-1', parentId: null, metadata: null } });
+      await expect(service.getAsset('aluno', 'question-1', 'img-1')).resolves.toMatchObject({ mimeType: 'image/png' });
+    });
+
+    it('fonte da adaptação: leva a figura solta para o enunciado e recusa outros formatos', async () => {
+      const loose = '00000000-0000-4000-8000-000000000001';
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, type: 'MULTIPLE_CHOICE', stem: 'Observe o mapa.', imageUrl: null, alternatives: [{ text: 'A', isCorrect: true, position: 1 }, { text: 'B', isCorrect: false, position: 2 }], assets: [{ id: loose, alt: 'Mapa', mimeType: 'image/png', kind: 'FIGURE' }] });
+      const source = await service.adaptationSource('user-1', 'question-1');
+      expect(source).toMatchObject({ hasImage: true, assetsFrom: 'question-1' });
+      expect(source.stem).toContain(`![Mapa](asset:${loose})`);
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, type: 'DISCURSIVE' });
+      await expect(service.adaptationSource('user-1', 'question-1')).rejects.toBeInstanceOf(BadRequestException);
+      questionsRepository.findById.mockResolvedValue({ ...baseQuestion, type: 'MULTIPLE_CHOICE', parentId: 'mae' });
+      await expect(service.adaptationSource('user-1', 'question-1')).rejects.toBeInstanceOf(BadRequestException);
+    });
+
     it('o texto-base do subitem não traz a figura da resposta nem a de outro item', async () => {
       const [figura, resolucao, doIrmao] = ['1', '2', '3'].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
       const assets = [figura, resolucao, doIrmao].map((id) => ({ id, alt: 'Figura', mimeType: 'image/png', kind: 'FIGURE' }));

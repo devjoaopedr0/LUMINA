@@ -39,6 +39,7 @@ A tabela guarda só contagens. Nada do texto enviado ou recebido é gravado. Na 
 | `WEEKLY_COMMENT` | Comentário da semana do cronograma |
 | `TOPIC_LESSON` | Resumo de teoria (fica em cache; o custo conta para quem pediu primeiro) |
 | `SIMILAR_QUESTION` | "Criar questão parecida" |
+| `QUESTION_ADAPTATION` | "Adaptar para meus alunos" (a proposta e a conferência do gabarito) |
 | `ANSWER_KEY` | Gabarito inteligente: explicação e sugestão |
 | `ESSAY_OCR` | Leitura das fotos da redação |
 | `ESSAY_GRADING` | Correção da redação (competências e avaliadores) |

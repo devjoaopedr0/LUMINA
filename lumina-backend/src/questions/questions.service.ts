@@ -40,7 +40,7 @@ import { SubjectsRepository } from './subjects.repository';
 import { ExamsRepository } from './exams.repository';
 import { QuestionTextSearchRepository } from './question-text-search.repository';
 import { ENEM_MATRIX, areaForSubject, findSkill } from './enem-skills/enem-matrix';
-import { AnswerDataError, assetsOutsideStem, gradeResponse } from './question-formats';
+import { AnswerDataError, assetsOutsideStem, citedAssets, gradeResponse } from './question-formats';
 import { formatView, provenanceView, safeAnswerData, typeLabel } from './question-view';
 import { PUBLISHED_QUESTION } from './question-visibility';
 
@@ -90,8 +90,19 @@ export interface GeneratedQuestionInput {
     isCorrect: boolean;
     explanation?: string | null;
   }[];
+  /** Adaptação feita por um professor: credita a prova de origem. */
+  adaptedFrom?: { exam: string; year: number | null; imageUrl: string | null };
   metadata: Prisma.JsonValue;
 }
+
+export interface AdaptationSource extends SimilarQuestionGenerationSource {
+  imageUrl: string | null;
+  /** Questão onde as figuras estão guardadas (a original, mesmo ao adaptar uma adaptação). */
+  assetsFrom: string;
+}
+
+/** Nome da origem das questões adaptadas; também é o filtro "minhas adaptações". */
+export const ADAPTED_SOURCE_NAME = 'Adaptada pelo professor';
 
 @Injectable()
 export class QuestionsService {
@@ -196,6 +207,10 @@ export class QuestionsService {
     const years = many(query.year, query.years);
     if (years.length) where.year = oneOrIn(years);
     if (query.sourceType) where.sourceType = query.sourceType;
+    if (query.adapted) {
+      where.workspaceId = { in: personal ? [personal.id] : [] };
+      where.sourceName = ADAPTED_SOURCE_NAME;
+    }
     if (query.examNumber) where.examNumber = query.examNumber;
     if (query.enemSkill) where.enemSkill = query.enemSkill;
     else if (query.enemArea) where.enemSkill = { startsWith: `${query.enemArea}-` };
@@ -534,16 +549,36 @@ export class QuestionsService {
 
   /** Bytes de uma imagem da questão, com a mesma fronteira de acesso da questão. */
   async getAsset(userId: string, questionId: string, assetId: string): Promise<{ data: Uint8Array; mimeType: string }> {
-    const question = await this.findAccessible(userId, questionId);
+    const question = await this.findForAsset(userId, questionId);
+    // O subitem também usa as imagens da questão-mãe; a adaptada, as da original.
+    const owners = [question.id, question.parentId, adaptedAssetsFrom(question.metadata)].filter((id): id is string => Boolean(id));
     const asset = await this.prisma.questionAsset.findFirst({
-      // O subitem também usa as imagens cadastradas na questão-mãe.
-      where: { id: assetId, questionId: { in: question.parentId ? [question.id, question.parentId] : [question.id] } },
+      where: { id: assetId, questionId: { in: owners } },
       select: { data: true, mimeType: true, storageKey: true },
     });
     if (!asset) throw new NotFoundException('Imagem não encontrada.');
     if (asset.data) return { data: asset.data, mimeType: asset.mimeType };
     if (!asset.storageKey || !this.storage) throw new NotFoundException('Imagem não encontrada.');
     return { data: await this.storage.get(asset.storageKey), mimeType: asset.mimeType };
+  }
+
+  /**
+   * Quem recebeu a questão numa prova ou lista da turma vê as figuras dela,
+   * mesmo que a questão esteja no espaço pessoal do professor. Vale só para a
+   * imagem: o conteúdo e o gabarito continuam fechados em `findAccessible`.
+   */
+  private async findForAsset(userId: string, questionId: string): Promise<{ id: string; parentId: string | null; metadata: unknown }> {
+    try {
+      return await this.findAccessible(userId, questionId);
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) throw error;
+      const item = await this.prisma.simulationItem.findFirst({
+        where: { questionId, simulation: { class: { members: { some: { userId } } } } },
+        select: { question: { select: { id: true, parentId: true, metadata: true } } },
+      });
+      if (!item?.question) throw error;
+      return item.question;
+    }
   }
 
   /** Progresso, caderno de erros e domínio do assunto depois de uma resposta corrigida. */
@@ -779,7 +814,10 @@ export class QuestionsService {
     userId: string,
     id: string,
   ): Promise<SimilarQuestionGenerationSource> {
-    const question = await this.findAccessible(userId, id);
+    return this.toGenerationSource(await this.findAccessible(userId, id));
+  }
+
+  private toGenerationSource(question: QuestionWithAlternatives): SimilarQuestionGenerationSource {
     if (
       question.alternatives.length < 2 ||
       question.alternatives.length > QuestionsService.MAX_ALTERNATIVES
@@ -812,6 +850,30 @@ export class QuestionsService {
         isCorrect: alternative.isCorrect,
         explanation: alternative.explanation,
       })),
+    };
+  }
+
+  /**
+   * Questão que o professor vai adaptar. As figuras que o enunciado não cita
+   * entram no fim dele, para a versão adaptada não as perder.
+   */
+  async adaptationSource(userId: string, id: string): Promise<AdaptationSource> {
+    const question = await this.findAccessible(userId, id);
+    if (question.type !== 'MULTIPLE_CHOICE') throw new BadRequestException('Por enquanto, só dá para adaptar questões de múltipla escolha.');
+    if (question.parentId) throw new BadRequestException('Esta questão depende do texto de outra e ainda não pode ser adaptada.');
+    const source = this.toGenerationSource(question);
+    const cited = citedAssets([question.stem, ...question.alternatives.map((a) => a.text)]);
+    const elsewhere = assetsOutsideStem(question);
+    const loose = ((question as { assets?: QuestionAssetInfo[] }).assets ?? []).filter(
+      (asset) => asset.kind !== 'ORIGINAL_PAGE' && !cited.has(asset.id.toLowerCase()) && !elsewhere.has(asset.id.toLowerCase()),
+    );
+    const stem = [question.stem, ...loose.map((asset) => `![${asset.alt.replace(/[[\]\n]/g, ' ')}](asset:${asset.id})`)].join('\n\n');
+    return {
+      ...source,
+      stem,
+      hasImage: Boolean(question.imageUrl) || cited.size > 0 || loose.length > 0 || /!\[[^\]]*\]\(https:/i.test(stem),
+      imageUrl: question.imageUrl,
+      assetsFrom: adaptedAssetsFrom(question.metadata) ?? question.id,
     };
   }
 
@@ -853,7 +915,7 @@ export class QuestionsService {
       workspaceId: workspace.id,
       createdBy: userId,
       sourceType: QuestionSourceType.GENERATED,
-      sourceName: 'LuminIA',
+      sourceName: input.adaptedFrom ? ADAPTED_SOURCE_NAME : 'LuminIA',
       sourceId: input.sourceQuestionId,
       contentHash: null,
       subject: input.subject,
@@ -861,12 +923,12 @@ export class QuestionsService {
       difficulty: input.difficulty,
       // A variação não pertence à prova de origem; dizer o contrário induziria
       // o aluno a tratá-la como questão oficial.
-      exam: 'LuminIA',
+      exam: input.adaptedFrom ? adaptedExamLabel(input.adaptedFrom) : 'LuminIA',
       year: null,
       examNumber: null,
       stem,
       explanation: input.explanation.trim() || null,
-      imageUrl: null,
+      imageUrl: input.adaptedFrom?.imageUrl ?? null,
       subjectId: input.subjectId,
       topicId: input.topicId,
       examId: null,
@@ -1175,6 +1237,18 @@ function assetViews(question: { id: string; assets?: QuestionAssetInfo[] }): Que
 function parentAssetViews(parent: NonNullable<QuestionWithAlternatives['parent']>): QuestionAssetDto[] {
   const outsideStem = assetsOutsideStem({ stem: parent.stem, alternatives: [], parts: parent.parts });
   return assetViews(parent).filter((asset) => !outsideStem.has(asset.id.toLowerCase()));
+}
+
+/** Questão onde estão as figuras de uma adaptada. Só o servidor grava `metadata.adaptation`. */
+function adaptedAssetsFrom(metadata: unknown): string | null {
+  const id = (metadata as { adaptation?: { assetsFrom?: unknown } } | null)?.adaptation?.assetsFrom;
+  return typeof id === 'string' ? id : null;
+}
+
+/** "Adaptada (ENEM 2023)": credita a origem sem passar por questão oficial. */
+function adaptedExamLabel(from: { exam: string; year: number | null }): string {
+  if (from.exam.startsWith('Adaptada')) return from.exam;
+  return `Adaptada (${from.exam}${from.year ? ` ${from.year}` : ''})`;
 }
 
 function sourcePdfFromMetadata(metadata: unknown): { url: string; page: number } | null {
