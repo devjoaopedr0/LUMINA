@@ -3,7 +3,7 @@ import { buttonVariants } from "@/components/ui/Button";
 import { Reveal } from "@/components/ui/Reveal";
 import { APP_URL } from "@/lib/config";
 
-const PREMIUM = ["30 correções de redação por mês", "Simulados ilimitados", "200 mensagens por dia com a LuminIA", "Flashcards gerados por IA"];
+const PREMIUM = ["8 correções de redação por mês", "Simulados ilimitados", "100 mensagens por dia com a LuminIA", "Flashcards gerados por IA"];
 
 export function Offer() {
   return (

@@ -62,7 +62,7 @@ Itens com `isPlatform = true`, criados pela administração (contas `ADMIN` veem
 | --- | --- | --- |
 | Itens por caderno | 20 | ilimitado (teto técnico de 2.000) |
 | Coleções por caderno | 2 | ilimitadas (teto técnico de 100) |
-| LuminIA nos cadernos | conta nas 10 mensagens/dia | conta nas 200 mensagens/dia |
+| LuminIA nos cadernos | conta nas 10 mensagens/dia | conta nas 100 mensagens/dia |
 
 Ao passar do limite, o servidor responde 429 com `code: PLAN_LIMIT` e a tela aponta para "Meu plano".
 

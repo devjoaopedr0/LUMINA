@@ -1,10 +1,10 @@
 /**
  * Limites de uso por plano.
  *
- * O plano gratuito é o "mais restrito" combinado em 11/11/2026. O Premium
- * (individual ou pela instituição) não tem limite de produto; os tetos
- * abaixo existem só contra abuso e custo de IA. Contas de equipe
- * (professor, coordenação, direção, admin) usam os tetos do Premium.
+ * O plano gratuito é o "mais restrito" combinado em 11/11/2026. Os limites
+ * do Premium (individual ou pela instituição) foram definidos em 30/12/2026.
+ * Contas de equipe (professor, coordenação, direção, admin) não são plano
+ * vendido: têm tetos próprios, só contra abuso e custo de IA.
  *
  * Os períodos seguem o fuso de Brasília, como a cota de redação.
  */
@@ -29,6 +29,14 @@ export const FREE_LIMITS: PlanLimits = {
 };
 
 export const PREMIUM_LIMITS: PlanLimits = {
+  ESSAY_CORRECTION: { window: 'month', limit: 8 },
+  SIMULATION: { window: 'month', limit: null },
+  LUMINIA_MESSAGE: { window: 'day', limit: 100 },
+  FLASHCARD_AI: { window: 'month', limit: 20 },
+};
+
+/** Contas de equipe: não pagam e não seguem os limites do Premium. */
+export const STAFF_LIMITS: PlanLimits = {
   ESSAY_CORRECTION: { window: 'month', limit: 30 },
   SIMULATION: { window: 'month', limit: null },
   LUMINIA_MESSAGE: { window: 'day', limit: 200 },
