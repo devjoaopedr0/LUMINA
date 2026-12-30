@@ -246,6 +246,24 @@ test.describe('cadastro em etapas', () => {
     await expect(page.getByText('Escolha o plano', { exact: true })).toBeVisible();
   });
 
+  test('link fixo do Mercado Pago: avisa que pagou e entra quando a equipe confirma', async ({ page, api }) => {
+    const server = signupServer(api, { emailVerified: true }, { ...OFFER, provider: 'MERCADO_PAGO' });
+    const charge = { ...CHARGE, source: 'MERCADO_PAGO', installmentCount: null, invoiceUrl: 'https://mercadopago.e2e.test/anual', link: { claimedAt: null as string | null, rejectedAt: null, refundRequestedAt: null } };
+    server.billing = charge;
+    api.on('POST', '/billing/link-payment', () => { charge.link.claimedAt = '2026-12-30T15:00:00.000Z'; return { subscription: charge }; });
+    await enter(page);
+    await page.goto('/cadastro');
+    await expect(page.getByRole('link', { name: 'Ir para o pagamento' })).toHaveAttribute('href', 'https://mercadopago.e2e.test/anual');
+    await page.getByLabel('Nome de quem pagou').fill('Maria Teste');
+    await page.getByRole('button', { name: /Já paguei/ }).click();
+    await expect(page.getByText(/Recebemos seu aviso de pagamento/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Escolher outro plano' })).toHaveCount(0);
+    expect(sent(api, '/billing/link-payment')).toEqual([{ payerName: 'Maria Teste' }]);
+    server.paid = true;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page).toHaveURL(/\/cadastro\/curso$/);
+  });
+
   test('Mercado Pago: vai para o link do aluno, sem pedir CPF, e segue quando o pagamento é confirmado', async ({ page, api }) => {
     const server = signupServer(api, { emailVerified: true }, { ...OFFER, provider: 'MERCADO_PAGO' });
     const charge = { ...CHARGE, source: 'MERCADO_PAGO', installmentCount: null, invoiceUrl: 'https://mercadopago.e2e.test/checkout?pref_id=1' };

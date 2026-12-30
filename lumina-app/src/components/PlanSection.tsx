@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Check, Crown, ExternalLink, Gift, Loader2 } from 'lucide-react';
 import { CheckoutForm } from '@/components/CheckoutForm';
+import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ApiError, apiBillingCancel, apiBillingMe, type BillingMe } from '@/lib/api';
@@ -13,6 +14,7 @@ import {
   billingStatusText,
   chargeText,
   formatDate,
+  linkInReview,
   planOriginText,
   providerLabel,
   usageRatio,
@@ -75,7 +77,7 @@ export function PlanSection() {
 
   async function openInvoice(subscription: SubscriptionView) {
     await load();
-    if (subscription.invoiceUrl) window.open(subscription.invoiceUrl, '_blank', 'noopener,noreferrer');
+    if (subscription.invoiceUrl && !subscription.link) window.open(subscription.invoiceUrl, '_blank', 'noopener,noreferrer');
   }
 
   async function cancel() {
@@ -85,6 +87,7 @@ export function PlanSection() {
       const result = await apiBillingCancel(token());
       setConfirmCancel(false);
       await load();
+      if (result.refundRequested) setNotice('Pedido de reembolso recebido. A equipe da Lumina vai devolver o valor pelo Mercado Pago.');
       if (result.refunded) setNotice('Plano cancelado e reembolso pedido. No cartão, o estorno pode levar até 10 dias úteis.');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Não foi possível cancelar.');
@@ -96,10 +99,11 @@ export function PlanSection() {
   const billing = me?.billing ?? null;
   const offer = me?.checkout ?? null;
   const canSubscribe =
-    !!me?.isStudent && !!offer?.available && (!billing || billing.status === 'CANCELED' || billing.status === 'PENDING' || !!me.renewal?.canRenew);
+    !!me?.isStudent && !!offer?.available && !(billing && linkInReview(billing)) && (!billing || billing.status === 'CANCELED' || billing.status === 'PENDING' || !!me.renewal?.canRenew);
   const mercadoPago = billing?.source === 'MERCADO_PAGO';
   const ended = mercadoPago && !!billing?.currentPeriodEnd && new Date(billing.currentPeriodEnd) <= new Date();
-  const paying = billing && billing.status !== 'CANCELED' && !ended;
+  const byLink = !!billing?.link;
+  const paying = billing && !billing.link?.refundRequestedAt && billing.status !== 'CANCELED' && !ended;
 
   return (
     <section id="plano" ref={sectionRef} aria-labelledby="plano-titulo" className="mt-10 scroll-mt-6 border-t border-surface-line pt-10">
@@ -186,8 +190,9 @@ export function PlanSection() {
                     Seu Premium {ended ? 'terminou' : 'termina'} em {formatDate(me.renewal.endsAt)}. Renove abaixo para {ended ? 'voltar a usar' : 'não perder o acesso'}.
                   </p>
                 ) : null}
+                {byLink && billing.status === 'PENDING' ? <div className="max-w-xl"><LinkPaymentPanel billing={billing} onSent={load} /></div> : null}
                 <div className="mt-5 flex flex-wrap gap-3">
-                  {billing.invoiceUrl && billing.status !== 'CANCELED' ? (
+                  {!byLink && billing.invoiceUrl && billing.status !== 'CANCELED' ? (
                     <a
                       href={billing.invoiceUrl}
                       target={mercadoPago ? '_self' : '_blank'}
@@ -208,7 +213,8 @@ export function PlanSection() {
                     <p>
                       {mercadoPago
                         ? billing.status === 'PENDING'
-                          ? 'O link de pagamento será encerrado. Se você já pagou, espere a confirmação.'
+                          ? byLink ? 'O pedido será cancelado. Se você já pagou, avise antes de cancelar.' : 'O link de pagamento será encerrado. Se você já pagou, espere a confirmação.'
+                          : byLink ? 'Nos 7 primeiros dias você pode pedir o reembolso integral. A equipe devolve o valor pelo Mercado Pago, e então o Premium acaba.'
                           : 'Nos 7 primeiros dias o valor é devolvido por inteiro e o Premium acaba na hora. Depois disso não há o que cancelar: o plano não renova sozinho.'
                         : billing.billingCycle === 'YEARLY'
                         ? billing.status === 'PENDING'

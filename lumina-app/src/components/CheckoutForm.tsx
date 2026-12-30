@@ -44,7 +44,8 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
         getAccessToken() ?? '',
         mercadoPago ? { cycle: chosen } : chosen === 'YEARLY' ? { cpfCnpj, cycle: chosen, installments: selectedInstallments } : { cpfCnpj, cycle: chosen, billingType },
       );
-      if (subscription.source === 'MERCADO_PAGO' && subscription.invoiceUrl) {
+      // Link fixo: o aluno fica aqui, porque precisa voltar para avisar que pagou.
+      if (subscription.source === 'MERCADO_PAGO' && subscription.invoiceUrl && !subscription.link) {
         // Mesma aba: o Mercado Pago traz de volta para /app/plano (ou para o cadastro).
         window.location.assign(subscription.invoiceUrl);
         return;

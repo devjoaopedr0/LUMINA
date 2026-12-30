@@ -99,6 +99,24 @@ Ponto a validar no sandbox: a documentação do Asaas não diz se, no cartão, t
 
 Os dois provedores ficam no código; `PAYMENT_PROVIDER` escolhe quem recebe as cobranças **novas**: `MERCADO_PAGO` (padrão, em uso) ou `ASAAS`. As cobranças já criadas seguem no provedor delas. As seções "Plano anual" e "Cobrança (Asaas)" descrevem o Asaas.
 
+## Links fixos do Mercado Pago (modo escolhido em 30/12/2026)
+
+A administração cria um link por plano no painel do Mercado Pago e o coloca em `MERCADO_PAGO_MONTHLY_LINK` e `MERCADO_PAGO_YEARLY_LINK`. Preços combinados: mensal R$ 36,99; anual R$ 358,80 (12x de R$ 29,90). **O valor do link e o preço da configuração precisam ser iguais**: o app mostra o preço, mas quem cobra é o link.
+
+O link é igual para todos e não diz quem pagou. Por isso o acesso não é liberado sozinho:
+1. O aluno escolhe o plano, abre o link e paga.
+2. Volta ao app, informa o nome de quem pagou (e o número da operação, se tiver) e envia.
+3. A administração abre `/app/pagamentos`, acha o pagamento no Mercado Pago, confere nome, valor e situação, digita o número da operação e confirma. O Premium vale a partir daí, por 1 ou 12 meses.
+
+Regras (`payment-links.service.ts`):
+- o mesmo número de operação não libera duas contas;
+- "Não encontrei" avisa o aluno, que corrige os dados e envia de novo;
+- quem avisou e cancelou continua na fila, porque o dinheiro pode ter entrado;
+- reembolso: o aluno pede até 7 dias depois da confirmação; a administração devolve no Mercado Pago e depois encerra o acesso em `/app/pagamentos`;
+- contestação do cartão não chega ao app: acompanhar no Mercado Pago.
+
+Não usa token nem webhook. Sem link, o plano sai pela API, como na próxima seção, com liberação automática. A cobrança por link se identifica por `billing_type = 'LINK'`; o andamento fica em `note` (JSON). Sem migration.
+
 ## Cobrança (Mercado Pago)
 
 Pagamento único por período, **sem renovação automática**: 1 mês ou 12 meses. A Lumina não recebe cartão nem CPF e não manda nome nem e-mail do aluno.
@@ -162,6 +180,7 @@ Variáveis em `lumina-backend/.env` (ver `.env.example`):
 | Variável | Para quê |
 | --- | --- |
 | `PAYMENT_PROVIDER` | `MERCADO_PAGO` (padrão) ou `ASAAS` |
+| `MERCADO_PAGO_MONTHLY_LINK` / `MERCADO_PAGO_YEARLY_LINK` | Links criados no painel do Mercado Pago; com eles, a liberação é manual |
 | `MERCADO_PAGO_ACCESS_TOKEN` | Access Token da aplicação |
 | `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta dos Webhooks |
 | `ASAAS_API_KEY` | Chave da API (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção) |

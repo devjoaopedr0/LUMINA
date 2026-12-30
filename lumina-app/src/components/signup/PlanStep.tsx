@@ -2,12 +2,13 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Clock3, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { CheckoutForm } from '@/components/CheckoutForm';
+import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
 import { FormError } from '@/components/signup/FormError';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, apiAcceptInvite, apiBillingCancel, apiBillingMe, apiPendingInvite, apiSignupAdvance, apiSignupProfile, type BillingMe, type PendingInvite } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
-import { CYCLE_LABEL, PLAN_COMPARISON, chargeText, providerLabel } from '@/lib/plans';
+import { CYCLE_LABEL, PLAN_COMPARISON, chargeText, linkInReview, providerLabel } from '@/lib/plans';
 import { useSignupProfiles } from '@/lib/use-signup-profiles';
 import type { SignupProfile } from '@/lib/signup-flow';
 
@@ -128,6 +129,7 @@ export function PlanStep() {
             Premium {CYCLE_LABEL[billing.billingCycle].toLowerCase()}
             {billing.priceCents ? `: ${chargeText(billing)}` : ''}
           </p>
+          {billing.link ? <LinkPaymentPanel billing={billing} onSent={() => check()} /> : (<>
           <p className="mt-2 text-sm leading-relaxed text-graphite-500">
             Assim que o {providerLabel(billing.source)} confirmar, esta tela avança sozinha. Boleto pode levar alguns dias úteis: pode fechar e voltar depois, seu cadastro continua daqui.
           </p>
@@ -138,12 +140,13 @@ export function PlanStep() {
           ) : (
             <p role="status" className="mt-5 flex items-center gap-2 text-sm text-graphite-500"><Loader2 className="h-4 w-4 animate-spin" />Gerando o link do pagamento…</p>
           )}
-          <Button type="button" variant="outline" className="mt-3 w-full" disabled={checking} onClick={() => void check(true)}>
+          </>)}
+          {billing.link ? null : <Button type="button" variant="outline" className="mt-3 w-full" disabled={checking} onClick={() => void check(true)}>
             <RefreshCw className={`h-4 w-4 ${checking ? 'animate-spin' : ''}`} />Já paguei, conferir agora
-          </Button>
+          </Button>}
           {checkedAt ? <p role="status" className="mt-3 text-center text-xs text-graphite-500">Às {checkedAt}, o pagamento ainda não tinha sido confirmado.</p> : null}
           <div className="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-2 border-t border-surface-line pt-4 text-sm">
-            <button type="button" disabled={busy} onClick={() => setChoosing(true)} className="font-semibold text-graphite underline">Escolher outro plano</button>
+            {linkInReview(billing) ? null : <button type="button" disabled={busy} onClick={() => setChoosing(true)} className="font-semibold text-graphite underline">Escolher outro plano</button>}
             <button type="button" disabled={busy} onClick={() => void cancelCharge()} className="font-medium text-graphite-500 underline">Cancelar cobrança</button>
           </div>
         </section>

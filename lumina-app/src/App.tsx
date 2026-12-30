@@ -24,6 +24,7 @@ const ForgotPassword = lazy(() => import("@/pages/ForgotPassword").then((m) => (
 const Unsubscribe = lazy(() => import("@/pages/Unsubscribe").then((m) => ({ default: m.Unsubscribe })));
 const Interest = lazy(() => import("@/pages/Interest").then((m) => ({ default: m.Interest })));
 const TrialSignup = lazy(() => import("@/pages/TrialSignup").then((m) => ({ default: m.TrialSignup })));
+const LinkPaymentsAdmin = lazy(() => import("@/pages/LinkPaymentsAdmin").then((m) => ({ default: m.LinkPaymentsAdmin })));
 const TrialRequestsAdmin = lazy(() => import("@/pages/TrialRequestsAdmin").then((m) => ({ default: m.TrialRequestsAdmin })));
 const AiCostsAdmin = lazy(() => import("@/pages/AiCostsAdmin").then((m) => ({ default: m.AiCostsAdmin })));
 const BetaAdmin = lazy(() => import("@/pages/BetaAdmin").then((m) => ({ default: m.BetaAdmin })));
@@ -83,6 +84,7 @@ function App() {
         <Route path="/app/provas/gerar" element={<ProtectedRoute><ExamGeneratorPage /></ProtectedRoute>} />
         <Route path="/app/grupos" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
         <Route path="/app/grupos/denuncias" element={<ProtectedRoute><GroupReportsAdmin /></ProtectedRoute>} />
+        <Route path="/app/pagamentos" element={<ProtectedRoute><LinkPaymentsAdmin /></ProtectedRoute>} />
         <Route path="/app/testes" element={<ProtectedRoute><TrialRequestsAdmin /></ProtectedRoute>} />
         <Route path="/app/custos-ia" element={<ProtectedRoute><AiCostsAdmin /></ProtectedRoute>} />
         <Route path="/app/beta" element={<ProtectedRoute><BetaAdmin /></ProtectedRoute>} />

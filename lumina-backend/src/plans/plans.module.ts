@@ -5,12 +5,13 @@ import { AllowDuringSignup } from '../common/decorators/allow-during-signup.deco
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserWithProfile } from '../users/users.repository';
 import { AsaasWebhookPayload } from './asaas-events';
-import { AdminGrantDto, CheckoutDto } from './billing.dto';
+import { AdminGrantDto, CheckoutDto, LinkPaymentClaimDto, LinkPaymentConfirmDto } from './billing.dto';
 import { BillingService } from './billing.service';
 import { EntitlementsService } from './entitlements.service';
 import { FoundersService } from './founders.service';
 import { MercadoPagoNotification } from './mercado-pago-events';
 import { MercadoPagoService } from './mercado-pago.service';
+import { PaymentLinksService } from './payment-links.service';
 import { PlanUsageService } from './plan-usage.service';
 
 @ApiTags('billing')
@@ -19,7 +20,7 @@ import { PlanUsageService } from './plan-usage.service';
 @AllowDuringSignup()
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(private readonly billing: BillingService, private readonly links: PaymentLinksService) {}
 
   @Get('me')
   @ApiOperation({ summary: 'Plano em vigor, uso dos limites e assinatura do usuário.' })
@@ -38,6 +39,40 @@ export class BillingController {
   @ApiOperation({ summary: 'Cancela a recorrência; o período pago continua valendo.' })
   cancel(@CurrentUser() user: UserWithProfile) {
     return this.billing.cancel(user.id);
+  }
+
+  @Post('link-payment')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'O aluno avisa que pagou pelo link; a administração confere antes de liberar.' })
+  claimLinkPayment(@CurrentUser() user: UserWithProfile, @Body() dto: LinkPaymentClaimDto) {
+    return this.billing.claimLinkPayment(user.id, dto);
+  }
+
+  @Get('admin/link-payments')
+  @ApiOperation({ summary: '(Admin) Pagamentos feitos pelos links do Mercado Pago.' })
+  linkPayments(@CurrentUser() user: UserWithProfile) {
+    return this.links.list(user.id);
+  }
+
+  @Post('admin/link-payments/:id/confirm')
+  @HttpCode(200)
+  @ApiOperation({ summary: '(Admin) Pagamento conferido no Mercado Pago: libera o Premium.' })
+  confirmLinkPayment(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string, @Body() dto: LinkPaymentConfirmDto) {
+    return this.links.confirm(user.id, id, dto.operation);
+  }
+
+  @Post('admin/link-payments/:id/reject')
+  @HttpCode(200)
+  @ApiOperation({ summary: '(Admin) Pagamento não encontrado: o aluno corrige os dados.' })
+  rejectLinkPayment(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) {
+    return this.links.reject(user.id, id);
+  }
+
+  @Post('admin/link-payments/:id/refunded')
+  @HttpCode(200)
+  @ApiOperation({ summary: '(Admin) Valor já devolvido no Mercado Pago: encerra o acesso.' })
+  refundedLinkPayment(@CurrentUser() user: UserWithProfile, @Param('id', ParseUUIDPipe) id: string) {
+    return this.links.refunded(user.id, id);
   }
 
   @Get('admin/subscriptions')
@@ -90,7 +125,7 @@ export class BillingWebhookController {
 @Global()
 @Module({
   controllers: [BillingController, BillingWebhookController],
-  providers: [EntitlementsService, PlanUsageService, FoundersService, MercadoPagoService, BillingService],
+  providers: [EntitlementsService, PlanUsageService, FoundersService, MercadoPagoService, PaymentLinksService, BillingService],
   exports: [EntitlementsService, PlanUsageService, FoundersService],
 })
 export class PlansModule {}

@@ -2,7 +2,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { cachedHasClasses, INDEPENDENT_SEES_CLASSES, isNavItemVisible, navSectionTitle, profileNavLabel, storeHasClasses } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, MessagesSquare, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, ListChecks } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Bookmark, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Award, Clock3, Database, FileText, Flag, Flame, History, Layers, LayoutDashboard, Lightbulb, LogOut, Menu, MessagesSquare, Moon, NotebookPen, PenLine, Sparkles, TrendingUp, Target, Trophy, UserRound, Users, School, AlertTriangle, X, ScanLine, ClipboardCheck, Wallet, ListChecks } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -51,6 +51,7 @@ const NAV_ITEMS = [
   { to: "/app/relatorios", label: "Relatórios", icon: FileText },
   { to: "/app/comparar", label: "Evolução", icon: TrendingUp },
   { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
+  { to: "/app/pagamentos", label: "Pagamentos por link", icon: Wallet },
   { to: "/app/custos-ia", label: "Custo da IA", icon: TrendingUp },
   { to: "/app/beta", label: "Beta: uso", icon: ClipboardCheck },
   { to: "/app/banco-multibancas", label: "Banco Multibancas", icon: Database },

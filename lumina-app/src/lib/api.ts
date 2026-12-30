@@ -3053,8 +3053,29 @@ export type { BillingMe, CheckoutBillingType, SubscriptionView } from "@/lib/pla
 export const apiBillingMe = (token: string): Promise<BillingMe> => request('/billing/me', { headers: authHeaders(token) });
 export const apiBillingCheckout = (token: string, payload: { cpfCnpj?: string; cycle: BillingCycle; installments?: number; billingType?: CheckoutBillingType }): Promise<{ subscription: SubscriptionView }> =>
   request('/billing/checkout', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
-export const apiBillingCancel = (token: string): Promise<{ subscription: SubscriptionView; refunded?: boolean }> =>
+export const apiBillingCancel = (token: string): Promise<{ subscription: SubscriptionView; refunded?: boolean; refundRequested?: boolean }> =>
   request('/billing/cancel', { method: 'POST', headers: authHeaders(token) });
+export const apiBillingClaimLink = (token: string, payload: { payerName: string; operation?: string }): Promise<{ subscription: SubscriptionView }> =>
+  request('/billing/link-payment', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+
+export interface LinkPaymentRow {
+  id: string;
+  email: string | null;
+  name: string;
+  cycle: BillingCycle;
+  priceCents: number | null;
+  createdAt: string;
+  accessUntil: string | null;
+  claimedAt?: string;
+  payerName?: string;
+  rejectedAt?: string;
+  operation: string | null;
+  /** REVIEW: conferir; REFUND: devolver; OPEN: ainda não avisou; DONE: encerrado. */
+  stage: 'REVIEW' | 'REFUND' | 'OPEN' | 'DONE';
+}
+export const apiLinkPayments = (token: string): Promise<LinkPaymentRow[]> => request('/billing/admin/link-payments', { headers: authHeaders(token) });
+export const apiLinkPaymentAct = (token: string, id: string, action: 'confirm' | 'reject' | 'refunded', operation?: string): Promise<unknown> =>
+  request(`/billing/admin/link-payments/${id}/${action}`, { method: 'POST', headers: authHeaders(token), ...(operation ? { body: JSON.stringify({ operation }) } : {}) });
 
 // ------------------------------------------------- provas anteriores (PDF e importação)
 

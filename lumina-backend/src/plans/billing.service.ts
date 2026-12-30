@@ -19,13 +19,14 @@ import { EmailService } from '../mailer/email.service';
 import { UserWithProfile } from '../users/users.repository';
 import { AsaasClient, asaasConfigFromEnv } from './asaas.client';
 import { applyAsaasEvent, asaasReferenceOf, AsaasWebhookPayload } from './asaas-events';
-import { AdminGrantDto, CheckoutDto } from './billing.dto';
+import { AdminGrantDto, CheckoutDto, LinkPaymentClaimDto } from './billing.dto';
 import { isValidCpfCnpj, onlyDigits } from './cpf-cnpj';
 import { Entitlement, EntitlementsService } from './entitlements.service';
 import { addMonths } from './founder-policy';
 import { FoundersService } from './founders.service';
 import { dayPeriod, TIER_LABELS } from './plan-limits';
 import { MercadoPagoService } from './mercado-pago.service';
+import { isAwaitingReview, isLinkCharge, linkProgress, paymentLinkFromEnv, PaymentLinksService } from './payment-links.service';
 import { PlanUsageService } from './plan-usage.service';
 
 const OPEN_STATUSES: SubscriptionStatus[] = [SubscriptionStatus.PENDING, SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE];
@@ -111,6 +112,14 @@ export interface SubscriptionView {
   currentPeriodEnd: string | null;
   canceledAt: string | null;
   founderNumber: number | null;
+  /** Só na cobrança por link fixo, que uma pessoa confere. */
+  link: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
+}
+
+function linkView(sub: Subscription): SubscriptionView['link'] {
+  if (!isLinkCharge(sub)) return null;
+  const { claimedAt = null, rejectedAt = null, refundRequestedAt = null } = linkProgress(sub);
+  return { claimedAt, rejectedAt, refundRequestedAt };
 }
 
 function view(sub: Subscription): SubscriptionView {
@@ -127,6 +136,7 @@ function view(sub: Subscription): SubscriptionView {
     currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
     canceledAt: sub.canceledAt?.toISOString() ?? null,
     founderNumber: sub.founderNumber,
+    link: linkView(sub),
   };
 }
 
@@ -142,6 +152,7 @@ export class BillingService {
     // Só avisa: pedir um e-mail nunca falha nem muda a assinatura.
     @Optional() private readonly emails?: EmailService,
     @Optional() private readonly mercadoPago?: MercadoPagoService,
+    @Optional() private readonly links?: PaymentLinksService,
   ) {}
 
   /** Null quando a cobrança não está configurada (sem chave do Asaas). */
@@ -156,11 +167,15 @@ export class BillingService {
     let billing = await this.currentPaidSubscription(userId);
     if (billing?.status === SubscriptionStatus.PENDING) {
       // Antes de ler o plano: o pagamento pode ter acabado de ser aprovado.
-      if (billing.source === SubscriptionSource.MERCADO_PAGO) billing = (await this.mercadoPago?.reconcile(billing, now)) ?? billing;
+      if (billing.source === SubscriptionSource.MERCADO_PAGO && !isLinkCharge(billing)) billing = (await this.mercadoPago?.reconcile(billing, now)) ?? billing;
       else if (!billing.invoiceUrl) billing = await this.refreshInvoiceUrl(billing);
     }
     const entitlement = await this.entitlements.resolve(userId, now);
     const provider = paymentProviderFromEnv();
+    // No Mercado Pago, cada plano sai pelo link fixo dele ou, sem link, pela API.
+    const byApi = provider === 'ASAAS' ? !!asaasConfigFromEnv() : !!this.mercadoPago?.configured();
+    const manual = provider === 'MERCADO_PAGO' && !!(paymentLinkFromEnv(BillingCycle.MONTHLY) || paymentLinkFromEnv(BillingCycle.YEARLY));
+    const payable = (cycle: BillingCycle) => !manual || byApi || !!paymentLinkFromEnv(cycle);
     return {
       tier: entitlement.tier,
       tierLabel: TIER_LABELS[entitlement.tier],
@@ -174,9 +189,9 @@ export class BillingService {
         provider,
         ...checkoutOffer(
           entitlement.isStudent,
-          provider === 'ASAAS' ? !!asaasConfigFromEnv() : !!this.mercadoPago?.configured(),
-          monthlyPriceCents(),
-          yearlyPriceCents(),
+          byApi || manual,
+          payable(BillingCycle.MONTHLY) ? monthlyPriceCents() : null,
+          payable(BillingCycle.YEARLY) ? yearlyPriceCents() : null,
           maxInstallmentsFromEnv(),
         ),
       },
@@ -291,22 +306,40 @@ export class BillingService {
   private async checkoutMercadoPago(user: UserWithProfile, dto: CheckoutDto, now: Date) {
     const cycle = dto.cycle === 'MONTHLY' ? BillingCycle.MONTHLY : BillingCycle.YEARLY;
     const priceCents = cycle === BillingCycle.YEARLY ? yearlyPriceCents() : monthlyPriceCents();
-    if (!this.mercadoPago?.configured() || priceCents === null) {
+    const link = this.links ? paymentLinkFromEnv(cycle) : null;
+    if ((!link && !this.mercadoPago?.configured()) || priceCents === null) {
       throw new ServiceUnavailableException('Este plano ainda não está disponível. Tente novamente em breve.');
     }
     let open = await this.currentPaidSubscription(user.id);
     // Trocar de plano logo depois de pagar não pode gerar outra cobrança.
-    if (open?.source === SubscriptionSource.MERCADO_PAGO) open = await this.mercadoPago.reconcile(open, now, true);
+    if (open?.source === SubscriptionSource.MERCADO_PAGO && !isLinkCharge(open)) open = (await this.mercadoPago?.reconcile(open, now, true)) ?? open;
     if (open && (open.status === SubscriptionStatus.ACTIVE || open.status === SubscriptionStatus.PAST_DUE) && !this.renewalInfo(open, now).canRenew) {
       throw new ConflictException('Você já tem o Premium. A renovação abre quando o seu período estiver perto do fim.');
     }
     if (open?.status === SubscriptionStatus.PENDING) {
-      if (open.source === SubscriptionSource.MERCADO_PAGO && open.billingCycle === cycle && open.priceCents === priceCents && open.invoiceUrl) {
+      if (isLinkCharge(open) && isAwaitingReview(open)) throw new ConflictException('Seu pagamento está em conferência. Espere a confirmação antes de escolher outro plano.');
+      const sameWay = link ? open.invoiceUrl === link : !isLinkCharge(open);
+      if (open.source === SubscriptionSource.MERCADO_PAGO && open.billingCycle === cycle && open.priceCents === priceCents && open.invoiceUrl && sameWay) {
         return { subscription: view(open) };
       }
       await this.discardPending(open, now);
     }
+    if (link && this.links) return { subscription: view(await this.links.start(user.id, cycle, priceCents, link)) };
+    if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
     return { subscription: view(await this.mercadoPago.start(user.id, cycle, priceCents, maxInstallmentsFromEnv())) };
+  }
+
+  /** O aluno avisa que pagou pelo link fixo. */
+  async claimLinkPayment(userId: string, dto: LinkPaymentClaimDto) {
+    if (!this.links) throw new ServiceUnavailableException('O pagamento por link não está configurado.');
+    return { subscription: view(await this.links.claim(userId, dto.payerName, dto.operation)) };
+  }
+
+  private async cancelLink(sub: Subscription, now: Date) {
+    // Se já pagou, o pedido continua na fila da administração mesmo cancelado.
+    if (sub.status === SubscriptionStatus.PENDING) return { subscription: view(await this.discardPending(sub, now)) };
+    if (!this.links) throw new ServiceUnavailableException('O pagamento por link não está configurado.');
+    return { subscription: view(await this.links.requestRefund(sub, now)), refundRequested: true };
   }
 
   private async cancelMercadoPago(sub: Subscription, now: Date) {
@@ -332,6 +365,7 @@ export class BillingService {
     const open = await this.currentPaidSubscription(userId);
     if (!open) throw new NotFoundException('Você não tem assinatura ativa para cancelar.');
     if (open.status === SubscriptionStatus.CANCELED) throw new ConflictException('Esta assinatura já foi cancelada.');
+    if (isLinkCharge(open)) return this.cancelLink(open, now);
     if (open.source === SubscriptionSource.MERCADO_PAGO) return this.cancelMercadoPago(open, now);
     const asaas = this.asaas();
     if (!asaas) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');

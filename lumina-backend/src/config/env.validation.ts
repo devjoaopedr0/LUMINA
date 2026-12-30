@@ -169,6 +169,14 @@ class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
+  MERCADO_PAGO_MONTHLY_LINK?: string;
+
+  @IsOptional()
+  @IsString()
+  MERCADO_PAGO_YEARLY_LINK?: string;
+
+  @IsOptional()
+  @IsString()
   ASAAS_API_KEY?: string;
 
   @IfSet('ASAAS_ENVIRONMENT')

@@ -36,7 +36,12 @@ export interface SubscriptionView {
   currentPeriodEnd: string | null;
   canceledAt: string | null;
   founderNumber: number | null;
+  /** Só no pagamento por link fixo, conferido pela equipe. */
+  link?: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
 }
+
+/** O aluno avisou que pagou pelo link e a equipe ainda não conferiu. */
+export const linkInReview = (billing: SubscriptionView): boolean => billing.status === 'PENDING' && !!billing.link?.claimedAt && !billing.link.rejectedAt;
 
 export interface FounderCampaign {
   open: boolean;
@@ -163,6 +168,8 @@ export function installmentText(totalCents: number, installments: number): strin
 export function billingStatusText(billing: SubscriptionView, now: Date = new Date()): string {
   if (billing.source === 'MERCADO_PAGO') {
     const plan = billing.billingCycle === 'YEARLY' ? 'Plano anual' : 'Plano mensal';
+    if (billing.status === 'PENDING' && billing.link) return linkInReview(billing) ? `${plan}: pagamento em conferência.` : `${plan} aguardando o pagamento.`;
+    if (billing.link?.refundRequestedAt && billing.status === 'ACTIVE') return `${plan}: reembolso pedido. O Premium acaba quando o valor for devolvido.`;
     if (billing.status === 'PENDING') return `${plan} aguardando o pagamento. Assim que o Mercado Pago confirmar, o Premium é liberado aqui.`;
     if (billing.status === 'CANCELED') return `${plan} cancelado.`;
     const ended = !!billing.currentPeriodEnd && new Date(billing.currentPeriodEnd) <= now;
