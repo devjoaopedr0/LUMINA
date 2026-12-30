@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -27,6 +28,7 @@ import {
   SimilarQuestionsDto,
 } from './dto/question-response.dto';
 import { QuestionHintDto } from './dto/question-resolution.dto';
+import { findEnemItemStats, type EnemItemStats } from './enem-item-stats/enem-item-stats';
 import { ErrorNotebookEntryDto } from './dto/error-notebook.dto';
 import { ErrorNotebookService } from './error-notebook.service';
 import { TopicMasteryService } from './topic-mastery.service';
@@ -106,6 +108,8 @@ export const ADAPTED_SOURCE_NAME = 'Adaptada pelo professor';
 
 @Injectable()
 export class QuestionsService {
+  private readonly logger = new Logger(QuestionsService.name);
+
   private static readonly MAX_ALTERNATIVES = 6;
   private static readonly DEFAULT_SIMILAR_LIMIT = 5;
   private static readonly MAX_SIMILAR_LIMIT = 12;
@@ -415,7 +419,10 @@ export class QuestionsService {
     });
 
     // Estatísticas agregadas já contando a tentativa recém-registrada.
-    const counts = await this.questionAttemptsRepository.countsByQuestionIds([question.id]);
+    const [counts, enemStats] = await Promise.all([
+      this.questionAttemptsRepository.countsByQuestionIds([question.id]),
+      this.enemStats(question, correct.position),
+    ]);
 
     return {
       // O quadro branco aberto na questão se liga a esta tentativa.
@@ -431,9 +438,29 @@ export class QuestionsService {
         selectedPosition,
       ),
       stats: QuestionsService.toStats(counts.get(question.id)),
+      enemStats,
       // Presente só quando a questão está no caderno (depois de um erro).
       errorNotebook: notebook,
     };
+  }
+
+  /**
+   * Como os participantes do ENEM responderam esta questão. Só sai junto com o
+   * resultado: a alternativa mais marcada entregaria a resposta. É um extra, então
+   * uma falha aqui não derruba a resposta já registrada.
+   */
+  private async enemStats(question: QuestionWithAlternatives, correctPosition: number): Promise<EnemItemStats | null> {
+    if (question.exam.trim().toUpperCase() !== 'ENEM') return null;
+    try {
+      const links = await this.prisma.examPaperQuestion.findMany({
+        where: { questionId: question.id },
+        select: { number: true, paper: { select: { year: true, edition: true } } },
+      });
+      return findEnemItemStats(links.map((link) => ({ number: link.number, year: link.paper.year, edition: link.paper.edition })), correctPosition);
+    } catch (error) {
+      this.logger.warn(`Dados do ENEM da questão ${question.id} não carregaram: ${error instanceof Error ? error.message : error}`);
+      return null;
+    }
   }
 
   /**

@@ -856,7 +856,7 @@ model Question {
   /// Habilidade da Matriz de Referência do ENEM (ex.: "MT-H17"). Nula = ainda
   /// não classificada. Ver src/questions/enem-skills.
   enemSkill          String?                  @map("enem_skill") @db.VarChar(6)
-  /// Quem classificou: AI (sugestão, pendente) ou MANUAL (professor/gestão).
+  /// Quem classificou: AI (sugestão, pendente), MANUAL (professor/gestão) ou INEP (oficial, dos microdados).
   enemSkillOrigin    String?                  @map("enem_skill_origin") @db.VarChar(10)
   enemSkillValidated Boolean                  @default(false) @map("enem_skill_validated")
   /// Justificativa curta da classificação automática.
