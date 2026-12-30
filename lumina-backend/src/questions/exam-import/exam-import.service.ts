@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, QuestionRevisionAction, QuestionSourceType, QuestionStatus } from '@prisma/client';
-import { withAiUsage } from '../../ai/ai-usage';
+import { withAiOperation } from '../../ai/ai-usage';
 import { AiService } from '../../ai/ai.service';
 import { PrismaService } from '../../database/prisma.service';
 import { StorageService } from '../../storage/storage.service';
@@ -289,7 +289,7 @@ export class ExamImportService {
       const images = await Promise.all(
         slots.map(async (s) => `data:image/jpeg;base64,${(await this.storage.get(s.page.imageUrl.slice(STORAGE_PREFIX.length))).toString('base64')}`),
       );
-      const result = await withAiUsage({ feature: 'EXAM_IMPORT', userId }, () =>
+      const result = await withAiOperation({ feature: 'EXAM_IMPORT', userId }, () =>
         this.ai!.generateStructured({
           system: EXAM_PAGE_SYSTEM,
           prompt: examPagePrompt(slots.map((s) => ({ slot: s.slot, pageNumber: s.page.pageNumber, text: s.page.textContent }))),
@@ -484,7 +484,7 @@ export class ExamImportService {
       if (!/^data:image\/(jpeg|png);base64,/.test(image)) throw new BadRequestException('Envie as páginas do gabarito como imagem JPEG ou PNG.');
     }
     const booklet = [paper.bookletName, paper.bookletColor, paper.language].filter(Boolean).join(' · ') || null;
-    const result = await withAiUsage({ feature: 'EXAM_IMPORT', userId }, () =>
+    const result = await withAiOperation({ feature: 'EXAM_IMPORT', userId }, () =>
       this.ai!.generateStructured({ system: ANSWER_KEY_SYSTEM, prompt: answerKeyPrompt(booklet), images: dto.images, maxTokens: 3000, timeoutMs: 120_000, temperature: 0 }),
     );
     if (!result?.text?.trim()) throw new BadRequestException('A leitura por IA não está disponível agora. Tente de novo em instantes.');

@@ -1,15 +1,100 @@
 /** Custo da IA (tela da administração): tipos e formatação. */
+export type AiUsageCategory = 'STUDENT' | 'ADMIN' | 'INSTITUTIONAL';
+
+export interface AiUsageCategorySummary {
+  category: AiUsageCategory;
+  label: string;
+  operations: number;
+  calls: number;
+  failedCalls: number;
+  emptyCalls: number;
+  users: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  costBrl: number;
+  costPerOperationUsd: number;
+  costPerUserUsd: number;
+}
+
+export interface AiUsageFeatureCategory {
+  category: AiUsageCategory;
+  operations: number;
+  calls: number;
+  failedCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  costBrl: number;
+}
+
+export interface AiUsageFeature {
+  feature: string;
+  label: string;
+  operations: number;
+  calls: number;
+  failedCalls: number;
+  emptyCalls: number;
+  users: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  costBrl: number;
+  costPerCallUsd: number;
+  costPerOperationUsd: number;
+  byCategory?: AiUsageFeatureCategory[];
+}
+
+export interface AiUsageModel {
+  provider: string;
+  model: string;
+  calls: number;
+  failedCalls?: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  costBrl?: number;
+  priced: boolean;
+}
+
+export interface AiUsageHistoryDay {
+  date: string;
+  operations: number;
+  calls: number;
+  failedCalls: number;
+  emptyCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  costBrl: number;
+}
+
 export interface AiUsageReport {
   days: number;
   usdToBrl: number;
-  totals: { calls: number; emptyCalls: number; inputTokens: number; outputTokens: number; costUsd: number; costBrl: number };
-  byFeature: { feature: string; label: string; calls: number; users: number; inputTokens: number; outputTokens: number; costUsd: number; costPerCallUsd: number }[];
-  byModel: { provider: string; model: string; calls: number; inputTokens: number; outputTokens: number; costUsd: number; priced: boolean }[];
+  totals: {
+    calls: number;
+    failedCalls?: number;
+    emptyCalls: number;
+    operations?: number;
+    inputTokens: number;
+    outputTokens: number;
+    costUsd: number;
+    costBrl: number;
+    costPerCallUsd?: number;
+    costPerOperationUsd?: number;
+  };
+  /** (Servidor antigo não manda.) */
+  categories?: AiUsageCategorySummary[];
+  byFeature: AiUsageFeature[];
+  byModel: AiUsageModel[];
   students: { active: number; costUsd: number; averageUsd: number; medianUsd: number; p90Usd: number; maxUsd: number; monthlyAverageBrl: number };
   otherCostUsd: number;
   unpricedModels: string[];
   /** Uso sem preço conhecido: fora dos totais (servidor antigo não manda). */
-  unknownCost?: { calls: number; inputTokens: number; outputTokens: number };
+  unknownCost?: { operations?: number; calls: number; inputTokens: number; outputTokens: number };
+  /** Consumo por dia, do mais recente para o mais antigo (servidor antigo não manda). */
+  history?: AiUsageHistoryDay[];
 }
 
 /** Reais com centavos; abaixo de 10 centavos mostra 4 casas (custo de uma chamada). */
@@ -27,3 +112,9 @@ export function tokens(value: number): string {
 
 /** Custo em dólar convertido pela cotação do relatório. */
 export const toBrl = (usd: number, report: Pick<AiUsageReport, 'usdToBrl'>) => usd * report.usdToBrl;
+
+/** "2026-12-28" → "28/12". */
+export function dayLabel(isoDate: string): string {
+  const [, month, day] = isoDate.slice(0, 10).split('-');
+  return day && month ? `${day}/${month}` : isoDate;
+}

@@ -120,6 +120,27 @@ describe('EnemSimulationService', () => {
     ]);
     expect(tri?.average).toBe(Math.round((natureza.score + matematica.score) / 2));
     expect(tri?.enemDay).toBe(2);
+    // 15 erros em Natureza (5 em branco) e 25 em Matemática, do que mais custou ao que menos custou.
+    expect(tri?.misses).toHaveLength(40);
+    expect(tri?.misses.filter((miss) => miss.blank).map((miss) => miss.position)).toEqual([41, 42, 43, 44, 45]);
+    expect(tri!.misses.every((miss, i, all) => i === 0 || all[i - 1].points >= miss.points)).toBe(true);
+  });
+
+  it('o erro leva o assunto cadastrado, para o aluno praticar', async () => {
+    const items = Array.from({ length: 10 }, (_, i) => ({ position: i + 1, correctPosition: 1, questionId: `q${i}`, subject: 'História', area: null, alternatives: [{}, {}, {}, {}] }));
+    prisma.simulationSubmission.findUnique.mockResolvedValue({
+      answers: items.map((item) => ({ position: item.position, selectedPosition: item.position <= 8 ? 1 : 2 })),
+      simulation: { enemDay: null, items },
+    });
+    prisma.question.findMany.mockResolvedValue(items.slice(0, 9).map((item) => ({
+      id: item.questionId, difficulty: 'FACIL', subjectId: 'his', topicId: 'colonia', topicRef: { name: 'Brasil Colonial' },
+    })));
+    const { misses } = (await service.triForSubmission(userId, 'simulation'))!;
+    expect(misses.find((miss) => miss.position === 9)).toMatchObject({
+      area: 'HUMANAS', subject: 'História', topic: 'Brasil Colonial', subjectId: 'his', topicId: 'colonia', difficulty: 'FACIL', blank: false,
+    });
+    // Questão que saiu do banco: continua na conta, sem assunto para praticar.
+    expect(misses.find((miss) => miss.position === 10)).toMatchObject({ topic: null, topicId: null, difficulty: 'MEDIA' });
   });
 
   it('simulado comum também tem nota por área, sem média e marcada como indicativa se for curto', async () => {
@@ -132,7 +153,8 @@ describe('EnemSimulationService', () => {
     });
     prisma.question.findMany.mockResolvedValue([{ id: 'q1', difficulty: 'FACIL' }, { id: 'q2', difficulty: 'DIFICIL' }]);
     const tri = await service.triForSubmission(userId, 'simulation');
-    expect(tri).toMatchObject({ enemDay: null, average: null });
+    // Área com poucas questões não tem custo por erro.
+    expect(tri).toMatchObject({ enemDay: null, average: null, misses: [] });
     expect(tri?.areas[0]).toMatchObject({ area: 'HUMANAS', correct: 1, total: 2, lowConfidence: true });
 
     prisma.simulationSubmission.findUnique.mockResolvedValue(null);

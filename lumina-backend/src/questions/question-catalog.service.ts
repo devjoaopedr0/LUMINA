@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, QuestionStatus } from '@prisma/client';
 import { formatView, typeLabel } from './question-view';
+import { PUBLISHED_QUESTION } from './question-visibility';
 import { INEP_PREFIX } from './exam-paper-import.service';
 import { StorageService } from '../storage/storage.service';
 import { PrismaService } from '../database/prisma.service';
@@ -47,6 +48,50 @@ export function summarizeCoverage(rows: { exam: string | null; year: number | nu
   return [...byExam.values()]
     .map((item) => ({ ...item, years: item.years.sort((a, b) => b - a) }))
     .sort((a, b) => b.questions - a.questions || a.exam.localeCompare(b.exam, 'pt-BR'));
+}
+
+export interface TopicIncidenceDto {
+  exam: string;
+  /** Questões publicadas da prova com assunto cadastrado (a base das contas). */
+  questions: number;
+  /** Anos com questões, do mais recente para o mais antigo. */
+  years: number[];
+  /** Do assunto com mais questões para o com menos. */
+  topics: { topicId: string; topic: string; subjectId: string; subject: string; questions: number; years: number[] }[];
+}
+
+/** Junta as linhas (assunto, ano, quantidade) por assunto. Linha sem assunto conhecido fica de fora. */
+export function summarizeIncidence(
+  exam: string,
+  rows: { topicId: string | null; year: number | null; count: number }[],
+  topics: { id: string; name: string; subject: { id: string; name: string } }[],
+): TopicIncidenceDto {
+  const known = new Map(topics.map((topic) => [topic.id, topic]));
+  const byTopic = new Map<string, TopicIncidenceDto['topics'][number]>();
+  const years = new Set<number>();
+  let questions = 0;
+  for (const row of rows) {
+    const topic = row.topicId ? known.get(row.topicId) : undefined;
+    if (!topic) continue;
+    const item = byTopic.get(topic.id) ?? {
+      topicId: topic.id, topic: topic.name, subjectId: topic.subject.id, subject: topic.subject.name, questions: 0, years: [],
+    };
+    item.questions += row.count;
+    questions += row.count;
+    if (row.year) {
+      years.add(row.year);
+      if (!item.years.includes(row.year)) item.years.push(row.year);
+    }
+    byTopic.set(topic.id, item);
+  }
+  return {
+    exam,
+    questions,
+    years: [...years].sort((a, b) => b - a),
+    topics: [...byTopic.values()]
+      .map((item) => ({ ...item, years: item.years.sort((a, b) => b - a) }))
+      .sort((a, b) => b.questions - a.questions || b.years.length - a.years.length || a.topic.localeCompare(b.topic, 'pt-BR')),
+  };
 }
 
 @Injectable()
@@ -103,6 +148,27 @@ export class QuestionCatalogService {
       _count: { _all: true },
     });
     return summarizeCoverage(rows.map((r) => ({ exam: r.exam, year: r.year, count: r._count._all })));
+  }
+
+  /**
+   * O que mais cai numa prova: quantas questões publicadas dela há em cada
+   * assunto e em quantos anos. É contagem do nosso banco, não previsão.
+   */
+  async topicIncidence(exam: string): Promise<TopicIncidenceDto> {
+    const name = exam.trim();
+    const rows = await this.prisma.question.groupBy({
+      by: ['topicId', 'year'],
+      where: { ...PUBLISHED_QUESTION, exam: { equals: name, mode: 'insensitive' }, topicId: { not: null } },
+      _count: { _all: true },
+    });
+    const ids = unique(rows.map((row) => row.topicId).filter((id): id is string => Boolean(id)));
+    const topics = ids.length
+      ? await this.prisma.topic.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, name: true, subject: { select: { id: true, name: true } } },
+        })
+      : [];
+    return summarizeIncidence(name, rows.map((r) => ({ topicId: r.topicId, year: r.year, count: r._count._all })), topics);
   }
 
   /** Questões de uma prova específica (reaproveita a listagem de questões,

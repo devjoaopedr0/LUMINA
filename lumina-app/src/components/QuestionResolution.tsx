@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { QuestionWhiteboardButton } from "@/components/whiteboard/QuestionWhiteboardButton";
+import { EnemStatsCard } from "@/components/question/EnemStatsCard";
 import { FormatAnswer } from "@/components/question/FormatAnswer";
 import { AlternativeText, AnswerText, QuestionStem } from "@/components/question/QuestionStem";
 import type { QuestionFormat, QuestionType } from "@/lib/question-formats";
@@ -326,6 +327,10 @@ export function QuestionResolution({
             {explanation}
           </p>
         </div>
+      )}
+
+      {result?.enemStats && (
+        <EnemStatsCard stats={result.enemStats} selectedPosition={result.selectedPosition} correctPosition={result.correctPosition} isCorrect={result.isCorrect} />
       )}
 
       {result && result.explanations && result.explanations.length > 0 && (

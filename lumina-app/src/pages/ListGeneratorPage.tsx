@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ListChecks, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, ListChecks, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { getAccessToken } from '@/lib/auth';
+import { useAuth } from '@/contexts/AuthContext';
+import { canAdaptQuestions } from '@/lib/adapt-question';
+import { AdaptQuestionDialog } from '@/components/question/AdaptQuestionDialog';
 import { stemPreview } from "@/lib/question-text";
 import {
   ApiError,
@@ -21,6 +24,7 @@ const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
 /** Gerador de listas (item 37): critérios → prévia → criar a lista (aluno ou turma). */
 export function ListGeneratorPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const token = () => getAccessToken() ?? '';
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [topics, setTopics] = useState<Array<{ id: string; name: string }>>([]);
@@ -31,6 +35,9 @@ export function ListGeneratorPage() {
   const [dueAt, setDueAt] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Questão da prévia aberta para adaptar; a versão salva entra no lugar dela. */
+  const [adapting, setAdapting] = useState<string | null>(null);
+  const canAdapt = canAdaptQuestions(user?.accountType);
 
   useEffect(() => {
     apiListSubjects(token()).then(setSubjects).catch(() => setSubjects([]));
@@ -163,6 +170,9 @@ export function ListGeneratorPage() {
                     <span className="block">{stemPreview(q.stem)}</span>
                     <span className="block text-xs text-graphite-500">{q.subject} · {q.topic} · {DIFFICULTY[q.difficulty]} · {q.exam}{q.year ? ` ${q.year}` : ''}</span>
                   </span>
+                  {canAdapt && (
+                    <button type="button" aria-label={`Adaptar a questão ${i + 1}`} onClick={() => setAdapting(q.id)} className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold"><Sparkles size={12} />Adaptar</button>
+                  )}
                   <button type="button" aria-label={`Tirar a questão ${i + 1}`} onClick={() => setPreview({ ...preview, questions: preview.questions.filter((x) => x.id !== q.id) })} className="rounded-full p-1 text-graphite-400 hover:text-red-700"><Trash2 size={14} /></button>
                 </li>
               ))}
@@ -186,6 +196,18 @@ export function ListGeneratorPage() {
               </div>
             )}
           </section>
+        )}
+
+        {adapting && preview && (
+          <AdaptQuestionDialog
+            questionId={adapting}
+            saveLabel="Salvar e usar na lista"
+            onClose={() => setAdapting(null)}
+            onSaved={(saved) => {
+              setPreview({ ...preview, questions: preview.questions.map((q) => (q.id === adapting ? { ...q, id: saved.id, stem: saved.stem, difficulty: saved.difficulty, exam: saved.exam, year: saved.year } : q)) });
+              setAdapting(null);
+            }}
+          />
         )}
       </div>
     </main>

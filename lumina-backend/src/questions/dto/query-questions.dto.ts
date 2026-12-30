@@ -97,6 +97,11 @@ export class QueryQuestionsDto {
   })
   sourceType?: QuestionSourceType;
 
+  @ApiPropertyOptional({ description: 'Só as questões que o próprio professor adaptou.' })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  adapted?: boolean;
+
   @ApiPropertyOptional({ enum: QuestionType, description: 'Formato da questão.' })
   @IsOptional()
   @IsEnum(QuestionType, { message: 'type inválido.' })

@@ -35,7 +35,7 @@ No app, use `trackEvent(nome, { step, page })` de `lumina-app/src/lib/beta.ts`. 
 
 ## Feedback
 
-- Botão "Feedback" no canto inferior esquerdo de todas as telas do app, depois do aceite dos Termos.
+- Botão "Feedback" no canto inferior esquerdo (no painel, ao lado do menu lateral) de todas as telas do app, depois do aceite dos Termos.
 - Tipos: algo deu errado, ideia, gostei e outro.
 - Até 2.000 caracteres e 10 envios por hora. A tela em que a pessoa estava vai junto, só o caminho.
 - **Vai por e-mail e não fica no banco** (desde 15/12/2026). A caixa é `FEEDBACK_EMAIL_TO` no `.env` da API. O e-mail traz o tipo, a mensagem, a tela, o nome, o e-mail e o perfil de quem mandou.

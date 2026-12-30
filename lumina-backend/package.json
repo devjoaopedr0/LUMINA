@@ -81,5 +81,13 @@
   },
   "directories": {
     "test": "test"
+  },
+  "overrides": {
+    "prisma": {
+      "mysql2": "^3.26.7"
+    },
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    }
   }
 }

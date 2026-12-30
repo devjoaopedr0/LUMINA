@@ -124,6 +124,8 @@ export const USER_LINKS: UserLink[] = [
   { model: 'TeacherProfile', field: 'userId', onDelete: 'staff', exported: true },
   { model: 'TopicMasteryHistory', field: 'userId', onDelete: 'performance', exported: true },
   { model: 'TopicMastery', field: 'userId', onDelete: 'performance', exported: true },
+  // Aparência, menu, painel e personagem (Minha LUMINA).
+  { model: 'UserPreference', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'UserProfile', field: 'userId', onDelete: 'custom', exported: true },
   { model: 'UserQuestionProgress', field: 'userId', onDelete: 'delete', exported: true },
   { model: 'UserVestibular', field: 'userId', onDelete: 'delete', exported: true },

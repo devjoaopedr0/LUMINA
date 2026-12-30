@@ -4,7 +4,7 @@ import { QuestionDifficulty, StudyArea } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from '../questions/question-access.service';
 import { QuestionCalibrationService } from '../questions/question-calibration.service';
-import { triScore, type TriItem } from '../schedules/enem-tri';
+import { missCosts, triScore, type TriItem } from '../schedules/enem-tri';
 import { STUDY_AREA_LABEL, areaOfSubjectName, subjectNamesOfArea } from '../schedules/study-areas';
 import {
   ENEM_AREA_NAME,
@@ -17,6 +17,21 @@ import { SimulationsService } from './simulations.service';
 
 /** Com menos questões que isso numa área, a nota dela é só indicativa. */
 const TRI_MIN_QUESTIONS = 10;
+
+/** Uma questão errada (ou em branco) e quanto ela custou na nota da área. */
+export interface SimulationMiss {
+  position: number;
+  area: StudyArea;
+  subject: string;
+  /** Assunto cadastrado, para o botão de praticar; null se a questão não tem. */
+  topic: string | null;
+  subjectId: string | null;
+  topicId: string | null;
+  difficulty: QuestionDifficulty;
+  blank: boolean;
+  /** Pontos a mais na área se só esta questão tivesse sido acertada. */
+  points: number;
+}
 
 export interface SimulationTriResult {
   /** 1 ou 2 quando é um simulado modelo ENEM; null nos demais. */
@@ -35,6 +50,11 @@ export interface SimulationTriResult {
   }[];
   /** Média das áreas — só no simulado modelo ENEM. */
   average: number | null;
+  /**
+   * Erros do que mais custou para o que menos custou. Área com poucas questões
+   * fica fora: ali um erro só mexeria demais na nota.
+   */
+  misses: SimulationMiss[];
 }
 
 @Injectable()
@@ -145,23 +165,24 @@ export class EnemSimulationService {
     const items = submission.simulation.items;
     const questionIds = items.map((item) => item.questionId).filter((id): id is string => Boolean(id));
     const questions = questionIds.length
-      ? await this.prisma.question.findMany({ where: { id: { in: questionIds } }, select: { id: true, difficulty: true } })
+      ? await this.prisma.question.findMany({ where: { id: { in: questionIds } }, select: { id: true, difficulty: true, subjectId: true, topicId: true, topicRef: { select: { name: true } } } })
       : [];
-    const difficultyById = new Map(questions.map((question) => [question.id, question.difficulty]));
+    const questionById = new Map(questions.map((question) => [question.id, question]));
     const offsets = await this.calibration.offsets(questionIds);
     const chosen = new Map(
       (submission.answers as { position: number; selectedPosition: number }[]).map((a) => [a.position, a.selectedPosition]),
     );
 
-    const byArea = new Map<StudyArea, TriItem[]>();
+    const byArea = new Map<StudyArea, (TriItem & { item: (typeof items)[number] })[]>();
     for (const item of items) {
       const area = areaOfEnemName(item.area) ?? areaOfSubjectName(item.subject);
       if (!area) continue;
       const list = byArea.get(area) ?? [];
       list.push({
+        item,
         // Em branco (0) conta como erro.
         isCorrect: chosen.get(item.position) === item.correctPosition,
-        difficulty: (item.questionId && difficultyById.get(item.questionId)) || QuestionDifficulty.MEDIA,
+        difficulty: (item.questionId && questionById.get(item.questionId)?.difficulty) || QuestionDifficulty.MEDIA,
         alternatives: Array.isArray(item.alternatives) ? item.alternatives.length : undefined,
         bOffset: item.questionId ? offsets.get(item.questionId) : undefined,
       });
@@ -176,10 +197,32 @@ export class EnemSimulationService {
       ...triScore(area, answers),
       lowConfidence: answers.length < TRI_MIN_QUESTIONS,
     }));
+    const misses = [...byArea.entries()]
+      .filter(([, answers]) => answers.length >= TRI_MIN_QUESTIONS)
+      .flatMap(([area, answers]) =>
+        missCosts(area, answers).flatMap((points, index): SimulationMiss[] => {
+          if (points === null) return [];
+          const { item, difficulty } = answers[index];
+          const question = item.questionId ? questionById.get(item.questionId) : undefined;
+          return [{
+            position: item.position,
+            area,
+            subject: item.subject,
+            topic: question?.topicRef?.name ?? null,
+            subjectId: question?.subjectId ?? null,
+            topicId: question?.topicId ?? null,
+            difficulty,
+            blank: !chosen.get(item.position),
+            points,
+          }];
+        }),
+      )
+      .sort((a, b) => b.points - a.points || a.position - b.position);
     const enemDay = submission.simulation.enemDay;
     return {
       enemDay,
       areas,
+      misses,
       average:
         enemDay && areas.length > 0
           ? Math.round(areas.reduce((sum, area) => sum + area.score, 0) / areas.length)

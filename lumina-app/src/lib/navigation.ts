@@ -39,6 +39,8 @@ const A: Audience[] = ['admin'];
 const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   [/^\/app\/?$/, ALL],
   [/^\/app\/perfil/, ALL],
+  // Aparência e menu são de todos; painel e personagem, só do aluno (a tela confere).
+  [/^\/app\/minha-lumina/, ALL],
   // Link de convite de turma: qualquer conta logada pode abrir e aceitar.
   [/^\/app\/turmas\/convite\//, ALL],
   [/^\/app\/turmas/, STM],

@@ -20,6 +20,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { FlashcardNote } from '@/components/FlashcardNote';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -56,6 +57,7 @@ import {
   validarArquivoPdf,
   type FiltroFlashcards,
 } from '@/lib/flashcards';
+import { stemPreview } from '@/lib/question-text';
 import { descreverVencimento } from '@/lib/review-queue';
 import { formatarData } from '@/lib/review-date';
 
@@ -357,7 +359,7 @@ export function FlashcardsPage() {
   }
 
   async function excluir(card: Flashcard) {
-    if (!window.confirm(`Excluir o flashcard "${card.front.slice(0, 80)}"?`)) return;
+    if (!window.confirm(`Excluir o flashcard "${stemPreview(card.front, 80)}"?`)) return;
     const token = getAccessToken();
     if (!token) {
       setErro('Sua sessão expirou. Entre novamente para excluir o cartão.');
@@ -774,7 +776,7 @@ export function FlashcardsPage() {
                   Histórico de domínio
                 </p>
                 <h2 className="mt-1 text-lg font-semibold text-graphite">
-                  {historico.flashcard.front}
+                  {stemPreview(historico.flashcard.front, 200)}
                 </h2>
                 <p className="mt-1 text-sm text-graphite-500">
                   {historico.flashcard.reviewCount} revisões ·{' '}
@@ -861,96 +863,65 @@ export function FlashcardsPage() {
             </div>
           </div>
 
-          <div className="mt-4 space-y-3">
+          <ul className="mt-6 grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
             {visiveis.map((card) => {
               const emRevisao = revisandoId === card.id;
-              const destacado = destaqueId === card.id;
               return (
-                <Card
-                  key={card.id}
-                  id={`flashcard-${card.id}`}
-                  className={`bg-white transition ${destacado ? 'ring-2 ring-primary/50' : ''}`}
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-graphite/5 px-3 py-1 text-xs font-semibold text-graphite">
-                      {ROTULO_FONTE[card.source]}
-                    </span>
-                    {card.subject && (
-                      <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary-700">
-                        {card.subject}
-                      </span>
+                <li key={card.id} className={`min-w-0 ${emRevisao ? 'col-span-full' : ''}`}>
+                  <FlashcardNote
+                    card={card}
+                    face={emRevisao ? (mostrarResposta ? 'VERSO' : 'FRENTE') : 'LISTA'}
+                    destacado={destaqueId === card.id}
+                  >
+                    {!emRevisao ? (
+                      <>
+                        <p className="text-xs text-graphite-500">{ROTULO_FONTE[card.source]} · {descreverDesempenhoDoCartao(card)}</p>
+                        <div className="mt-2 flex items-center gap-1">
+                          <Button size="sm" variant="secondary" className="mr-auto" onClick={() => iniciarRevisao(card)}>
+                            <Brain className="h-4 w-4" /> Revisar
+                          </Button>
+                          {([
+                            { label: 'Histórico', icon: History, onClick: () => void abrirHistorico(card) },
+                            { label: 'Editar', icon: Pencil, onClick: () => abrirEdicao(card) },
+                            { label: 'Excluir', icon: Trash2, onClick: () => void excluir(card) },
+                          ] as const).map(({ label, icon: Icon, onClick }) => (
+                            <Button key={label} variant="ghost" size="sm" className="w-10 px-0" aria-label={label} title={label} onClick={onClick}>
+                              <Icon className="h-4 w-4" />
+                            </Button>
+                          ))}
+                        </div>
+                      </>
+                    ) : mostrarResposta ? (
+                      <div role="group" aria-label="Como foi lembrar?">
+                        <p className="text-sm font-semibold text-graphite" aria-hidden="true">
+                          Como foi lembrar?
+                        </p>
+                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {NOTAS.map((nota) => (
+                            <button
+                              key={nota.value}
+                              type="button"
+                              disabled={revisando}
+                              onClick={() => void responder(card, nota.value)}
+                              className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite disabled:opacity-60 ${nota.className}`}
+                            >
+                              {ROTULO_NOTA[nota.value]}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="secondary" onClick={() => setMostrarResposta(true)}>
+                        <Eye className="h-4 w-4" /> Mostrar resposta
+                      </Button>
                     )}
-                    {card.topic && (
-                      <span className="rounded-full bg-graphite/5 px-3 py-1 text-xs font-medium text-graphite-500">
-                        {card.topic}
-                      </span>
-                    )}
-                    <span
-                      className={`ml-auto rounded-full px-3 py-1 text-xs font-semibold ${
-                        card.due ? 'bg-orange-50 text-orange-600' : 'bg-emerald-50 text-emerald-700'
-                      }`}
-                    >
-                      {descreverVencimento(card.nextReviewAt)}
-                    </span>
-                  </div>
-
-                  <p className="mt-4 whitespace-pre-line text-[15px] font-medium leading-relaxed text-graphite">
-                    {card.front}
-                  </p>
-
-                  {emRevisao ? (
-                    <div className="mt-4 rounded-2xl bg-surface-card p-4">
-                      {mostrarResposta ? (
-                        <>
-                          <p className="whitespace-pre-line text-sm leading-relaxed text-graphite">
-                            {card.back}
-                          </p>
-                          <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-graphite-400">
-                            Como foi lembrar?
-                          </p>
-                          <div className="mt-2 grid gap-2 sm:grid-cols-4">
-                            {NOTAS.map((nota) => (
-                              <button
-                                key={nota.value}
-                                type="button"
-                                disabled={revisando}
-                                onClick={() => void responder(card, nota.value)}
-                                className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-60 ${nota.className}`}
-                              >
-                                {ROTULO_NOTA[nota.value]}
-                              </button>
-                            ))}
-                          </div>
-                        </>
-                      ) : (
-                        <Button size="sm" onClick={() => setMostrarResposta(true)}>
-                          <Eye className="h-4 w-4" /> Mostrar resposta
-                        </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <Button size="sm" onClick={() => iniciarRevisao(card)}>
-                        <Brain className="h-4 w-4" /> Revisar
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => void abrirHistorico(card)}>
-                        <History className="h-4 w-4" /> Histórico
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => abrirEdicao(card)}>
-                        <Pencil className="h-4 w-4" /> Editar
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => void excluir(card)}>
-                        <Trash2 className="h-4 w-4" /> Excluir
-                      </Button>
-                      <span className="ml-auto text-xs text-graphite-400">
-                        {descreverDesempenhoDoCartao(card)}
-                      </span>
-                    </div>
-                  )}
-                </Card>
+                  </FlashcardNote>
+                </li>
               );
             })}
+          </ul>
 
+          <div className="mt-4 space-y-3">
             {!carregando && !erro && !visiveis.length && (
               <Card className="bg-white p-6">
                 <div className="flex items-start gap-4">

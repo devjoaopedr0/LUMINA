@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PlanFeature, Prisma, ReportStatus, SolutionStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { withAiUsage } from '../../ai/ai-usage';
+import { withAiOperation } from '../../ai/ai-usage';
 import { AiService } from '../../ai/ai.service';
 import { SharedLimitsService } from '../../common/shared-limits.service';
 import { PrismaService } from '../../database/prisma.service';
@@ -226,7 +226,7 @@ export class SolutionsService {
     const question = await this.questions.findAccessible(userId, questionId);
     if (!this.ai) throw new HttpException('A LuminIA não está configurada neste ambiente.', HttpStatus.SERVICE_UNAVAILABLE);
     const run = async () => {
-      const result = await withAiUsage({ feature: 'LUMINIA_CHAT', userId }, () =>
+      const result = await withAiOperation({ feature: 'SOLUTION_REVIEW', userId }, () =>
         this.ai!.generateStructured({
           system: AI_REVIEW_SYSTEM,
           prompt: `Questão:\n${question.stem.slice(0, 6000)}\n\n${question.alternatives.map((a, i) => `${String.fromCharCode(65 + i)}) ${a.text}`).join('\n')}\n\nResolução do estudante${solution.method ? ` (método: ${solution.method})` : ''}:\n${solution.content.slice(0, 12000)}`,

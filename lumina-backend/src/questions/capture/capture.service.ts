@@ -20,7 +20,7 @@ import {
   QuestionType,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { withAiUsage } from '../../ai/ai-usage';
+import { withAiOperation } from '../../ai/ai-usage';
 import { AiService } from '../../ai/ai.service';
 import { runInBackground } from '../../common/serverless';
 import { SharedLimitsService } from '../../common/shared-limits.service';
@@ -279,7 +279,7 @@ export class CaptureService {
       const images = await this.prisma.questionScanImage.findMany({ where: { uploadId: id }, orderBy: { pageOrder: 'asc' } });
       const dataUrls = await Promise.all(images.map(async (img) => `data:${img.mimeType};base64,${(await this.storage.get(img.storageKey)).toString('base64')}`));
       if (!this.ai) throw new ProviderError('O reconhecimento por IA não está configurado neste ambiente.');
-      const result = await withAiUsage({ feature: 'QUESTION_SCAN', userId }, () =>
+      const result = await withAiOperation({ feature: 'QUESTION_SCAN', userId }, () =>
         this.ai!.generateStructured({ system: CAPTURE_SYSTEM, prompt: CAPTURE_PROMPT, images: dataUrls, maxTokens: 4000, timeoutMs: 120_000, temperature: 0 }),
       );
       if (!result?.text?.trim()) throw new ProviderError('O reconhecimento por IA não está disponível agora. Tente de novo em instantes.');
