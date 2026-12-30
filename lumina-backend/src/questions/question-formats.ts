@@ -131,7 +131,8 @@ export function discursiveTexts(answerData: unknown): string[] {
 }
 
 const ASSET_REFERENCE = /asset:([0-9a-f-]{36})/gi;
-const citedAssets = (texts: (string | null | undefined)[]) =>
+/** Ids das imagens (`asset:ID`) citadas nos textos. */
+export const citedAssets = (texts: (string | null | undefined)[]) =>
   new Set(texts.flatMap((t) => [...(t ?? '').matchAll(ASSET_REFERENCE)].map((m) => m[1].toLowerCase())));
 
 interface AssetCiting {

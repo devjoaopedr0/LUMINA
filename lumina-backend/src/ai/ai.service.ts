@@ -1,6 +1,20 @@
 import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
-import { callCostUsd, currentAiUsage, parseModelPrices, readAnthropicUsage, readOpenAiUsage, usdToBrlRate, type ModelPrice, type TokenUsage } from './ai-usage';
+import {
+  ADMIN_AI_FEATURES,
+  ZERO_TOKEN_USAGE,
+  callCostUsd,
+  categoryForAccountType,
+  currentAiUsage,
+  parseModelPrices,
+  readAnthropicUsage,
+  readOpenAiUsage,
+  usdToBrlRate,
+  type AiUsageCategory,
+  type AiUsageContext,
+  type AiUsageStatus,
+  type TokenUsage,
+} from './ai-usage';
 import { ConfigService } from '@nestjs/config';
 import { SharedLimitsService } from '../common/shared-limits.service';
 import { AiChatMessageDto, AiChatRequestDto, AiChatResponseDto } from './ai.dto';
@@ -100,13 +114,21 @@ type EndpointConfig = {
   reasoningHeadroom?: number;
 };
 
+/** Só para resolver a categoria de um usuário (com mock de Prisma pode não existir). */
+type AccountTypeLookup = {
+  findUnique?: (args: { where: { id: string }; select: { accountType: true } }) => Promise<{ accountType?: string | null } | null>;
+};
+
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   /** Instantes das chamadas do último minuto, por provedor:modelo. */
   private readonly recentCalls = new Map<string, number[]>();
   /** Tabela de preços lida uma vez (AI_MODEL_PRICES só muda num novo deploy). */
-  private prices?: Record<string, ModelPrice>;
+  /** Categoria do usuário por um tempo curto (o tipo de conta quase não muda). */
+  private readonly categoryCache = new Map<string, { category: AiUsageCategory; expiresAt: number }>();
+  /** Gravações de uso ainda em andamento (fire-and-forget). */
+  private readonly pendingUsage = new Set<Promise<void>>();
 
   constructor(
     private readonly config: ConfigService,
@@ -116,29 +138,143 @@ export class AiService {
     @Optional() private readonly prisma?: PrismaService,
   ) {}
 
+  private userLookup(): AccountTypeLookup | undefined {
+    return (this.prisma as unknown as { user?: AccountTypeLookup } | undefined)?.user;
+  }
+
+  private lookupCategory(userId: string): Promise<AiUsageCategory | null> {
+    const lookup = this.userLookup();
+    if (!lookup?.findUnique) return Promise.resolve(null);
+    return lookup
+      .findUnique({ where: { id: userId }, select: { accountType: true } })
+      .then((row) => {
+        const category = categoryForAccountType(row?.accountType);
+        if (category) this.categoryCache.set(userId, { category, expiresAt: Date.now() + 5 * 60_000 });
+        return category;
+      })
+      .catch(() => null);
+  }
+
+  /**
+   * Categoria do evento: a declarada no contexto; ADMIN nas operações
+   * administrativas e tarefas sem usuário; senão o tipo de conta do usuário.
+   * Pode ser null (ex.: sem consulta de usuário no teste); o relatório
+   * completa pelo tipo de conta atual.
+   */
+  private resolveCategory(context: AiUsageContext | undefined): AiUsageCategory | null | Promise<AiUsageCategory | null> {
+    if (context?.category) return context.category;
+    const feature = context?.feature ?? 'OTHER';
+    if ((ADMIN_AI_FEATURES as readonly string[]).includes(feature)) return 'ADMIN';
+    const userId = context?.userId;
+    if (!userId) return 'ADMIN';
+    const cached = this.categoryCache.get(userId);
+    if (cached && cached.expiresAt > Date.now()) return cached.category;
+    if (!this.userLookup()?.findUnique) return null;
+    return this.lookupCategory(userId);
+  }
+
+  /** Grava um evento sem atrasar a resposta; os pendentes ficam aqui para o `flushUsage`. */
+  private trackUsage(pending: Promise<void>): void {
+    this.pendingUsage.add(pending);
+    void pending.finally(() => this.pendingUsage.delete(pending));
+  }
+
+  /** Espera as gravações de uso em andamento (scripts e testes antes de fechar o banco). */
+  async flushUsage(): Promise<void> {
+    while (this.pendingUsage.size) await Promise.all([...this.pendingUsage]);
+  }
+
+  private writeUsage(
+    base: {
+      userId: string | null;
+      feature: string;
+      operationId: string | null;
+      provider: string;
+      model: string;
+      usage: TokenUsage;
+      status: AiUsageStatus;
+      durationMs: number;
+      costUsd: number | null;
+      usdToBrl: number;
+    },
+    category: AiUsageCategory | null,
+  ): Promise<void> {
+    if (!this.prisma) return Promise.resolve();
+    return this.prisma.aiUsageEvent
+      .create({
+        data: {
+          userId: base.userId,
+          feature: base.feature,
+          category,
+          operationId: base.operationId,
+          status: base.status,
+          provider: base.provider,
+          model: base.model,
+          ...base.usage,
+          empty: base.status === 'EMPTY',
+          durationMs: base.durationMs,
+          costUsd: base.costUsd,
+          usdToBrl: base.usdToBrl,
+        },
+      })
+      .then(
+        () => undefined,
+        (error: unknown) => this.logger.warn(`Nao foi possivel registrar o uso de IA: ${error instanceof Error ? error.message : String(error)}`),
+      );
+  }
+
+  /**
+   * Grava uma chamada ao provedor (resposta com tokens ou tentativa que
+   * falhou), com função, usuário, categoria e operação do contexto
+   * (withAiUsage / withAiOperation). Nunca falha a chamada de IA: erro aqui
+   * só vira aviso.
+   */
+  private recordEvent(
+    provider: string,
+    model: string,
+    usage: TokenUsage | null,
+    startedAt: number,
+    status: AiUsageStatus = 'OK',
+  ): void {
+    if (!this.prisma || this.config.get<string>('AI_USAGE_LOG') === 'off') return;
+    if (status !== 'ERROR' && !usage) return;
+    const context = currentAiUsage();
+    // Lida a cada chamada: há mudança de preço com data marcada.
+    const prices = parseModelPrices(this.config.get<string>('AI_MODEL_PRICES'));
+    const tokens = usage ?? ZERO_TOKEN_USAGE;
+    const base = {
+      userId: context?.userId ?? null,
+      feature: context?.feature ?? 'OTHER',
+      operationId: context?.operationId ?? null,
+      provider: provider.toLowerCase().slice(0, 30),
+      model: model.slice(0, 160),
+      usage: tokens,
+      status,
+      durationMs: Math.max(0, Math.round(Date.now() - startedAt)),
+      // Tentativa sem tokens (falha) custa zero mesmo em modelo sem preço: não
+      // é uso sem preço. Modelo sem preço com uso fica null e aparece no alerta.
+      costUsd: status === 'ERROR' ? 0 : callCostUsd(model, tokens, prices),
+      usdToBrl: usdToBrlRate(this.config.get<string>('AI_USD_BRL')),
+    };
+    const category = this.resolveCategory(context);
+    const pending =
+      category instanceof Promise
+        ? category.then((resolved) => this.writeUsage(base, resolved), () => this.writeUsage(base, null))
+        : this.writeUsage(base, category);
+    this.trackUsage(pending);
+  }
+
   /**
    * Grava os tokens de uma resposta, com a função e o usuário do contexto
    * (withAiUsage). Nunca falha a chamada de IA: erro aqui só vira aviso.
    */
   private recordUsage(provider: string, model: string, usage: TokenUsage | null, startedAt: number, empty = false): void {
-    if (!this.prisma || !usage || this.config.get<string>('AI_USAGE_LOG') === 'off') return;
-    const context = currentAiUsage();
-    this.prices ??= parseModelPrices(this.config.get<string>('AI_MODEL_PRICES'));
-    void this.prisma.aiUsageEvent
-      .create({
-        data: {
-          userId: context?.userId ?? null,
-          feature: context?.feature ?? 'OTHER',
-          provider: provider.toLowerCase().slice(0, 30),
-          model: model.slice(0, 160),
-          ...usage,
-          empty,
-          durationMs: Math.max(0, Math.round(Date.now() - startedAt)),
-          costUsd: callCostUsd(model, usage, this.prices),
-          usdToBrl: usdToBrlRate(this.config.get<string>('AI_USD_BRL')),
-        },
-      })
-      .catch((error: unknown) => this.logger.warn(`Nao foi possivel registrar o uso de IA: ${error instanceof Error ? error.message : String(error)}`));
+    this.recordEvent(provider, model, usage, startedAt, empty ? 'EMPTY' : 'OK');
+  }
+
+  /** Tentativa que não chegou a ter tokens (HTTP de erro, timeout, rede). */
+  private recordFailure(provider: string, model: string, startedAt: number): void {
+    this.recordEvent(provider, model, null, startedAt, 'ERROR');
   }
 
   /**
@@ -608,14 +744,15 @@ export class AiService {
     const queue = params.models.map((model) => ({ model, waited: false, transientRetries: 0 }));
     for (let q = 0; q < queue.length; q++) {
       const { model } = queue[q];
+      const startedAt = Date.now();
       // Ritmo por modelo (planos gratuitos limitam requisições por minuto):
       // espera a vaga; se demorar demais, a vez passa ao próximo modelo.
       if (!(await this.acquireRateSlot(params.providerName, model))) {
+        this.recordFailure(params.providerName, model, startedAt);
         lastError = `${params.providerName} ${model}: limite de requisições por minuto`;
         this.logger.warn(`${params.providerName} ${model} sem vaga no limite por minuto; tentando o proximo modelo.`);
         continue;
       }
-      const startedAt = Date.now();
       try {
         const response = await fetch(params.url, {
           method: 'POST',
@@ -640,6 +777,7 @@ export class AiService {
 
         if (!response.ok) {
           const raw = await response.text();
+          this.recordFailure(params.providerName, model, startedAt);
           lastError = `${response.status} ${raw.slice(0, 200)}`;
           // Limite por minuto (Groq e Gemini gratuitos): se o provedor diz
           // que libera em poucos segundos, espera uma vez e tenta o mesmo
@@ -692,6 +830,7 @@ export class AiService {
         lastError = `resposta vazia (finish_reason=${data.choices?.[0]?.finish_reason ?? 'desconhecido'})`;
         this.logger.warn(`${params.providerName} ${model} devolveu vazio (${lastError}); tentando o proximo modelo.`);
       } catch (error) {
+        this.recordFailure(params.providerName, model, startedAt);
         lastError = error instanceof Error ? error.message : String(error);
         this.logger.warn(
           `${params.providerName} ${model} lancou ${lastError}; tentando o proximo modelo.`,
@@ -736,24 +875,31 @@ export class AiService {
     ];
 
     const startedAt = Date.now();
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      signal: AbortSignal.timeout(options.timeoutMs ?? this.requestTimeoutMs()),
-      body: JSON.stringify({
-        model,
-        max_tokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
-        temperature: options.temperature ?? 0.7,
-        system: context ? `${systemPrompt}\n\n${context}` : systemPrompt,
-        messages,
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        signal: AbortSignal.timeout(options.timeoutMs ?? this.requestTimeoutMs()),
+        body: JSON.stringify({
+          model,
+          max_tokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
+          temperature: options.temperature ?? 0.7,
+          system: context ? `${systemPrompt}\n\n${context}` : systemPrompt,
+          messages,
+        }),
+      });
+    } catch (error) {
+      this.recordFailure('Anthropic', model, startedAt);
+      throw error;
+    }
 
     if (!response.ok) {
+      this.recordFailure('Anthropic', model, startedAt);
       const err = await response.json().catch(() => ({}));
       throw new BadRequestException(`Erro Anthropic: ${response.status} ${JSON.stringify(err)}`);
     }

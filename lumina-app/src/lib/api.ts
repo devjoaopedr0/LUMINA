@@ -518,6 +518,15 @@ export function apiUpdateEmailPreferences(
   return request("/email/preferences", { method: "PATCH", headers: authHeaders(accessToken), body: JSON.stringify(changes) });
 }
 
+/** Minha LUMINA: vem só o que a pessoa escolheu; readPreferences completa. */
+export function apiGetPreferences(accessToken: string): Promise<Record<string, unknown>> {
+  return request("/users/me/preferences", { headers: authHeaders(accessToken) });
+}
+
+export function apiUpdatePreferences(accessToken: string, changes: object): Promise<Record<string, unknown>> {
+  return request("/users/me/preferences", { method: "PATCH", headers: authHeaders(accessToken), body: JSON.stringify(changes) });
+}
+
 /** Descadastro pelo link do e-mail (sem login). */
 export function apiUnsubscribe(token: string, all: boolean): Promise<{ unsubscribed: string[] }> {
   return request("/email/unsubscribe", { method: "POST", body: JSON.stringify({ token, all }) });
@@ -760,6 +769,8 @@ export interface QuestionFilters {
   years?: number[];
   types?: import("@/lib/question-formats").QuestionType[];
   boardIds?: string[];
+  /** Só as que o próprio professor adaptou. */
+  adapted?: boolean;
   sort?: QuestionSort;
   page?: number;
   limit?: number;
@@ -798,6 +809,18 @@ export interface AlternativeFeedback {
   explanation: string;
 }
 
+/** Uma questão do ENEM nos microdados do Inep. */
+export interface EnemItemStats {
+  year: number;
+  participants: number;
+  correctPercent: number;
+  alternatives: { position: number; percent: number }[];
+  /** A alternativa errada mais marcada. */
+  topWrong: { position: number; percent: number };
+  /** Acerto por faixa de nota da área; null = pouca gente na faixa. */
+  bands: { label: string; correctPercent: number | null }[];
+}
+
 export interface AttemptResult {
   /** Id da tentativa: o quadro branco aberto na questão se liga a ela. */
   attemptId?: string;
@@ -813,6 +836,8 @@ export interface AttemptResult {
   needsSelfAssessment?: boolean;
   explanations?: AlternativeFeedback[];
   stats?: QuestionStats | null;
+  /** Como os participantes do ENEM responderam (microdados do Inep). */
+  enemStats?: EnemItemStats | null;
   /** Estado da questão no caderno de erros depois desta tentativa. Vem junto
    * para a interface não precisar de uma segunda chamada ao responder. */
   errorNotebook?: ErrorNotebookEntry | null;
@@ -931,10 +956,24 @@ export interface SimulationTri {
   /** 1 ou 2 quando é um simulado modelo ENEM; null nos demais. */
   enemDay: number | null;
   areas: { area: StudyArea; label: string; correct: number; total: number; score: number; low: number; high: number; lowConfidence: boolean }[];
+  /** Do erro que mais custou para o que menos custou (ausente em API antiga). */
+  misses?: SimulationMiss[];
   /** Média das áreas — só no simulado modelo ENEM. */
   average: number | null;
 }
 export interface SubjectPace { name: string; questions: number; correct: number; seconds: number; secondsPerQuestion: number; correctPerHour: number }
+/** Uma questão errada e quantos pontos a área teria a mais se só ela estivesse certa. */
+export interface SimulationMiss {
+  position: number;
+  area: StudyArea;
+  subject: string;
+  topic: string | null;
+  subjectId: string | null;
+  topicId: string | null;
+  difficulty: QuestionDifficulty;
+  blank: boolean;
+  points: number;
+}
 /** Estratégia de prova (item 36): só vem quando o tempo por questão foi medido. */
 export interface ExamStrategy {
   timedQuestions: number;
@@ -1309,6 +1348,7 @@ export function apiListQuestions(
   if (filters.years?.length) params.set("years", filters.years.join(","));
   if (filters.types?.length) params.set("types", filters.types.join(","));
   if (filters.boardIds?.length) params.set("boardIds", filters.boardIds.join(","));
+  if (filters.adapted) params.set("adapted", "true");
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.page) params.set("page", String(filters.page));
   if (filters.limit) params.set("limit", String(filters.limit));
@@ -1350,6 +1390,24 @@ export function apiGenerateSimilarQuestion(
     body: buildSimilarQuestionPayload(questionId),
   });
 }
+
+/** Proposta de adaptação para os alunos do professor. Não grava nada. */
+export const apiPreviewAdaptation = (
+  accessToken: string,
+  payload: { questionId: string; goal: import("@/lib/adapt-question").AdaptationGoal; note?: string }
+): Promise<import("@/lib/adapt-question").AdaptationPreview> =>
+  request("/ai/questions/adapt", { method: "POST", headers: authHeaders(accessToken), body: JSON.stringify(payload) });
+
+/** Questão com o gabarito, para o professor editar sozinho. Não usa IA nem cota. */
+export const apiManualAdaptation = (accessToken: string, questionId: string): Promise<import("@/lib/adapt-question").AdaptationPreview> =>
+  request(`/ai/questions/adapt/${questionId}`, { headers: authHeaders(accessToken) });
+
+/** Grava a versão que o professor conferiu, no espaço dele. */
+export const apiSaveAdaptation = (
+  accessToken: string,
+  payload: { questionId: string; goal: import("@/lib/adapt-question").SavedGoal } & import("@/lib/adapt-question").AdaptedDraft
+): Promise<Question> =>
+  request("/ai/questions/adapt/save", { method: "POST", headers: authHeaders(accessToken), body: JSON.stringify(payload) });
 
 export function apiGetQuestionPerformance(accessToken: string): Promise<PerformanceBreakdown> {
   return request('/users/me/questions/performance', { headers: authHeaders(accessToken) });
@@ -1441,6 +1499,17 @@ export interface ExamCoverage {
 
 /** Sem login (o cadastro também usa): provas que já têm questões publicadas. */
 export const apiExamCoverage = (): Promise<ExamCoverage[]> => request('/public/exam-coverage');
+
+/** O que mais cai numa prova: questões publicadas por assunto e os anos em que apareceu. */
+export interface TopicIncidence {
+  exam: string;
+  questions: number;
+  years: number[];
+  topics: { topicId: string; topic: string; subjectId: string; subject: string; questions: number; years: number[] }[];
+}
+
+export const apiTopicIncidence = (token: string, exam: string): Promise<TopicIncidence> =>
+  request(`/topic-incidence?exam=${encodeURIComponent(exam)}`, { headers: authHeaders(token) });
 
 export function apiListExams(
   accessToken: string,

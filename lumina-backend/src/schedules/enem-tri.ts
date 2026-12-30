@@ -127,3 +127,20 @@ export function triScore(area: StudyArea, items: TriItem[]): TriScore {
     high: thetaToScore(area, theta + sd),
   };
 }
+
+/**
+ * Quantos pontos cada erro custou: a nota da área se só aquela questão tivesse
+ * sido acertada, menos a nota que saiu. null nas questões certas.
+ *
+ * Erro em questão fácil custa mais, porque destoa do resto da prova. Os valores
+ * não se somam: acertar duas não rende a soma das duas, porque a segunda já
+ * parte de outra nota.
+ */
+export function missCosts(area: StudyArea, items: TriItem[]): (number | null)[] {
+  const { score } = triScore(area, items);
+  return items.map((item, index) => {
+    if (item.isCorrect) return null;
+    const fixed = items.map((other, i) => (i === index ? { ...other, isCorrect: true } : other));
+    return Math.max(0, triScore(area, fixed).score - score);
+  });
+}

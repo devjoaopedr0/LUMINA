@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { MasteryEvolutionCard } from '@/components/MasteryEvolutionCard';
+import { IncidenceView } from '@/components/IncidenceView';
 import { SkillMasteryView } from '@/components/SkillMasteryView';
 import { VideoLessonsModal } from '@/components/VideoLessonsModal';
 import { Card } from '@/components/ui/Card';
@@ -40,6 +41,8 @@ import {
 } from '@/lib/topic-mastery';
 
 const token = () => getAccessToken() ?? '';
+
+type MapView = 'topics' | 'skills' | 'incidence';
 
 const EMPTY_ENTRIES: TopicMasteryEntry[] = [];
 
@@ -103,8 +106,9 @@ export function MasteryMap() {
     }
   }
   const [searchParams, setSearchParams] = useSearchParams();
-  const view: 'topics' | 'skills' = searchParams.get('visao') === 'habilidades' ? 'skills' : 'topics';
-  const setView = (next: 'topics' | 'skills') => setSearchParams(next === 'skills' ? { visao: 'habilidades' } : {}, { replace: true });
+  const visao = searchParams.get('visao');
+  const view: MapView = visao === 'habilidades' ? 'skills' : visao === 'o-que-cai' ? 'incidence' : 'topics';
+  const setView = (next: MapView) => setSearchParams(next === 'topics' ? {} : { visao: next === 'skills' ? 'habilidades' : 'o-que-cai' }, { replace: true });
 
   useEffect(() => {
     let active = true;
@@ -180,19 +184,25 @@ export function MasteryMap() {
             partir das suas tentativas recentes; o estado mostra o que fazer com ele agora. Clique em um
             assunto para praticar questões.
           </p>
+          ) : view === 'incidence' ? (
+            <p className="mt-3 max-w-3xl text-graphite-500">
+              Os assuntos que mais apareceram em cada prova, ao lado do que você já domina. Clique em um assunto para
+              praticar as questões dele naquela prova.
+            </p>
           ) : (
             <p className="mt-3 max-w-3xl text-graphite-500">
               Seu acerto em cada habilidade da Matriz de Referência do ENEM. Clique numa habilidade para ver o texto
               oficial e praticar questões dela.
             </p>
           )}
-          <div className="mt-5 inline-flex rounded-xl border border-surface-line bg-white p-1 text-sm" role="tablist" aria-label="Visão do mapa">
+          <div className="mt-5 inline-flex max-w-full flex-wrap rounded-xl border border-surface-line bg-white p-1 text-sm" role="tablist" aria-label="Visão do mapa">
             <button type="button" role="tab" aria-selected={view === 'topics'} onClick={() => setView('topics')} className={`rounded-lg px-4 py-1.5 font-semibold ${view === 'topics' ? 'bg-graphite text-white' : ''}`}>Por assunto</button>
             <button type="button" role="tab" aria-selected={view === 'skills'} onClick={() => setView('skills')} className={`rounded-lg px-4 py-1.5 font-semibold ${view === 'skills' ? 'bg-graphite text-white' : ''}`}>Por habilidade do ENEM</button>
+            <button type="button" role="tab" aria-selected={view === 'incidence'} onClick={() => setView('incidence')} className={`rounded-lg px-4 py-1.5 font-semibold ${view === 'incidence' ? 'bg-graphite text-white' : ''}`}>O que mais cai</button>
           </div>
         </header>
 
-        {view === 'skills' ? <SkillMasteryView /> : (<>
+        {view === 'skills' ? <SkillMasteryView /> : view === 'incidence' ? <IncidenceView /> : (<>
 
         {error ? (
           <p role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">

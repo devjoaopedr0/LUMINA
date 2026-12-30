@@ -7,19 +7,15 @@
  * Configuração: PROXY_SECRET (segredo, igual ao da API) e a ligação com a API,
  * por Workers VPC (`API`) ou por um endereço do túnel (`API_ORIGIN`).
  */
-const PAGE_HEADERS = {
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'SAMEORIGIN',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
-};
+import { SECURITY_HEADERS } from './security-headers.mjs';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return proxyToApi(request, url, env);
     // Arquivo de uma versão antiga: 404 de verdade, e não a página no lugar do script.
-    if (/^\/(assets|plataforma)\//.test(url.pathname)) return new Response('Não encontrado.', { status: 404 });
-    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Método não permitido.', { status: 405 });
+    if (/^\/(assets|plataforma)\//.test(url.pathname)) return secured(new Response('Não encontrado.', { status: 404 }));
+    if (request.method !== 'GET' && request.method !== 'HEAD') return secured(new Response('Método não permitido.', { status: 405 }));
     return appPage(request, url, env);
   },
 };
@@ -27,8 +23,11 @@ export default {
 async function appPage(request, url, env) {
   // Sem `.html`: com a extensão, a Cloudflare responderia com um redirecionamento.
   const page = await env.ASSETS.fetch(new Request(new URL('/app-shell', url), { method: request.method }));
-  const response = new Response(page.body, page);
-  for (const [name, value] of Object.entries(PAGE_HEADERS)) response.headers.set(name, value);
+  return secured(new Response(page.body, page));
+}
+
+function secured(response) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
   return response;
 }
 

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { getAccessToken } from '@/lib/auth';
 import { addTime, clearTimes, loadTimes, mostVisible, saveTimes, withTimes, type QuestionTimes } from '@/lib/question-timer';
 import { ExamStrategyCard } from '@/components/simulations/ExamStrategyCard';
+import { MissCostCard } from '@/components/simulations/MissCostCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { AlternativeText, QuestionStem } from "@/components/question/QuestionStem";
 import { stemPreview } from "@/lib/question-text";
@@ -465,6 +466,7 @@ export function Simulations() {
                   </p>
                 </div>
               )}
+              {result.tri?.misses && <MissCostCard misses={result.tri.misses} />}
               {result.strategy && <ExamStrategyCard strategy={result.strategy} />}
               {result.timeSpentMinutes && <p className="mb-3 text-sm text-graphite-500">Tempo com as questões na tela: cerca de {result.timeSpentMinutes} min</p>}
               {result.startedAt && <p className="mb-3 text-sm text-graphite-500">Iniciado em: {new Date(result.startedAt).toLocaleString('pt-BR')}</p>}

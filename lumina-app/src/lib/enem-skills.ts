@@ -23,7 +23,7 @@ export interface QuestionEnemSkill {
   area: EnemArea;
   competency: number;
   text: string;
-  origin: 'AI' | 'MANUAL' | null;
+  origin: 'AI' | 'MANUAL' | 'INEP' | null;
   validated: boolean;
   note: string | null;
 }

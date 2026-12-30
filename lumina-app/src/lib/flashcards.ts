@@ -59,3 +59,33 @@ export function descreverDesempenhoDoCartao(card: Pick<Flashcard, 'reviewCount' 
     card.accuracy ?? 0
   }% de lembrança`;
 }
+
+export type CorDoPostIt = 'AMARELO' | 'AZUL' | 'VERDE' | 'ROSA' | 'LARANJA' | 'LILAS' | 'MENTA';
+
+/** Começo do nome da matéria (sem acento) → cor. As cores ficam em index.css (.postit). */
+const COR_POR_MATERIA: Array<[RegExp, CorDoPostIt]> = [
+  [/^matematica/, 'AZUL'],
+  [/^fisica/, 'LILAS'],
+  [/^quimica/, 'MENTA'],
+  [/^biologia/, 'VERDE'],
+  [/^(portugues|lingua portuguesa|linguagens|literatura|redacao)/, 'ROSA'],
+  [/^(historia|geografia)/, 'LARANJA'],
+];
+
+const CORES_DAS_DEMAIS: CorDoPostIt[] = ['AZUL', 'VERDE', 'ROSA', 'LARANJA', 'LILAS', 'MENTA'];
+
+/** A mesma matéria tem sempre a mesma cor. Sem matéria, o amarelo clássico. */
+export function corDoPostIt(subject: string | null): CorDoPostIt {
+  const nome = (subject ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  if (!nome) return 'AMARELO';
+  const conhecida = COR_POR_MATERIA.find(([inicio]) => inicio.test(nome));
+  if (conhecida) return conhecida[1];
+  const soma = [...nome].reduce((total, letra) => total + letra.charCodeAt(0), 0);
+  return CORES_DAS_DEMAIS[soma % CORES_DAS_DEMAIS.length];
+}
+
+/** Pergunta longa, com imagem ou tabela não cabe no post-it da lista: lá vai o
+ *  resumo, e o texto inteiro aparece ao revisar. */
+export function precisaDeResumo(front: string): boolean {
+  return front.length > 240 || front.split('\n').length > 7 || /!\[|^\s*\|/m.test(front);
+}

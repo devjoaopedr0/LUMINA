@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEM_SCALE, estimateTheta, thetaToScore, triScore, type TriItem } from './enem-tri';
+import { ENEM_SCALE, estimateTheta, thetaToScore, missCosts, triScore, type TriItem } from './enem-tri';
 
 const items = (correct: number, wrong: number, difficulty = 'MEDIA', alternatives = 5): TriItem[] => [
   ...Array.from({ length: correct }, () => ({ isCorrect: true, difficulty, alternatives }) as TriItem),
@@ -63,6 +63,20 @@ describe('nota estilo TRI', () => {
 
   it('questão com menos alternativas é mais fácil de chutar, então o acerto vale menos', () => {
     expect(triScore('HUMANAS', items(6, 4, 'MEDIA', 4)).score).toBeLessThan(triScore('HUMANAS', items(6, 4, 'MEDIA', 5)).score);
+  });
+
+  it('custo de cada erro: só nas erradas, e errar a fácil custa mais que errar a difícil', () => {
+    const answers = exam(10, 10, 5);
+    const costs = missCosts('MATEMATICA', answers);
+    expect(costs).toHaveLength(answers.length);
+    answers.forEach((answer, i) => expect(costs[i] === null).toBe(answer.isCorrect));
+    const costOf = (difficulty: string) => costs[answers.findIndex((a) => !a.isCorrect && a.difficulty === difficulty)]!;
+    expect(costOf('FACIL')).toBeGreaterThan(costOf('DIFICIL'));
+    expect(costOf('DIFICIL')).toBeGreaterThanOrEqual(0);
+    // É a nota que sairia com aquela questão certa, menos a que saiu.
+    const index = answers.findIndex((a) => !a.isCorrect);
+    const fixed = answers.map((a, i) => (i === index ? { ...a, isCorrect: true } : a));
+    expect(costs[index]).toBe(triScore('MATEMATICA', fixed).score - triScore('MATEMATICA', answers).score);
   });
 
   it('a incerteza cai com mais questões, e tudo certo ou tudo errado ainda tem resposta', () => {
