@@ -14,7 +14,7 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
       { label: "Recursos", href: "#funcionalidades" },
       { label: "Por dentro do app", href: "#por-dentro" },
       { label: "Como funciona", href: "#como-funciona" },
-      { label: "Teste grátis", href: "#teste-gratis" },
+      { label: "Premium", href: "#premium" },
     ],
   },
   {

@@ -50,12 +50,6 @@ export function Hero() {
               Criar minha conta
               <ArrowRight className="h-5 w-5" />
             </a>
-            <p className="mt-4 text-center text-sm text-graphite-500">
-              Quer testar antes, sem cartão?{" "}
-              <a href={`${APP_URL}/teste-gratis`} className="font-semibold text-ink underline underline-offset-4">
-                Peça 1 mês grátis
-              </a>
-            </p>
           </div>
         </div>
 

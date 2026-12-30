@@ -81,7 +81,7 @@ Entre com uma conta admin e uma de aluno de teste.
 ## 4. Convidar
 
 - Comece com poucos alunos (5 a 10), de preferência que você consiga ouvir diretamente.
-- Use o teste grátis com aprovação (`/app/testes`) ou crie as contas.
+- Crie as contas ou conceda o Premium pela administração (`POST /billing/admin/grants`).
 - Diga aos alunos:
   - é um beta;
   - o botão "Feedback" existe para eles contarem o que deu errado;

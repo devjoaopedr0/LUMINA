@@ -14,8 +14,6 @@ import { ApiError, apiResetPassword } from "@/lib/api";
 export function ResetPassword() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
-  // Conta de teste aprovada: o mesmo link serve para criar a primeira senha.
-  const firstAccess = searchParams.get("primeiro") === "1";
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -77,8 +75,8 @@ export function ResetPassword() {
   if (success) {
     return (
       <AuthLayout
-        title={firstAccess ? "Senha criada" : "Senha redefinida"}
-        subtitle={firstAccess ? "Pronto! Entre com seu e-mail e a senha que você acabou de criar." : "Sua senha foi atualizada com sucesso."}
+        title="Senha redefinida"
+        subtitle="Sua senha foi atualizada com sucesso."
       >
         <div className="mb-6 flex items-start gap-3 rounded-2xl border border-success/20 bg-success/5 p-4">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
@@ -102,8 +100,8 @@ export function ResetPassword() {
 
   return (
     <AuthLayout
-      title={firstAccess ? "Crie sua senha" : "Redefinir senha"}
-      subtitle={firstAccess ? "Seu teste grátis foi liberado. Escolha a senha que você vai usar para entrar." : "Escolha uma nova senha para sua conta."}
+      title="Redefinir senha"
+      subtitle="Escolha uma nova senha para sua conta."
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>

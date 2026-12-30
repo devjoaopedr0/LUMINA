@@ -7,7 +7,7 @@ const PREMIUM = ["8 correções de redação por mês", "Simulados ilimitados", 
 
 export function Offer() {
   return (
-    <section id="teste-gratis" className="scroll-mt-18 bg-white py-20 md:py-28">
+    <section id="premium" className="scroll-mt-18 bg-white py-20 md:py-28">
       <div className="container-lumina">
         <Reveal>
           <div className="relative overflow-hidden rounded-[32px] bg-primary px-7 py-10 md:px-14 md:py-16">
@@ -15,10 +15,10 @@ export function Offer() {
             <div aria-hidden className="slant absolute inset-y-0 right-[44%] hidden w-3 bg-white md:block" />
             <div className="relative grid gap-10 md:grid-cols-[1.25fr_1fr] md:items-center md:gap-24">
               <div className="md:pr-6">
-                <h2 className="text-4xl leading-[1.04] font-medium text-ink lg:text-[3.4rem]">1 mês de Premium, sem pagar nada.</h2>
-                <p className="mt-4 max-w-md text-lg leading-relaxed text-ink/80">Para alunos. Sem cartão e sem cobrança no fim. A equipe confere o pedido e libera por e-mail.</p>
-                <a href={`${APP_URL}/teste-gratis`} className={buttonVariants({ variant: "secondary", size: "lg", className: "mt-7 bg-ink" })}>
-                  Pedir meu teste
+                <h2 className="text-4xl leading-[1.04] font-medium text-ink lg:text-[3.4rem]">Tudo o que você precisa, em um só plano.</h2>
+                <p className="mt-4 max-w-md text-lg leading-relaxed text-ink/80">Premium para alunos: no plano anual, em até 12x no cartão, ou no mensal, sem renovação automática.</p>
+                <a href={`${APP_URL}/signup`} className={buttonVariants({ variant: "secondary", size: "lg", className: "mt-7 bg-ink" })}>
+                  Criar minha conta
                   <ArrowRight className="h-5 w-5" />
                 </a>
               </div>

@@ -10,8 +10,7 @@
  * Os números são configuráveis por variável de ambiente; a concessão já
  * feita não muda quando a configuração muda (fica gravada com o prazo).
  *
- * **Desligada em 03/12/2026:** o teste grátis de 1 mês (src/trials) a
- * substitui. Sem vagas, ninguém novo recebe o benefício; quem já recebeu
+ * **Desligada em 03/12/2026.** Sem vagas, ninguém novo recebe o benefício; quem já recebeu
  * mantém o prazo. Para reativar, defina FOUNDER_STUDENT_SLOTS.
  */
 import { AccountType } from '@prisma/client';

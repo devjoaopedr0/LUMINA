@@ -38,7 +38,6 @@ import { FlashcardsModule } from './flashcards/flashcards.module';
 import { HealthModule } from './health/health.module';
 import { InterestModule } from './interest/interest.module';
 import { JobsModule } from './jobs/jobs.module';
-import { TrialsModule } from './trials/trials.module';
 import { SignupModule } from './signup/signup.module';
 import { BetaModule } from './beta/beta.module';
 import { UploadsModule } from './uploads/uploads.module';
@@ -96,7 +95,6 @@ import { ExamImportModule } from './questions/exam-import/exam-import.module';
     UploadsModule,
     JobsModule,
     InterestModule,
-    TrialsModule,
     SignupModule,
     BetaModule,
   ],

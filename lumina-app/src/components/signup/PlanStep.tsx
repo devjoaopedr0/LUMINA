@@ -1,6 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Clock3, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { CheckoutForm } from '@/components/CheckoutForm';
 import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
 import { FormError } from '@/components/signup/FormError';
@@ -19,8 +18,8 @@ const CHECK_EVERY_MS = 8000;
 
 /**
  * Pagamento obrigatório do aluno. Quem libera é o servidor: a etapa só avança
- * quando o Premium está ativo (pagamento confirmado pelo provedor, teste grátis
- * aprovado ou licença da escola).
+ * quando o Premium está ativo (pagamento confirmado pelo provedor
+ * ou licença da escola).
  */
 export function PlanStep() {
   const { replaceUser } = useAuth();
@@ -181,24 +180,16 @@ export function PlanStep() {
         </>
       )}
 
-      {!waiting && !confirmed ? (
-        <div className="space-y-2 border-t border-surface-line pt-5 text-sm text-graphite-500">
-          <p>
-            Quer experimentar antes?{' '}
-            <Link to="/teste-gratis" className="font-semibold text-graphite underline">Peça 1 mês grátis</Link> com o mesmo e-mail desta conta.
-          </p>
-          {others.length ? (
-            <p>
-              Não é aluno?
-              {others.map((profile, index) => (
-                <Fragment key={profile}>
-                  {index ? ' · ' : ' '}
-                  <button type="button" disabled={busy} onClick={() => void switchTo(profile)} className="font-semibold text-graphite underline">{profile === 'TEACHER' ? 'Sou professor' : 'Sou instituição'}</button>
-                </Fragment>
-              ))}
-            </p>
-          ) : null}
-        </div>
+      {!waiting && !confirmed && others.length ? (
+        <p className="border-t border-surface-line pt-5 text-sm text-graphite-500">
+          Não é aluno?
+          {others.map((profile, index) => (
+            <Fragment key={profile}>
+              {index ? ' · ' : ' '}
+              <button type="button" disabled={busy} onClick={() => void switchTo(profile)} className="font-semibold text-graphite underline">{profile === 'TEACHER' ? 'Sou professor' : 'Sou instituição'}</button>
+            </Fragment>
+          ))}
+        </p>
       ) : null}
     </div>
   );

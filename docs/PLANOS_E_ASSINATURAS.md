@@ -23,7 +23,7 @@ Simulados que contam: `POST /simulations` (só quando quem cria é aluno), `POST
 
 ## Cadastro com pagamento
 
-Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado ou por escola com licença. O Gratuito não é mais oferecido no cadastro; ele continua valendo para as contas que já existiam e para quem deixa de ter Premium.
+Decidido em 28/12/2026: aluno novo só entra pagando ou por escola com licença. O teste grátis de 1 mês foi removido em 30/12/2026. O Gratuito não é mais oferecido no cadastro; ele continua valendo para as contas que já existiam e para quem deixa de ter Premium.
 
 | Perfil | Etapas |
 | --- | --- |
@@ -31,7 +31,7 @@ Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado
 | Professor | conta → e-mail → matérias |
 | Instituição | conta → e-mail → dados da instituição |
 
-**Por enquanto, só alunos se inscrevem** (decisão de 28/12/2026). A API recusa professor e instituição no cadastro, na troca de perfil e no pedido de teste grátis, e o app pergunta a ela o que mostrar.
+**Por enquanto, só alunos se inscrevem** (decisão de 28/12/2026). A API recusa professor e instituição no cadastro e na troca de perfil, e o app pergunta a ela o que mostrar.
 
 - Professor não volta a se inscrever sozinho (ver "Professores"). Para reabrir a inscrição de instituições: `SIGNUP_OPEN_PROFILES=STUDENT,INSTITUTION` na API e reiniciar. A regra fica em `lumina-backend/src/signup/open-profiles.ts`. Os textos da página inicial (`Offer`, `Faq` e `Audience`) se ajustam à mão.
 - Contas existentes entram normalmente.
@@ -41,7 +41,6 @@ Decidido em 28/12/2026: aluno novo só entra pagando, com teste grátis aprovado
 - Com o Google, o e-mail já vem confirmado e a etapa do código some.
 - Quem garante a ordem é a API: com `signup_step` preenchido, só respondem as rotas marcadas com `@AllowDuringSignup()`. A etapa do plano só avança quando `EntitlementsService` mostra Premium.
 - Cobrança pendente mantém a pessoa na tela do pagamento até o provedor confirmar.
-- Teste grátis aprovado para um e-mail que está parado no pagamento libera a mesma conta.
 - Telas em `/cadastro/:etapa` (`lumina-app/src/pages/SignupFlow.tsx`), regras em `lumina-app/src/lib/signup-flow.ts` e `lumina-backend/src/signup`.
 
 **Antes de publicar:** aplicar a migration `20261228120000_cadastro_em_etapas` (sem a coluna, nenhum login funciona) e configurar o provedor de pagamento e os preços.
