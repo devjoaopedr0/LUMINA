@@ -124,7 +124,7 @@ export class ResendProvider implements EmailProvider {
 
   constructor(
     private readonly apiKey: string,
-    /** null = usa o remetente e o endereço de resposta de cada mensagem. */
+    /** null = usa o remetente de cada mensagem. */
     private readonly from: string | null,
     private readonly timeoutMs: number,
     private readonly fetchFn: Fetch = fetch,
@@ -136,7 +136,7 @@ export class ResendProvider implements EmailProvider {
       'Idempotency-Key': email.idempotencyKey,
     }, {
       from: this.from ?? `${email.from.name} <${email.from.email}>`,
-      ...(this.from ? {} : { reply_to: email.replyTo }),
+      reply_to: email.replyTo,
       to: [email.to],
       subject: email.subject,
       html: email.html,

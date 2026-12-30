@@ -80,7 +80,7 @@ export function readEmailConfig(read: Read, nodeEnv = process.env.NODE_ENV): Ema
       support: text('EMAIL_FROM_SUPPORT', 'suporte@luminaeduapp.com.br'),
       contact: text('EMAIL_FROM_CONTACT', 'contato@luminaeduapp.com.br'),
     },
-    replyTo: text('EMAIL_REPLY_TO', 'suporte@luminaeduapp.com.br'),
+    replyTo: text('EMAIL_REPLY_TO', 'luminaeduapp.startup@gmail.com'),
     appUrl: text('FRONTEND_URL', 'http://localhost:5174'),
     timeoutMs: Math.max(1000, int('EMAIL_TIMEOUT_MS', 10_000)),
     maxRetries: Math.min(3, int('EMAIL_MAX_RETRIES', 3)),

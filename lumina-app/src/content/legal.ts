@@ -13,7 +13,9 @@
  */
 export const CURRENT_TERMS_VERSION = '2026-11-17';
 
-export const LEGAL_ENTITY: { name?: string; cnpj?: string; address?: string; contactEmail?: string } = {};
+export const LEGAL_ENTITY: { name?: string; cnpj?: string; address?: string; contactEmail?: string } = {
+  contactEmail: 'luminaeduapp.startup@gmail.com',
+};
 
 const contactChannel = LEGAL_ENTITY.contactEmail
   ? `pelo e-mail ${LEGAL_ENTITY.contactEmail}`
