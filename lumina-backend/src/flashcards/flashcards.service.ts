@@ -1,4 +1,4 @@
-import { withAiUsage } from '../ai/ai-usage';
+import { withAiOperation } from '../ai/ai-usage';
 import {
   BadGatewayException,
   BadRequestException,
@@ -126,7 +126,7 @@ export class FlashcardsService {
 
     let result: Awaited<ReturnType<AiService['generateStructured']>>;
     try {
-      result = await withAiUsage({ feature: 'FLASHCARDS', userId }, () => this.aiService.generateStructured({
+      result = await withAiOperation({ feature: 'FLASHCARDS', userId }, () => this.aiService.generateStructured({
         system: FLASHCARD_GENERATION_SYSTEM,
         prompt: buildFlashcardGenerationPrompt({
           content: dto.content,
