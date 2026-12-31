@@ -8,7 +8,7 @@ const { DEFAULT_PREFERENCES, isDark, moveItem, readPreferences, toggleFavorite, 
 
 // Dado ausente, estranho ou antigo vira padrão, sem quebrar.
 for (const raw of [null, undefined, 'x', 3, [], { theme: 'NEON', favorites: 'a', blockOrder: 1, companion: 'LUA' }]) assert.deepEqual(readPreferences(raw), DEFAULT_PREFERENCES);
-const saved = readPreferences({ theme: 'DARK', favorites: ['/app/metas', '/app/metas', 'https://x.com', 4], blockOrder: ['RECENTES', 'SUMIU', 'HOJE'], hiddenBlocks: ['RESUMO'], companion: { kind: 'LUA', name: ' Nina ' } });
+const saved = readPreferences({ theme: 'DARK', favorites: ['/app/metas', '/app/metas', '/app/redacoes/modelos', 'https://x.com', 4], blockOrder: ['RECENTES', 'SUMIU', 'HOJE'], hiddenBlocks: ['RESUMO'], companion: { kind: 'LUA', name: ' Nina ' } });
 assert.equal(saved.theme, 'DARK');
 assert.deepEqual(saved.favorites, ['/app/metas']);
 assert.deepEqual(saved.blockOrder.slice(0, 2), ['RECENTES', 'HOJE']);

@@ -64,6 +64,23 @@ describe('Provas antigas no catálogo (item 19)', () => {
     expect(enem).toMatchObject({ hasAnswerKey: false, totalPages: null, embeddedPdf: true });
   });
 
+  it('entrega os links conferidos do gabarito e corrige o PDF que não abria a prova', async () => {
+    const { service, db, paper } = setup();
+    const inep = 'https://download.inep.gov.br/educacao_basica/enem/';
+    db.examPaper.findMany.mockResolvedValue([
+      { ...paper, pdfUrl: `${inep}provas/2017/2017_PV_reaplicacao_PPL_D1_CD1.pdf`, gabaritoJson: { 1: 2 }, metadataJson: null },
+      { ...paper, id: 'paper-2', pdfUrl: 'https://download.inep.gov.br/nova.pdf', gabaritoJson: { 1: 2 }, metadataJson: { gabaritoUrl: 'https://download.inep.gov.br/gab.pdf' } },
+      { ...paper, id: 'paper-3', pdfUrl: null, gabaritoJson: null, metadataJson: null },
+    ]);
+    const [ppl, nova, semPdf] = await service.listExamPapers('aluno');
+    expect(ppl).toMatchObject({
+      pdfUrl: `${inep}provas/2017/P2_01_azul.pdf`,
+      answerKeys: [{ label: 'Gabarito oficial', url: `${inep}gabaritos/2017/gab_enem2017_2_dia1_Azul.pdf` }],
+    });
+    expect(nova!.answerKeys).toEqual([{ label: 'Gabarito oficial', url: 'https://download.inep.gov.br/gab.pdf' }]);
+    expect(semPdf).toMatchObject({ pdfUrl: null, answerKeys: [], embeddedPdf: false });
+  });
+
   it('detalhe, páginas e questões exigem uma prova publicada', async () => {
     const { service, db } = setup();
     await expect(service.getExamPaper('aluno', 'paper-1')).resolves.toMatchObject({ id: 'paper-1' });

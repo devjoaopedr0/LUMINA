@@ -16,6 +16,18 @@ async function expectApart(page: Page, a: string, b: string) {
 }
 
 test.describe('telas no celular', () => {
+  test('modelos nota mil saíram do menu, e o endereço antigo leva às redações', async ({ page, api, isMobile }) => {
+    await api.signIn();
+    newStudent(api);
+    await page.goto('/app');
+    if (isMobile) await page.getByRole('button', { name: 'Abrir menu' }).click();
+    await expect(page.getByRole('link', { name: 'Provas anteriores' }).first()).toBeAttached();
+    await expect(page.getByRole('link', { name: /modelos nota/i })).toHaveCount(0);
+    await page.goto('/app/redacoes/modelos');
+    await expect(page).toHaveURL(/\/app\/redacoes$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
   test('painel da aluna nova cabe na tela', async ({ page, api }) => {
     await api.signIn();
     newStudent(api);

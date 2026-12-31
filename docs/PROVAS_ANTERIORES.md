@@ -84,3 +84,13 @@ questões) sejam testáveis sem navegador.
 - Questões anuladas ou em rascunho não aparecem na lista de questões da prova.
 - PDFs do INEP abrem dentro da página; os das outras bancas abrem no site de origem.
 - Só aparecem cadernos com `status = PUBLISHED`. Publicar as questões não publica o caderno: são duas situações separadas.
+
+## Links da prova e do gabarito (31/12/2026)
+
+- Cada prova da lista mostra **Prova em PDF** e o gabarito, no site de origem. Quando o link não é da própria banca, a tela diz "cópia em …".
+- Os PDFs não ficam no repositório nem são hospedados pela LUMINA.
+- `lumina-backend/src/questions/exam-paper-sources.ts` guarda os gabaritos de cada prova e a correção de 5 links que não abriam a prova certa (ENEM PPL 2011, 2017 e 2018). Nada disso muda o banco.
+- Cada link foi aberto e comparado com o arquivo usado na importação; as respostas dos gabaritos objetivos foram comparadas com as do banco.
+- **Sem gabarito em PDF:** ENEM PPL 2010 e 2011 (o INEP não publica na página de provas) e UERJ 2026, 1º exame (o link oficial saiu do ar).
+- **Prova só em cópia:** UECE 2026.2 (as duas fases) e 2027.1, UERJ 2026 (1º exame) e UNESP 2020 a 2027, menos a de Exatas e Humanas de 2022.
+- **UECE com gabarito preliminar:** 2020.1, 2020.2 e a 2ª fase de 2025.1. Em 2023.1 e 2025.2 (1ª fase), a tela mostra o preliminar e o comunicado com as mudanças após recursos.

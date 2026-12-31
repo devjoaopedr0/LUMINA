@@ -2750,54 +2750,6 @@ export const apiRemoveFromCollection = (accessToken: string, notebook: NotebookP
   request(`/${notebook}/collections/${id}/items/${itemId}`, json(accessToken, "DELETE"));
 
 // =============================================================================
-// Modelos de Redação Nota Mil (item 23)
-// =============================================================================
-
-export interface EssayModel {
-  id: string;
-  year: number;
-  exam: string;
-  theme: string;
-  text: string;
-  competencies: { C1: number; C2: number; C3: number; C4: number; C5: number };
-  totalScore: number;
-  pdfUrl: string | null;
-  highlights: { C1: string; C2: string; C3: string; C4: string; C5: string } | null;
-  createdAt: string;
-}
-
-export interface EssayModelFilters {
-  year?: number;
-  exam?: string;
-  theme?: string;
-  page?: number;
-  limit?: number;
-}
-
-export interface PaginatedEssayModels {
-  items: EssayModel[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-export function apiListEssayModels(accessToken: string, filters: EssayModelFilters = {}): Promise<PaginatedEssayModels> {
-  const params = new URLSearchParams();
-  if (filters.year) params.set("year", String(filters.year));
-  if (filters.exam) params.set("exam", filters.exam);
-  if (filters.theme) params.set("theme", filters.theme);
-  if (filters.page) params.set("page", String(filters.page));
-  if (filters.limit) params.set("limit", String(filters.limit));
-  const qs = params.toString();
-  return request(`/essays/models/list${qs ? `?${qs}` : ""}`, { headers: authHeaders(accessToken) });
-}
-
-export function apiGetEssayModel(accessToken: string, id: string): Promise<EssayModel> {
-  return request(`/essays/models/${id}`, { headers: authHeaders(accessToken) });
-}
-
-// =============================================================================
 // Provas antigas (item 19)
 // =============================================================================
 
@@ -2810,7 +2762,10 @@ export interface ExamPaper {
   edition?: string;
   bookletName?: string | null;
   bookletColor?: string | null;
+  language?: string | null;
   pdfUrl: string | null;
+  /** Links do gabarito no site de origem. */
+  answerKeys?: { label: string; url: string }[];
   hasAnswerKey?: boolean;
   totalPages?: number | null;
   day?: number | null;

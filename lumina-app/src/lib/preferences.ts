@@ -66,6 +66,9 @@ const oneOf = <T extends string>(options: readonly T[], value: unknown, fallback
 const known = <T extends string>(options: readonly T[], value: unknown): T[] =>
   Array.isArray(value) ? [...new Set(value)].filter((v): v is T => options.includes(v as T)) : [];
 
+/** Telas que saíram do menu: soltas dos favoritos, para não ocupar um lugar que ninguém vê. */
+const REMOVED_PAGES = ['/app/redacoes/modelos'];
+
 /** Lê o que veio da API ou do aparelho; o que faltar ou não existir mais vira padrão. */
 export function readPreferences(raw: unknown): Preferences {
   const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -77,7 +80,7 @@ export function readPreferences(raw: unknown): Preferences {
     accent: oneOf(ACCENTS, source.accent, DEFAULT_PREFERENCES.accent),
     textSize: oneOf(TEXT_SIZES, source.textSize, DEFAULT_PREFERENCES.textSize),
     favorites: Array.isArray(source.favorites)
-      ? [...new Set(source.favorites)].filter((v): v is string => typeof v === 'string' && v.startsWith('/app/')).slice(0, MAX_FAVORITES)
+      ? [...new Set(source.favorites)].filter((v): v is string => typeof v === 'string' && v.startsWith('/app/') && !REMOVED_PAGES.includes(v)).slice(0, MAX_FAVORITES)
       : [],
     // Bloco criado depois da escolha da pessoa entra no fim.
     blockOrder: [...order, ...DASHBOARD_BLOCKS.filter((block) => !order.includes(block))],

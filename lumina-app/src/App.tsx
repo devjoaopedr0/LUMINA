@@ -52,7 +52,6 @@ const MyQuestions = lazy(() => import("@/pages/MyQuestions").then((m) => ({ defa
 const PastExams = lazy(() => import("@/pages/PastExams").then((m) => ({ default: m.PastExams })));
 const FormulaNotebook = lazy(() => import("@/pages/FormulaNotebook").then((m) => ({ default: m.FormulaNotebook })));
 const RepertoireNotebook = lazy(() => import("@/pages/RepertoireNotebook").then((m) => ({ default: m.RepertoireNotebook })));
-const EssayModels = lazy(() => import("@/pages/EssayModels").then((m) => ({ default: m.EssayModels })));
 const EssayScanner = lazy(() => import("@/pages/EssayScanner").then((m) => ({ default: m.EssayScanner })));
 const AnswerSheetPrint = lazy(() => import("@/pages/AnswerSheetPrint").then((m) => ({ default: m.AnswerSheetPrint })));
 const AnswerSheetScanner = lazy(() => import("@/pages/AnswerSheetScanner").then((m) => ({ default: m.AnswerSheetScanner })));
@@ -117,7 +116,9 @@ function App() {
         <Route path="/app/redacoes/:id" element={<ProtectedRoute><Essays /></ProtectedRoute>} />
         <Route path="/app/redacoes/:id/revisao" element={<ProtectedRoute><EssayReviewWorkspacePage /></ProtectedRoute>} />
         <Route path="/app/revisoes" element={<ProtectedRoute><EssayReviewQueuePage /></ProtectedRoute>} />
-        <Route path="/app/revisoes/divergencias" element={<ProtectedRoute><EssayReviewDivergencesPage /></ProtectedRoute>} />        <Route path="/app/redacoes/modelos" element={<ProtectedRoute><EssayModels /></ProtectedRoute>} />
+        <Route path="/app/revisoes/divergencias" element={<ProtectedRoute><EssayReviewDivergencesPage /></ProtectedRoute>} />
+        {/* Os modelos nota mil saíram do painel: links salvos levam às redações. */}
+        <Route path="/app/redacoes/modelos" element={<Navigate to="/app/redacoes" replace />} />
         <Route path="/app/redacoes/scanner" element={<ProtectedRoute><EssayScanner /></ProtectedRoute>} />
         <Route path="/app/redacoes/scanner/:scanId" element={<ProtectedRoute><EssayScanner /></ProtectedRoute>} />
         <Route path="/app/vespera" element={<ProtectedRoute><EveReviewPage /></ProtectedRoute>} />

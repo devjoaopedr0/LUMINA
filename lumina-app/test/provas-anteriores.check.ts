@@ -57,7 +57,7 @@ assert.deepEqual(questionsOnPage([], 1), []);
 console.log('Provas anteriores: navegação por páginas e vínculo questão → página conferidos.');
 
 // ---- PDF embutido, título com a edição e importação em lote (13/11/2026)
-import { clampPdfPage, examsOf, papersByYear, paperTitle, parseImportLines, sameExam } from '../src/lib/exam-paper-navigation.ts';
+import { clampPdfPage, copySource, examsOf, papersByYear, paperTitle, parseImportLines, sameExam } from '../src/lib/exam-paper-navigation.ts';
 
 const paper = (name: string, year: number, edition = '', extra = {}) => ({ exam: { name }, year, edition, ...extra });
 assert.equal(paperTitle(paper('ENEM', 2024, 'D2-AZUL', { day: 2, bookletColor: 'Azul' })), 'ENEM 2024 · 2º dia (Azul)');
@@ -67,6 +67,15 @@ assert.equal(paperTitle(paper('UECE', 2025, '2025.1 · 1ª fase · Gabarito 1'))
 // O banco corta a edição em 40 letras: o fim é completado pelo caderno ou pela língua.
 assert.equal(paperTitle(paper('UECE', 2025, '2025.1 · 2ª fase · Filosofia e Sociologi', { bookletName: 'Filosofia e Sociologia' })), 'UECE 2025.1 · 2ª fase · Filosofia e Sociologia');
 assert.equal(paperTitle(paper('ENEM', 2020, 'PPL · 1º dia · Caderno 1 · Azul · Espanh', { bookletName: 'Caderno 1' })), 'ENEM 2020 · PPL · 1º dia · Caderno 1 · Azul · Espanhol');
+assert.equal(paperTitle(paper('ENEM', 2014, '3ª aplicação · 1º dia · Caderno 3 · Bran', { bookletName: 'Caderno 3', bookletColor: 'Branco' })), 'ENEM 2014 · 3ª aplicação · 1º dia · Caderno 3 · Branco');
+assert.equal(paperTitle(paper('ENEM', 2014, '3ª aplicação · 2º dia · Caderno 6 · Cinz', { bookletName: 'Caderno 6', bookletColor: 'Cinza', language: 'Espanhol' })), 'ENEM 2014 · 3ª aplicação · 2º dia · Caderno 6 · Cinza · Espanhol');
+assert.equal(paperTitle(paper('ENEM', 2024, 'D2-CD5', { day: 2 })), 'ENEM 2024 · 2º dia · Caderno 5');
+
+// Só o que não é do site da banca aparece como cópia.
+assert.equal(copySource('https://download.inep.gov.br/p.pdf'), null);
+assert.equal(copySource('http://www.ime.eb.mil.br/p.pdf'), null);
+assert.equal(copySource('https://www.curso-objetivo.br/p.pdf'), 'curso-objetivo.br');
+assert.equal(copySource('https://fakeuece.br/p.pdf'), 'fakeuece.br');
 
 const acervo = [paper('UECE', 2024, '2024.2 · 1ª fase'), paper('UECE', 2025, '2025.1 · 1ª fase'), paper('ENEM', 2024), paper('UECE', 2024, '2024.1 · 1ª fase')];
 assert.deepEqual(examsOf(acervo), [{ name: 'ENEM', count: 1 }, { name: 'UECE', count: 3 }]);

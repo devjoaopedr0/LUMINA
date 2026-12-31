@@ -58,7 +58,6 @@ const ROUTE_ACCESS: Array<[RegExp, Audience[]]> = [
   [/^\/app\/provas\/gerar/, T],
   [/^\/app\/revisoes/, TA],
   [/^\/app\/redacoes\/[^/]+\/revisao/, TA],
-  [/^\/app\/redacoes\/modelos/, ST],
   [/^\/app\/redacoes\/?$/, S],
   [/^\/app\/redacoes\/scanner/, S],
   // Uma redação aberta pelo link: o aluno dono ou quem revisa (a API confere).

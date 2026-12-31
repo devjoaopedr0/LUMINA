@@ -8,6 +8,7 @@ import { PrismaService } from '../database/prisma.service';
 import { UserWithProfile } from '../users/users.repository';
 import { EnemImportService } from './import/enem/enem-import.service';
 import { QuestionImportService } from './import/question-import.service';
+import { examPaperPdfUrl } from './exam-paper-sources';
 import { QuestionsService } from './questions.service';
 import { QuestionAccessService } from './question-access.service';
 
@@ -182,7 +183,7 @@ export class ExamPaperImportService {
 
     const path = join(PDF_CACHE_DIR, `${paper.id}.pdf`);
     if (!existsSync(path)) {
-      const bytes = await this.enem.download(paper.pdfUrl);
+      const bytes = await this.enem.download(examPaperPdfUrl(paper.pdfUrl)!);
       mkdirSync(PDF_CACHE_DIR, { recursive: true });
       writeFileSync(path, bytes);
     }

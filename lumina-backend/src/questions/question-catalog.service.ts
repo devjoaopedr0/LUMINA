@@ -3,6 +3,7 @@ import { Prisma, QuestionStatus } from '@prisma/client';
 import { formatView, typeLabel } from './question-view';
 import { PUBLISHED_QUESTION } from './question-visibility';
 import { INEP_PREFIX } from './exam-paper-import.service';
+import { examPaperAnswerKeys, examPaperPdfUrl } from './exam-paper-sources';
 import { StorageService } from '../storage/storage.service';
 import { PrismaService } from '../database/prisma.service';
 import { QuestionAccessService } from './question-access.service';
@@ -378,6 +379,7 @@ const EXAM_PAPER_SELECT = {
   edition: true,
   bookletName: true,
   bookletColor: true,
+  language: true,
   pdfUrl: true,
   metadataJson: true,
   gabaritoJson: true,
@@ -389,14 +391,17 @@ const EXAM_PAPER_SELECT = {
  * dos metadados saem os dados internos da importação (quem importou, arquivo).
  */
 function toExamPaperView({ gabaritoJson, metadataJson, ...paper }: Prisma.ExamPaperGetPayload<{ select: typeof EXAM_PAPER_SELECT }>) {
-  const meta = (metadataJson ?? {}) as { totalPages?: unknown; day?: unknown };
+  const meta = (metadataJson ?? {}) as { totalPages?: unknown; day?: unknown; gabaritoUrl?: unknown };
+  const pdfUrl = examPaperPdfUrl(paper.pdfUrl);
   return {
     ...paper,
+    pdfUrl,
+    answerKeys: examPaperAnswerKeys(paper.pdfUrl, meta.gabaritoUrl),
     hasAnswerKey: gabaritoJson !== null,
     totalPages: typeof meta.totalPages === 'number' ? meta.totalPages : null,
     day: typeof meta.day === 'number' ? meta.day : null,
     // O visualizador embutido só serve PDFs do INEP; os demais abrem no site de origem.
-    embeddedPdf: !!paper.pdfUrl?.startsWith(INEP_PREFIX),
+    embeddedPdf: !!pdfUrl?.startsWith(INEP_PREFIX),
   };
 }
 

@@ -251,7 +251,7 @@ Situação dos itens levantada em 14/12/2026. EM PRODUÇÃO/IMPLEMENTADO = exist
     -  Sugestão de repertórios baseada no tema da redação em escrita
     -  Contador de repertórios por tema
     -  Exportar para PDF
-23. 23. Modelos de redação nota mil para estudo [EM PRODUÇÃO — /app/redacoes/modelos; SUBITENS NÃO CONFERIDOS UM A UM]
+23. 23. Modelos de redação nota mil para estudo [RETIRADA DO PAINEL EM 31/12/2026 A PEDIDO DO USUÁRIO; TEXTOS E API MANTIDOS]
     -  Redações oficiais nota 1000 do ENEM (2009-presente) com tema, texto e competências
     -  Redações nota 1000 de vestibulares (FUVEST, UNICAMP, etc.)
     -  Análise por competência (C1 a C5) com nota individual
