@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
-import { Profile, Strategy, StrategyOptions, VerifyCallback } from 'passport-google-oauth20';
+import { Profile, Strategy, StrategyOptions } from 'passport-google-oauth20';
+import { UserWithProfile } from '../../users/users.repository';
 import { AuthService } from '../auth.service';
 
 @Injectable()
@@ -23,27 +24,20 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
 
   /** Passport já trocou o "code" do Google pelo profile aqui — não lidamos
    * com o handshake OAuth manualmente. `profile` é o retorno da Google
-   * People API para o escopo email+profile. */
-  async validate(
-    _accessToken: string,
-    _refreshToken: string,
-    profile: Profile,
-    done: VerifyCallback,
-  ): Promise<void> {
+   * People API para o escopo email+profile.
+   * O usuário sai pelo retorno, e a falha por exceção: o Nest chama o `done`
+   * do Passport com o valor devolvido. Chamá-lo aqui também gera um segundo
+   * aviso, sem usuário, e todo login cai na tela de erro. */
+  async validate(_accessToken: string, _refreshToken: string, profile: Profile): Promise<UserWithProfile> {
     const email = profile.emails?.[0]?.value;
-    if (!email) {
-      done(new Error('O Google não retornou um e-mail para esta conta.'), false);
-      return;
-    }
+    if (!email) throw new Error('O Google não retornou um e-mail para esta conta.');
 
-    const user = await this.authService.validateGoogleUser({
+    return this.authService.validateGoogleUser({
       googleId: profile.id,
       email,
       firstName: profile.name?.givenName || profile.displayName || 'Usuário',
       lastName: profile.name?.familyName || '',
       avatarUrl: profile.photos?.[0]?.value ?? null,
     });
-
-    done(null, user);
   }
 }
