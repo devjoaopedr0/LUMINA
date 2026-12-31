@@ -26,7 +26,7 @@ const MANAGEMENT_PANELS: Partial<Record<ApiUser['accountType'], { title: string;
   // Coordenação e direção são a mesma gestão: mesmo painel e mesmas ações.
   COORDINATOR: { title: 'Painel da gestão', headline: 'Acompanhe turmas, professores e indicadores da instituição.', action: 'Ver turmas', to: '/app/turmas' },
   DIRECTOR: { title: 'Painel da gestão', headline: 'Acompanhe turmas, professores e indicadores da instituição.', action: 'Ver turmas', to: '/app/turmas' },
-  ADMIN: { title: 'Administração da plataforma', headline: 'Gerencie acessos, conteúdos e operações da Lumina.', action: 'Ver pedidos de teste', to: '/app/testes' },
+  ADMIN: { title: 'Administração da plataforma', headline: 'Gerencie acessos, conteúdos e operações da Lumina.', action: 'Ver pagamentos', to: '/app/pagamentos' },
 };
 
 function formatMinutes(minutes: number) {

@@ -232,14 +232,6 @@ export function Signup() {
         </Button>
       </form>
 
-      {profile === "STUDENT" ? (
-        <p className="mt-6 text-center text-sm text-graphite-500">
-          Quer experimentar antes de assinar?{" "}
-          <Link to="/teste-gratis" className="font-semibold text-graphite hover:text-primary-600">
-            Peça 1 mês grátis
-          </Link>
-        </p>
-      ) : null}
       {loginLink}
     </AuthLayout>
   );

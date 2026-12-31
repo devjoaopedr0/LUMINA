@@ -7,6 +7,7 @@ import { ADAPT_QUESTION_SYSTEM, ADAPTATION_GOALS, adaptedDifficulty, buildAdaptQ
 import { AdaptQuestionController } from './adapt-question.controller';
 import { AdaptQuestionDto, SaveAdaptedQuestionDto } from './adapt-question.dto';
 import { AdaptQuestionService } from './adapt-question.service';
+import { currentAiUsage } from './ai-usage';
 
 const FIGURE = '![Gráfico](asset:00000000-0000-4000-8000-00000000000a)';
 const source = {
@@ -98,6 +99,18 @@ describe('AdaptQuestionService', () => {
     expect(preview).toMatchObject({ goal: 'READING_SUPPORT', original: { stem: source.stem }, adapted: { difficulty: 'MEDIA' }, check: { status: 'OK' } });
     expect(ai.generateStructured.mock.calls[1][0].prompt).not.toContain('[CORRETA]');
     expect(questions.createGeneratedQuestion).not.toHaveBeenCalled();
+  });
+
+  it('a proposta e a conferência contam como uma operação só no custo da IA', async () => {
+    const operations: Array<string | null | undefined> = [];
+    ai.generateStructured.mockImplementation(async () => {
+      operations.push(currentAiUsage()?.operationId);
+      return reply(operations.length === 1 ? answer() : { resposta: 'B', confianca: 0.95, defeito: null });
+    });
+    await service.preview('prof', dto);
+    expect(operations).toHaveLength(2);
+    expect(operations[0]).toBeTruthy();
+    expect(operations[1]).toBe(operations[0]);
   });
 
   it('avisa quando a segunda leitura discorda do gabarito', async () => {

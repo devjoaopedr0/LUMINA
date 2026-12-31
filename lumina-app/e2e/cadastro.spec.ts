@@ -194,20 +194,6 @@ test.describe('cadastro em etapas', () => {
     await expect(page).toHaveURL(/\/cadastro\/materias$/);
   });
 
-  test('teste grátis: só aluno, sem perguntar o perfil', async ({ page, api }) => {
-    signupServer(api);
-    api.on('POST', '/trials', () => ({ ok: true }));
-    await page.goto('/teste-gratis');
-    await expect(page.getByText('Sou professor')).toHaveCount(0);
-    await page.getByLabel('Nome', { exact: true }).fill('Marina');
-    await page.getByLabel('Sobrenome').fill('Teste');
-    await page.getByLabel('E-mail', { exact: true }).fill('marina@e2e.test');
-    await page.getByRole('checkbox').check();
-    await page.getByRole('button', { name: 'Quero meu mês grátis' }).click();
-    await expect(page.getByRole('heading', { name: 'Pedido recebido!' })).toBeVisible();
-    expect(sent(api, '/trials')[0]).toMatchObject({ role: 'STUDENT' });
-  });
-
   test('conta que já existia não refaz nada', async ({ page, api }) => {
     // Sem o campo (API antiga) e com o e-mail por confirmar: entra direto, como antes.
     signupServer(api, { signupStep: undefined, studyTracks: ['ENEM'] });
@@ -296,7 +282,6 @@ test.describe('cadastro em etapas', () => {
     await enter(page);
     await page.goto('/cadastro');
     await expect(page.getByRole('heading', { name: 'As assinaturas ainda não abriram' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Peça 1 mês grátis' })).toHaveAttribute('href', '/teste-gratis');
     await shot(page, '8-sem-assinatura');
     await page.goto('/app');
     await expect(page).toHaveURL(/\/cadastro\/plano$/);

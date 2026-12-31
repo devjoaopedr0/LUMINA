@@ -42,7 +42,6 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/app/nivelamento", label: "Nivelamento", icon: Target },
   { to: "/app/relatorios", label: "Relatórios", icon: FileText },
   { to: "/app/comparar", label: "Evolução", icon: TrendingUp },
-  { to: "/app/testes", label: "Pedidos de teste", icon: ClipboardCheck },
   { to: "/app/pagamentos", label: "Pagamentos por link", icon: Wallet },
   { to: "/app/custos-ia", label: "Custo da IA", icon: TrendingUp },
   { to: "/app/beta", label: "Beta: uso", icon: ClipboardCheck },

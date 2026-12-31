@@ -554,7 +554,7 @@ Situação dos itens levantada em 14/12/2026. EM PRODUÇÃO/IMPLEMENTADO = exist
     -  Mercado Pago ou equivalente
     -  Histórico de pagamento
     -  Assinaturas
-56. 56. Administração da plataforma [PARCIAL — TELAS POR ÁREA: CUSTOS DE IA, TESTE GRÁTIS, DENÚNCIAS DO GROUPS, BANCO MULTIBANCAS; SAÚDE DOS SERVIÇOS EM GET /health/details (14/12/2026, SÓ API)]
+56. 56. Administração da plataforma [PARCIAL — TELAS POR ÁREA: CUSTOS DE IA, DENÚNCIAS DO GROUPS, BANCO MULTIBANCAS; SAÚDE DOS SERVIÇOS EM GET /health/details (14/12/2026, SÓ API)]
     -  Usuários
     -  Instituições
     -  Professores

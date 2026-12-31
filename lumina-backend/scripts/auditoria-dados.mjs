@@ -59,7 +59,6 @@ const suspectQuestions = await q(`SELECT q.id, q.source_type, left(q.stem, 90) A
   WHERE q.stem ~* '(lorem ipsum|^\s*(teste?|test)\b|asdf|questão de teste|pergunta teste)' ORDER BY q.created_at`);
 const simulationsBy = await q(`SELECT s.created_by AS user_id, count(*)::int AS n FROM simulations s WHERE s.created_by IS NOT NULL GROUP BY 1`).catch(() => []);
 const interest = await q(`SELECT id, email, created_at FROM interest_signups ORDER BY created_at`);
-const trials = await q(`SELECT id, email, first_name || ' ' || last_name AS name, status, created_at FROM trial_requests ORDER BY created_at`);
 await client.query('ROLLBACK');
 await client.end();
 
@@ -93,7 +92,6 @@ const result = {
   studyGroups: withCat(groups, (r) => classifyName(r.name)),
   suspectQuestions,
   interestSignups: withCat(interest, (r) => classifyEmail(r.email)),
-  trialRequests: withCat(trials, (r) => classifyEmail(r.email, r.name)),
 };
 mkdirSync('.auditoria-dados', { recursive: true });
 const stamp = result.generatedAt.slice(0, 10);
@@ -107,6 +105,5 @@ const summary = {
   studyGroups: count(result.studyGroups),
   suspectQuestions: result.suspectQuestions.length,
   interestSignups: count(result.interestSignups),
-  trialRequests: count(result.trialRequests),
 };
 console.log(JSON.stringify(summary, null, 2));

@@ -24,9 +24,7 @@ const SetPassword = lazy(() => import("@/pages/SetPassword").then((m) => ({ defa
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword })));
 const Unsubscribe = lazy(() => import("@/pages/Unsubscribe").then((m) => ({ default: m.Unsubscribe })));
 const Interest = lazy(() => import("@/pages/Interest").then((m) => ({ default: m.Interest })));
-const TrialSignup = lazy(() => import("@/pages/TrialSignup").then((m) => ({ default: m.TrialSignup })));
 const LinkPaymentsAdmin = lazy(() => import("@/pages/LinkPaymentsAdmin").then((m) => ({ default: m.LinkPaymentsAdmin })));
-const TrialRequestsAdmin = lazy(() => import("@/pages/TrialRequestsAdmin").then((m) => ({ default: m.TrialRequestsAdmin })));
 const AiCostsAdmin = lazy(() => import("@/pages/AiCostsAdmin").then((m) => ({ default: m.AiCostsAdmin })));
 const BetaAdmin = lazy(() => import("@/pages/BetaAdmin").then((m) => ({ default: m.BetaAdmin })));
 const FeedbackButton = lazy(() => import("@/components/FeedbackButton").then((m) => ({ default: m.FeedbackButton })));
@@ -88,7 +86,6 @@ function App() {
         <Route path="/app/grupos" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
         <Route path="/app/grupos/denuncias" element={<ProtectedRoute><GroupReportsAdmin /></ProtectedRoute>} />
         <Route path="/app/pagamentos" element={<ProtectedRoute><LinkPaymentsAdmin /></ProtectedRoute>} />
-        <Route path="/app/testes" element={<ProtectedRoute><TrialRequestsAdmin /></ProtectedRoute>} />
         <Route path="/app/custos-ia" element={<ProtectedRoute><AiCostsAdmin /></ProtectedRoute>} />
         <Route path="/app/beta" element={<ProtectedRoute><BetaAdmin /></ProtectedRoute>} />
         <Route path="/app/banco-multibancas" element={<ProtectedRoute><ExamBankAdmin /></ProtectedRoute>} />
@@ -138,7 +135,7 @@ function App() {
         <Route path="/esqueci-senha" element={<ForgotPassword />} />
         <Route path="/descadastrar" element={<Unsubscribe />} />
         <Route path="/interesse" element={<Interest />} />
-        <Route path="/teste-gratis" element={<TrialSignup />} />
+        <Route path="/teste-gratis" element={<Navigate to="/signup" replace />} />
         <Route path="/redefinir-senha" element={<ResetPassword />} />
         <Route path="/oauth/callback" element={<OAuthCallback />} />
         <Route

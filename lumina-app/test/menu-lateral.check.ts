@@ -72,8 +72,8 @@ for (const type of ['STUDENT_INDEPENDENT', 'TEACHER', 'COORDINATOR', 'DIRECTOR',
 }
 
 // Admin: operação da plataforma.
-assert.equal(can('/app/testes', 'ADMIN'), true);
-assert.equal(can('/app/testes', 'DIRECTOR'), false);
+assert.equal(can('/app/pagamentos', 'ADMIN'), true);
+assert.equal(can('/app/pagamentos', 'DIRECTOR'), false);
 assert.equal(can('/app/pagamentos', 'ADMIN'), true);
 assert.equal(can('/app/pagamentos', 'STUDENT_INDEPENDENT'), false);
 assert.equal(can('/app/custos-ia', 'ADMIN'), true);

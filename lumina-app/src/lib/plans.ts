@@ -6,7 +6,7 @@
 export type PlanTier = 'FREE' | 'PREMIUM' | 'INSTITUTIONAL';
 export type PlanFeature = 'ESSAY_CORRECTION' | 'SIMULATION' | 'LUMINIA_MESSAGE' | 'FLASHCARD_AI';
 export type SubscriptionStatus = 'PENDING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
-export type SubscriptionSource = 'ASAAS' | 'MERCADO_PAGO' | 'FOUNDER' | 'MANUAL' | 'TRIAL';
+export type SubscriptionSource = 'ASAAS' | 'MERCADO_PAGO' | 'FOUNDER' | 'MANUAL';
 /** Quem recebe a cobrança. */
 export type PaymentProvider = 'ASAAS' | 'MERCADO_PAGO';
 export type EntitlementSource = SubscriptionSource | 'STAFF' | 'INSTITUTION' | 'NONE';
@@ -141,8 +141,6 @@ export function planOriginText(me: Pick<BillingMe, 'tier' | 'source' | 'accessUn
   switch (me.source) {
     case 'FOUNDER':
       return `Você é fundador${me.access?.founderNumber ? ` nº ${me.access.founderNumber}` : ''} da Lumina: Premium sem cobrança${until}.`;
-    case 'TRIAL':
-      return `Teste grátis do Premium${until}. Depois, a conta volta ao plano Gratuito, sem cobrança.`;
     case 'MANUAL':
       return `Premium liberado pela equipe da Lumina${until || ' sem prazo'}.`;
     case 'ASAAS':

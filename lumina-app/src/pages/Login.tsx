@@ -121,12 +121,6 @@ export function Login() {
           Criar conta
         </Link>
       </p>
-      <p className="mt-3 text-center text-sm text-graphite-500">
-        Quer o Premium por 1 mês sem pagar?{" "}
-        <Link to="/teste-gratis" className="font-semibold text-graphite hover:text-primary-600">
-          Peça seu teste grátis
-        </Link>
-      </p>
     </AuthLayout>
   );
 }
