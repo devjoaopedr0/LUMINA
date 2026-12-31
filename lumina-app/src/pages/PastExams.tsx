@@ -20,6 +20,7 @@ import {
 import {
   adjacentPage,
   clampPdfPage,
+  copySource,
   examsOf,
   pageByNumber,
   pagePosition,
@@ -62,6 +63,18 @@ function PaperPageImg({ src, alt, className, loading }: { src: string; alt: stri
   }, [src]);
   if (!url) return <div role="img" aria-label={alt} className={`${className ?? ''} animate-pulse bg-surface-card`} />;
   return <img src={url} alt={alt} loading={loading} className={className} />;
+}
+
+/** Um PDF no site de origem. Quando não é o site da banca, diz de onde é a cópia. */
+function PdfLink({ url, label, title }: { url: string; label: string; title: string }) {
+  const copy = copySource(url);
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline">
+      {label}
+      <span className="sr-only"> de {title}</span>
+      {copy ? <span className="font-normal"> (cópia em {copy})</span> : null}
+    </a>
+  );
 }
 
 export function PastExams() {
@@ -223,7 +236,7 @@ export function PastExams() {
         </div>
         <h1 className="mt-6 text-3xl font-bold">Provas anteriores</h1>
         <p className="mt-2 text-sm text-graphite-500">
-          Escolha o vestibular, abra uma prova e resolva as questões dela.
+          Escolha o vestibular, baixe a prova e o gabarito em PDF ou resolva as questões dela aqui.
         </p>
 
         {error && <p role="alert" className="my-4 rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
@@ -258,10 +271,14 @@ export function PastExams() {
                         <li key={item.id}>
                           <button type="button" onClick={() => void openPaper(item)} disabled={busy} className="block w-full py-3 text-left hover:underline disabled:opacity-50">
                             <span className="block font-medium">{paperTitle(item)}</span>
-                            <span className="block text-sm text-graphite-500">
-                              {[item.pdfUrl ? 'PDF' : null, item.hasAnswerKey ? 'gabarito oficial' : null].filter(Boolean).join(' · ') || 'Questões no banco'}
-                            </span>
+                            <span className="block text-sm text-graphite-500">Ver as questões</span>
                           </button>
+                          {item.pdfUrl || item.answerKeys?.length ? (
+                            <div className="flex flex-wrap gap-x-5 gap-y-2 pb-4">
+                              {item.pdfUrl ? <PdfLink url={item.pdfUrl} label="Prova em PDF" title={paperTitle(item)} /> : null}
+                              {item.answerKeys?.map((key) => <PdfLink key={key.label} url={key.url} label={key.label} title={paperTitle(item)} />)}
+                            </div>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
@@ -333,11 +350,12 @@ export function PastExams() {
                   {paper.embeddedPdf ? 'PDF oficial do INEP' : 'Abrir o PDF da prova'}
                 </a>
               )}
+              {paper.answerKeys?.map((key) => <PdfLink key={key.label} url={key.url} label={key.label} title={paperTitle(paper)} />)}
             </div>
 
             <h2 className="mt-6 text-2xl font-bold">{paperTitle(paper)}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {paper.hasAnswerKey && (
+              {paper.hasAnswerKey && !paper.answerKeys?.length && (
                 <span className="rounded bg-success-100 px-2 py-0.5 text-xs font-medium text-success-700">
                   Gabarito oficial
                 </span>

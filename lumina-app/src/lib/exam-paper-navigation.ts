@@ -45,25 +45,42 @@ export function questionsOnPage(
 
 // ------------------------------------------------ PDF embutido e importação
 
-type PaperName = { exam?: { name: string }; year: number; edition?: string; bookletName?: string | null; bookletColor?: string | null; day?: number | null };
+type PaperName = { exam?: { name: string }; year: number; edition?: string; bookletName?: string | null; bookletColor?: string | null; language?: string | null; day?: number | null };
 
 const LANGUAGES = ['Espanhol', 'Francês', 'Inglês'];
 
 /**
  * Edição por extenso. No banco ela tem no máximo 40 letras, então o fim pode vir
- * cortado ("Filosofia e Sociologi", "Espanh"): completa pelo caderno ou pela língua.
+ * cortado ("Filosofia e Sociologi", "Bran", "Espanh"): completa pelo caderno, pela
+ * cor ou pela língua. Se a língua nem coube, entra no fim.
  */
 export function editionLabel(paper: PaperName): string {
+  // Importadas pela tela da administração: "D2-AZUL", "D2-CD5".
+  const imported = /^D([12])-(?:CD(\d+)|(.+))$/.exec(paper.edition ?? '');
+  if (imported) {
+    const [, day, booklet, color] = imported;
+    return `${day}º dia${booklet ? ` · Caderno ${booklet}` : ` (${color!.charAt(0)}${color!.slice(1).toLowerCase()})`}`;
+  }
   if (paper.day) return `${paper.day}º dia${paper.bookletColor ? ` (${paper.bookletColor})` : ''}`;
   const parts = (paper.edition ?? '').split(' · ').map((part) => part.trim()).filter(Boolean);
   const cut = (paper.edition ?? '').length >= 40;
-  return parts
-    .map((part, index) => {
-      if (paper.bookletName?.startsWith(part)) return paper.bookletName;
-      if (!cut || index !== parts.length - 1) return part;
-      return LANGUAGES.find((language) => language.startsWith(part)) ?? part;
-    })
-    .join(' · ');
+  const label = parts.map((part, index) => {
+    if (paper.bookletName?.startsWith(part)) return paper.bookletName;
+    if (!cut || index !== parts.length - 1) return part;
+    if (paper.bookletColor?.startsWith(part)) return paper.bookletColor;
+    return LANGUAGES.find((language) => language.startsWith(part)) ?? part;
+  });
+  if (cut && paper.language && !label.includes(paper.language)) label.push(paper.language);
+  return label.join(' · ');
+}
+
+/** Sites das próprias bancas; nos outros, o PDF é uma cópia. */
+const OFFICIAL_SITES = ['inep.gov.br', 'fuvest.br', 'unicamp.br', 'unesp.br', 'uerj.br', 'uece.br', 'ita.br', 'ime.eb.mil.br'];
+
+/** Site de onde vem a cópia do PDF, ou null quando o link é da própria banca. */
+export function copySource(url: string): string | null {
+  const host = /^https?:\/\/(?:www\.)?([^/:?#]+)/.exec(url)?.[1];
+  return !host || OFFICIAL_SITES.some((site) => host === site || host.endsWith(`.${site}`)) ? null : host;
 }
 
 /** "UECE 2025.1 · 2ª fase · Biologia"; sem edição, só "FUVEST 2023". */

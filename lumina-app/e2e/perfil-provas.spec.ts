@@ -85,10 +85,12 @@ test('a gestão vê só o perfil, sem plano', async ({ page, api }) => {
 test('provas anteriores por vestibular e ano, com o link certo do PDF', async ({ page, api }) => {
   await api.signIn();
   const base = { examId: 'e', status: 'PUBLISHED', hasAnswerKey: true, day: null, bookletName: null, bookletColor: null, totalPages: 32 };
-  const uece = { ...base, id: 'u1', exam: { id: 'u', name: 'UECE' }, year: 2025, edition: '2025.1 · 1ª fase', pdfUrl: 'https://www.cev.uece.br/p.pdf', embeddedPdf: false };
+  const uece = { ...base, id: 'u1', exam: { id: 'u', name: 'UECE' }, year: 2025, edition: '2025.1 · 1ª fase', pdfUrl: 'https://www.cev.uece.br/p.pdf', embeddedPdf: false, answerKeys: [{ label: 'Gabarito definitivo', url: 'https://www.cev.uece.br/g.pdf' }] };
+  const unesp = { ...base, id: 'n1', exam: { id: 'n', name: 'UNESP' }, year: 2025, edition: '1ª fase', pdfUrl: 'https://www.curso-objetivo.br/p.pdf', embeddedPdf: false, answerKeys: [] };
   api.on('GET', '/exam-papers', [
     { ...base, id: 'e1', exam: { id: 'e', name: 'ENEM' }, year: 2026, edition: '1º dia · Caderno 1 · Azul', pdfUrl: 'https://download.inep.gov.br/p.pdf', embeddedPdf: true },
     uece,
+    unesp,
   ]);
   api.on('GET', '/exam-papers/u1', uece);
   api.on('GET', '/exam-papers/u1/pages', []);
@@ -96,8 +98,14 @@ test('provas anteriores por vestibular e ano, com o link certo do PDF', async ({
   await page.goto('/app/provas-antigas');
   await expect(page.getByRole('button', { name: /ENEM 2026 · 1º dia/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /UECE 2025\.1/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'UNESP (1)' }).click();
+  await expect(page.getByRole('link', { name: /Prova em PDF.*cópia em curso-objetivo\.br/ })).toHaveAttribute('href', 'https://www.curso-objetivo.br/p.pdf');
   await page.getByRole('button', { name: 'UECE (1)' }).click();
+  await expect(page.getByRole('link', { name: /Prova em PDF/ })).toHaveAttribute('href', 'https://www.cev.uece.br/p.pdf');
+  await expect(page.getByRole('link', { name: /Gabarito definitivo/ })).toHaveAttribute('href', 'https://www.cev.uece.br/g.pdf');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: /UECE 2025\.1 · 1ª fase/ }).click();
+  await expect(page.getByRole('link', { name: /Gabarito definitivo/ })).toHaveAttribute('href', 'https://www.cev.uece.br/g.pdf');
   await expect(page.getByRole('link', { name: 'Abrir o PDF da prova' })).toHaveAttribute('href', 'https://www.cev.uece.br/p.pdf');
   await expect(page.getByRole('button', { name: 'Ver a prova aqui' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Resolver' })).toHaveAttribute('href', '/app/questoes?questionId=q1');

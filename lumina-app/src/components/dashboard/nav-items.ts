@@ -1,4 +1,4 @@
-import { AlertTriangle, Award, BookOpenCheck, BrainCircuit, CalendarDays, ClipboardCheck, Wallet, Clock3, Database, FileText, Flag, History, Layers, LayoutDashboard, Lightbulb, ListChecks, Moon, NotebookPen, Palette, PenLine, ScanLine, School, Sparkles, Target, TrendingUp, Trophy, UserRound, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BookOpenCheck, BrainCircuit, CalendarDays, ClipboardCheck, Wallet, Clock3, Database, FileText, Flag, History, Layers, LayoutDashboard, Lightbulb, ListChecks, Moon, NotebookPen, Palette, PenLine, ScanLine, School, Sparkles, Target, TrendingUp, Trophy, UserRound, Users, type LucideIcon } from "lucide-react";
 import type { NavRule } from "@/lib/navigation";
 
 export interface NavItem extends NavRule {
@@ -29,7 +29,6 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/app/redacoes", label: "Redações", icon: BookOpenCheck },
   { to: "/app/revisoes", label: "Revisões humanas", icon: ClipboardCheck },
   { to: "/app/redacoes/scanner", label: "Corrigir redação por foto", icon: ScanLine },
-  { to: "/app/redacoes/modelos", label: "Modelos nota mil", icon: Award },
   { to: "/app/capturar-questao", label: "Capturar questão", icon: Sparkles },
   { to: "/app/capturar-questao/acervo", label: "Minhas questões", icon: BookOpenCheck },
   { to: "/app/gabarito-inteligente", label: "Gabarito Inteligente", icon: ClipboardCheck },
