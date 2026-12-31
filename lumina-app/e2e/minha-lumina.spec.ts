@@ -111,6 +111,19 @@ test.describe('Minha LUMINA', () => {
     await expect(page.getByRole('heading', { name: 'Seu painel' })).toHaveCount(0);
   });
 
+  test('no tema escuro, a lista aberta de um filtro continua legível', async ({ page, api }) => {
+    await api.signIn();
+    activeStudent(api);
+    account(api, { theme: 'DARK' });
+    questionBank(api);
+    await page.goto('/app/questoes');
+    await expect.poll(() => isDark(page)).toBe(true);
+    await expect(page.locator('select option').first()).toBeAttached();
+    // O navegador desenha a lista fora da página: o que dá para conferir são as cores dela.
+    const colors = await page.locator('select option:enabled').evaluateAll((all) => [...new Set(all.map((o) => `${getComputedStyle(o).color} em ${getComputedStyle(o).backgroundColor}`))]);
+    expect(colors).toEqual(['rgb(238, 241, 246) em rgb(24, 29, 39)']);
+  });
+
   test('sair da conta volta ao tema claro', async ({ page, api }) => {
     await api.signIn();
     activeStudent(api);

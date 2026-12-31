@@ -299,6 +299,10 @@
   .dark .text-sky-600 { --color-sky-600: color-mix(in oklab, var(--color-sky-500) 65%, white); }
   /* Figuras de prova costumam ser traço preto com fundo transparente. */
   .dark img.border-surface-line { --background-color-white: #ffffff; background-color: #ffffff; }
+  /* A lista aberta de um <select> transparente sai com fundo branco no Windows e
+     herda a letra clara: aqui ela ganha as cores do tema escuro. */
+  .dark :is(option, optgroup) { background-color: #181d27; color: #eef1f6; }
+  .dark :is(option:disabled, optgroup:disabled) { color: #929cae; }
 
   h1,
   h2,
