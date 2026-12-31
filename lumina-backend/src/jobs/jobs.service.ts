@@ -10,6 +10,7 @@ import { EmailOutboxService } from '../mailer/email-outbox.service';
 import { EmailService } from '../mailer/email.service';
 import { NOTIFICATION_RULES } from '../notifications/notification-rules';
 import { NotificationSchedulerService } from '../notifications/notification-scheduler.service';
+import { MercadoPagoService } from '../plans/mercado-pago.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { CaptureService } from '../questions/capture/capture.service';
 
@@ -50,12 +51,15 @@ export class JobsService implements OnModuleInit {
     classRooms: ClassRoomsService,
     uploads: UploadsService,
     captures: CaptureService,
+    mercadoPago: MercadoPagoService,
   ) {
     this.outboxJob = { name: 'emails', everyMs: EMAIL_RULES.pollSeconds * SECOND, run: () => outbox.run() };
     this.jobs = [
       { name: 'group-rooms', everyMs: MINUTE, run: () => groupRooms.sweep(new Date()) },
       { name: 'class-rooms', everyMs: MINUTE, run: () => classRooms.sweep(new Date()) },
       { name: 'notifications', everyMs: NOTIFICATION_RULES.sweepEveryMinutes * MINUTE, run: () => notifications.run(new Date()) },
+      // Antes dos e-mails: quem acabou de renovar não recebe "seu Premium terminou".
+      { name: 'subscription-renewals', everyMs: 6 * 60 * MINUTE, run: () => mercadoPago.syncDue() },
       // Só põe na fila; as chaves únicas impedem repetição no mesmo dia.
       { name: 'email-lifecycle', everyMs: 60 * MINUTE, run: () => lifecycle.run() },
       { name: 'uploads', everyMs: 30 * MINUTE, run: () => uploads.cleanup() },

@@ -126,6 +126,6 @@ export class BillingWebhookController {
 @Module({
   controllers: [BillingController, BillingWebhookController],
   providers: [EntitlementsService, PlanUsageService, FoundersService, MercadoPagoService, PaymentLinksService, BillingService],
-  exports: [EntitlementsService, PlanUsageService, FoundersService],
+  exports: [EntitlementsService, PlanUsageService, FoundersService, MercadoPagoService],
 })
 export class PlansModule {}

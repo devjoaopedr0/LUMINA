@@ -5,6 +5,7 @@ import { CheckoutForm } from '@/components/CheckoutForm';
 import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { LEGAL_ENTITY } from '@/content/legal';
 import { ApiError, apiBillingCancel, apiBillingMe, type BillingMe } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import {
@@ -103,7 +104,9 @@ export function PlanSection() {
   const mercadoPago = billing?.source === 'MERCADO_PAGO';
   const ended = mercadoPago && !!billing?.currentPeriodEnd && new Date(billing.currentPeriodEnd) <= new Date();
   const byLink = !!billing?.link;
-  const paying = billing && !billing.link?.refundRequestedAt && billing.status !== 'CANCELED' && !ended;
+  const recurring = mercadoPago && !!billing?.recurring;
+  // A assinatura pode ser cancelada mesmo depois do fim do período: a cobrança ainda pode voltar.
+  const paying = billing && !billing.link?.refundRequestedAt && billing.status !== 'CANCELED' && (!ended || recurring);
 
   return (
     <section id="plano" ref={sectionRef} aria-labelledby="plano-titulo" className="mt-10 scroll-mt-6 border-t border-surface-line pt-10">
@@ -199,7 +202,7 @@ export function PlanSection() {
                       rel="noopener noreferrer"
                       className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-graphite"
                     >
-                      Pagar cobrança <ExternalLink className="h-4 w-4" />
+                      {recurring ? 'Cadastrar o cartão' : 'Pagar cobrança'} <ExternalLink className="h-4 w-4" />
                     </a>
                   ) : null}
                   {paying && !confirmCancel ? (
@@ -211,7 +214,9 @@ export function PlanSection() {
                 {confirmCancel ? (
                   <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
                     <p>
-                      {mercadoPago
+                      {recurring
+                        ? `A assinatura será encerrada e não haverá novas cobranças.${billing.currentPeriodEnd && !ended ? ` O que já foi pago continua valendo até ${formatDate(billing.currentPeriodEnd)}.` : ''}${billing.status === 'PENDING' ? '' : ` Para pedir reembolso nos 7 primeiros dias, escreva para ${LEGAL_ENTITY.contactEmail}.`}`
+                        : mercadoPago
                         ? billing.status === 'PENDING'
                           ? byLink ? 'O pedido será cancelado. Se você já pagou, avise antes de cancelar.' : 'O link de pagamento será encerrado. Se você já pagou, espere a confirmação.'
                           : byLink ? 'Nos 7 primeiros dias você pode pedir o reembolso integral. A equipe devolve o valor pelo Mercado Pago, e então o Premium acaba.'

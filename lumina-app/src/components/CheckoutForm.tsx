@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Crown, Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, apiBillingCheckout, type BillingMe, type CheckoutBillingType } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
 import { BILLING_TYPE_LABEL, CYCLE_LABEL, formatDate, formatPrice, installmentText, maskCpfCnpj, type BillingCycle, type SubscriptionView } from '@/lib/plans';
@@ -9,9 +10,12 @@ import { BILLING_TYPE_LABEL, CYCLE_LABEL, formatDate, formatPrice, installmentTe
 /**
  * Escolha do plano e criação da cobrança (perfil e cadastro). O pagamento em
  * si acontece na página do provedor. No Mercado Pago, ele pede o CPF, a forma
- * de pagamento e as parcelas lá, e devolve o aluno para a Lumina no fim.
+ * de pagamento e as parcelas lá, e devolve o aluno para a Lumina no fim. No
+ * mensal que renova, o e-mail precisa ser o da conta do Mercado Pago.
  */
 export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe; onCreated: (subscription: SubscriptionView) => void | Promise<void>; stacked?: boolean }) {
+  const { user } = useAuth();
+  const [payerEmail, setPayerEmail] = useState(user?.email ?? '');
   const [cpfCnpj, setCpfCnpj] = useState('');
   const [billingType, setBillingType] = useState<CheckoutBillingType>('UNDEFINED');
   const [cycle, setCycle] = useState<BillingCycle | null>(null);
@@ -23,10 +27,12 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
   const mercadoPago = offer.provider === 'MERCADO_PAGO';
   // O anual é a oferta principal: vem selecionado quando está configurado.
   const selectedCycle: BillingCycle | null = cycle ?? offer.recommended ?? null;
+  const renews = !!offer.monthly && (offer.monthly.recurring ?? !mercadoPago);
+  const askPayerEmail = mercadoPago && renews && selectedCycle === 'MONTHLY';
   const maxInstallments = offer.yearly?.maxInstallments ?? 12;
   const selectedInstallments = installments ?? maxInstallments;
   const priceLabel =
-    mercadoPago
+    mercadoPago && !askPayerEmail
       ? formatPrice((selectedCycle === 'YEARLY' ? offer.yearly?.priceCents : offer.monthly?.priceCents) ?? null)
       : selectedCycle === 'YEARLY' && offer.yearly
       ? installmentText(offer.yearly.priceCents, selectedInstallments)
@@ -42,7 +48,7 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
       const chosen = selectedCycle ?? 'YEARLY';
       const { subscription } = await apiBillingCheckout(
         getAccessToken() ?? '',
-        mercadoPago ? { cycle: chosen } : chosen === 'YEARLY' ? { cpfCnpj, cycle: chosen, installments: selectedInstallments } : { cpfCnpj, cycle: chosen, billingType },
+        mercadoPago ? { cycle: chosen, ...(askPayerEmail ? { payerEmail: payerEmail.trim() } : {}) } : chosen === 'YEARLY' ? { cpfCnpj, cycle: chosen, installments: selectedInstallments } : { cpfCnpj, cycle: chosen, billingType },
       );
       // Link fixo: o aluno fica aqui, porque precisa voltar para avisar que pagou.
       if (subscription.source === 'MERCADO_PAGO' && subscription.invoiceUrl && !subscription.link) {
@@ -93,13 +99,20 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
             >
               <input type="radio" name="cycle" value="MONTHLY" className="sr-only" checked={selectedCycle === 'MONTHLY'} onChange={() => setCycle('MONTHLY')} />
               <span className="block text-lg font-bold">Mensal</span>
-              <span className="mt-1 block text-2xl font-bold">{formatPrice(offer.monthly.priceCents)}{mercadoPago ? '' : '/mês'}</span>
-              <span className="mt-1 block text-sm text-graphite-500">{mercadoPago ? '1 mês de Premium, sem renovação automática' : 'Renova todo mês; cancele quando quiser'}</span>
+              <span className="mt-1 block text-2xl font-bold">{formatPrice(offer.monthly.priceCents)}{renews ? '/mês' : ''}</span>
+              <span className="mt-1 block text-sm text-graphite-500">{renews ? 'Renova todo mês; cancele quando quiser' : '1 mês de Premium, sem renovação automática'}</span>
             </label>
           ) : null}
         </div>
       </fieldset>
 
+      {askPayerEmail ? (
+        <label className="block text-sm font-semibold">
+          E-mail da conta do Mercado Pago
+          <Input className="mt-2" type="email" autoComplete="email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} required aria-describedby="payer-email-help" />
+          <span id="payer-email-help" className="mt-2 block text-xs font-normal text-graphite-500">Use o e-mail da conta de quem vai pagar. Com outro e-mail, o Mercado Pago recusa o pagamento.</span>
+        </label>
+      ) : null}
       {mercadoPago ? null : <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           CPF ou CNPJ de quem paga
@@ -157,7 +170,12 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
       <p className="flex items-start gap-2 text-xs text-graphite-500">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
-          {mercadoPago ? (
+          {askPayerEmail ? (
+            <>
+              Você cadastra o cartão na página do Mercado Pago; a Lumina não recebe os dados dele. A cobrança de {formatPrice(offer.monthly?.priceCents ?? null)} se repete todo mês até você cancelar em "Meu plano", e o que já foi pago vale até o fim do período.
+              {me.tier !== 'FREE' && me.accessUntil ? ` Como você já tem Premium, a primeira cobrança sai em ${formatDate(me.accessUntil)}.` : ''}
+            </>
+          ) : mercadoPago ? (
             <>
               Você paga na página do Mercado Pago, onde escolhe a forma de pagamento e vê o valor das parcelas, com os juros, se houver. A Lumina não recebe os dados do seu cartão nem o seu CPF.
               O plano não renova sozinho e pode ser cancelado com reembolso integral em até 7 dias.

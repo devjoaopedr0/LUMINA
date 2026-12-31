@@ -38,6 +38,42 @@ test('plano pelo Mercado Pago: aguardando e depois liberado', async ({ page, api
   await expect(page.getByRole('link', { name: 'Pagar cobrança' })).toHaveCount(0);
 });
 
+test('mensal que renova: pede o e-mail do Mercado Pago e cancela pelo app', async ({ page, api }) => {
+  await api.signIn();
+  const checkout = { provider: 'MERCADO_PAGO', available: true, recommended: 'MONTHLY', monthly: { priceCents: 3699, recurring: true }, yearly: null };
+  const active = {
+    id: 's1', tier: 'PREMIUM', status: 'ACTIVE', source: 'MERCADO_PAGO', billingType: null, billingCycle: 'MONTHLY', installmentCount: null, invoiceUrl: null as string | null,
+    priceCents: 3699, currentPeriodEnd: '2099-01-30T15:00:00.000Z', canceledAt: null as string | null, founderNumber: null, recurring: true, link: null,
+  };
+  let current: typeof active | null = null;
+  api.on('GET', '/billing/me', () => (current
+    ? { ...billing, checkout, tier: 'PREMIUM', tierLabel: 'Premium', source: 'MERCADO_PAGO', accessUntil: current.currentPeriodEnd, access: current, billing: current }
+    : { ...billing, checkout }));
+  await page.route('https://mercadopago.e2e.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Mercado Pago</h1>' }));
+  api.on('POST', '/billing/checkout', () => ({ subscription: { ...active, status: 'PENDING', currentPeriodEnd: null, invoiceUrl: 'https://mercadopago.e2e.test/assinar' } }));
+  api.on('POST', '/billing/cancel', () => {
+    current = { ...active, status: 'CANCELED', canceledAt: '2098-12-30T15:00:00.000Z' };
+    return { subscription: current };
+  });
+
+  await page.goto('/app/plano');
+  await expect(page.getByText('Renova todo mês; cancele quando quiser')).toBeVisible();
+  await page.getByLabel('E-mail da conta do Mercado Pago').fill('responsavel@exemplo.com');
+  await page.getByRole('button', { name: /Assinar mensal: R\$\s36,99\/mês/ }).click();
+  await expect(page.getByRole('heading', { name: 'Mercado Pago' })).toBeVisible();
+  expect(api.calls.find((c) => c.path === '/billing/checkout')?.body).toEqual({ cycle: 'MONTHLY', payerEmail: 'responsavel@exemplo.com' });
+
+  current = active;
+  await page.goto('/app/plano');
+  await expect(page.getByText(/Ele renova todo mês até você cancelar/)).toBeVisible();
+  await expect(page.getByText(/não renova sozinho/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancelar assinatura' }).click();
+  await expect(page.getByText(/não haverá novas cobranças. O que já foi pago continua valendo até 30\/01\/2099/)).toBeVisible();
+  await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+  await expect(page.getByText(/Plano mensal cancelado: não há novas cobranças/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancelar assinatura' })).toHaveCount(0);
+});
+
 test('a gestão vê só o perfil, sem plano', async ({ page, api }) => {
   await api.signIn({ accountType: 'DIRECTOR' });
   await page.goto('/app/perfil');

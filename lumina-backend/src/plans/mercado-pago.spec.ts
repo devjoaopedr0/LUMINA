@@ -44,6 +44,8 @@ function setup(initial: any = row(), payment: any = paid(), accessUntil: Date | 
     getPayment: vi.fn(async () => payment),
     findPayments: vi.fn(async () => (payment ? [payment] : [])),
     refundPayment: vi.fn(async () => ({})),
+    findCharges: vi.fn(async () => []),
+    createPreapproval: vi.fn(async () => ({ id: 'assinatura-1', status: 'pending', init_point: 'https://mp.test/assinar' })),
   };
   const enqueue = vi.fn(async (_input: any) => true);
   const entitlements = { resolve: vi.fn(async () => ({ tier: PlanTier.FREE, accessUntil, isStudent: true })) } as any;
@@ -122,25 +124,25 @@ describe('cobrança', () => {
   it('sem HTTPS (computador local) não manda endereço de retorno', async () => {
     process.env.FRONTEND_URL = 'http://localhost:5174';
     const { billing, client } = setup(null);
-    await billing.checkout(student, { cycle: 'MONTHLY' }, NOW);
+    await billing.checkout(student, { cycle: 'YEARLY' }, NOW);
     expect((client.createPreference.mock.calls[0] as any[])[0]).not.toHaveProperty('back_urls');
-    expect((client.createPreference.mock.calls[0] as any[])[0].payment_methods).toEqual({ installments: 1 });
+    expect((client.createPreference.mock.calls[0] as any[])[0].payment_methods).toEqual({ installments: 12 });
   });
 
   it('se o link falhar, não sobra cobrança pela metade', async () => {
     const { billing, client, db } = setup(null);
     client.createPreference.mockRejectedValue(new MercadoPagoError('fora do ar'));
-    await expect(billing.checkout(student, { cycle: 'MONTHLY' }, NOW)).rejects.toThrow('fora do ar');
+    await expect(billing.checkout(student, { cycle: 'YEARLY' }, NOW)).rejects.toThrow('fora do ar');
     expect(db.sub).toBeNull();
   });
 
   it('mesma escolha devolve o mesmo link; outra escolha encerra o antigo', async () => {
-    const { billing, client } = setup(row(), null);
-    expect((await billing.checkout(student, { cycle: 'MONTHLY' }, NOW)).subscription.invoiceUrl).toBe('https://mp.test/1');
+    const { billing, client } = setup(row({ billingCycle: 'YEARLY', priceCents: 29900 }), null);
+    expect((await billing.checkout(student, { cycle: 'YEARLY' }, NOW)).subscription.invoiceUrl).toBe('https://mp.test/1');
     expect(client.createPreference).not.toHaveBeenCalled();
-    await billing.checkout(student, { cycle: 'YEARLY' }, NOW);
+    await billing.checkout(student, { cycle: 'MONTHLY' }, NOW);
     expect(client.expirePreference).toHaveBeenCalledWith('pref-1', NOW);
-    expect(client.createPreference).toHaveBeenCalledTimes(1);
+    expect(client.createPreapproval).toHaveBeenCalledTimes(1);
   });
 
   it('quem acabou de pagar não gera outra cobrança ao trocar de plano', async () => {
@@ -155,7 +157,7 @@ describe('cobrança', () => {
     await expect(setup(active(days(20))).billing.checkout(student, { cycle: 'MONTHLY' }, NOW)).rejects.toThrow('Você já tem o Premium');
     const late = setup(active(days(5)));
     await late.billing.checkout(student, { cycle: 'MONTHLY' }, NOW);
-    expect(late.client.createPreference).toHaveBeenCalledTimes(1);
+    expect(late.client.createPreapproval).toHaveBeenCalledTimes(1);
   });
 
   it('sem token ou sem preço, avisa que não está disponível', async () => {

@@ -41,6 +41,13 @@ export function notifiedPaymentId(type: string | undefined, dataId: string | und
   return id !== null && id !== undefined && /^\d{1,30}$/.test(String(id)) ? String(id) : null;
 }
 
+/** Assinatura ou cobrança mensal que o aviso cita; null quando o assunto é outro. */
+export function notifiedRecurring(type: string | undefined, dataId: string | undefined): { kind: 'preapproval' | 'charge'; id: string } | null {
+  if (type === 'subscription_preapproval' && dataId && /^[0-9a-z]{8,64}$/i.test(dataId)) return { kind: 'preapproval', id: dataId };
+  if (type === 'subscription_authorized_payment' && dataId && /^\d{1,30}$/.test(dataId)) return { kind: 'charge', id: dataId };
+  return null;
+}
+
 /** Motivo para NÃO liberar um pagamento aprovado; null quando confere. */
 export function paymentMismatch(payment: MercadoPagoPayment, priceCents: number | null): string | null {
   if (payment.currency_id !== 'BRL') return `moeda ${payment.currency_id ?? 'ausente'}`;

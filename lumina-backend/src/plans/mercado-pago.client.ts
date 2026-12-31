@@ -6,6 +6,7 @@
  * dados de cartão nem CPF. O ambiente (teste ou produção) é o da credencial.
  */
 import { HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { MercadoPagoCharge, MercadoPagoPreapproval } from './mercado-pago-recurring';
 
 const BASE_URL = 'https://api.mercadopago.com';
 
@@ -86,6 +87,36 @@ export class MercadoPagoClient {
       expires: true,
       expiration_date_to: now.toISOString().replace('Z', '+00:00'),
     });
+  }
+
+  /** Assinatura mensal: o aluno cadastra o cartão na página do Mercado Pago. */
+  createPreapproval(input: object): Promise<MercadoPagoPreapproval> {
+    return this.request('POST', '/preapproval', input, {}, 20_000);
+  }
+
+  getPreapproval(id: string): Promise<MercadoPagoPreapproval> {
+    return this.request('GET', `/preapproval/${encodeURIComponent(id)}`);
+  }
+
+  /** Definitivo: uma assinatura cancelada não volta. */
+  cancelPreapproval(id: string): Promise<unknown> {
+    return this.request('PUT', `/preapproval/${encodeURIComponent(id)}`, { status: 'cancelled' }, {}, 20_000);
+  }
+
+  getCharge(id: string): Promise<MercadoPagoCharge> {
+    return this.request('GET', `/authorized_payments/${encodeURIComponent(id)}`);
+  }
+
+  /** Cobranças de uma assinatura (todas) ou a que gerou um pagamento. A API não garante a ordem. */
+  async findCharges(filter: { preapproval_id: string } | { payment_id: string }): Promise<MercadoPagoCharge[]> {
+    const charges: MercadoPagoCharge[] = [];
+    for (let page = 0; page < 20; page++) {
+      const query = new URLSearchParams({ ...filter, limit: '15', offset: String(charges.length) });
+      const { results = [], paging } = await this.request<{ results?: MercadoPagoCharge[]; paging?: { total?: number } }>('GET', `/authorized_payments/search?${query}`);
+      charges.push(...results);
+      if (!results.length || charges.length >= (paging?.total ?? 0)) break;
+    }
+    return charges;
   }
 
   getPayment(paymentId: string): Promise<MercadoPagoPayment> {

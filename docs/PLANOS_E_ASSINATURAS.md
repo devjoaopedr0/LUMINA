@@ -116,6 +116,18 @@ Regras (`payment-links.service.ts`):
 
 Não usa token nem webhook. Sem link, o plano sai pela API, como na próxima seção, com liberação automática. A cobrança por link se identifica por `billing_type = 'LINK'`; o andamento fica em `note` (JSON). Sem migration.
 
+## Mensal recorrente (Mercado Pago)
+
+Decidido em 30/12/2026: o mensal renova até o aluno cancelar **dentro da Lumina**. Por isso ele usa a API de Assinaturas (`/preapproval`), que precisa de `MERCADO_PAGO_ACCESS_TOKEN`. Com o token, `MERCADO_PAGO_MONTHLY_LINK` é ignorado; o anual continua no link fixo, se houver.
+
+1. O aluno informa o e-mail da conta do Mercado Pago (repassado, não guardado) e cadastra o cartão na página deles. Com e-mail diferente, o Mercado Pago recusa.
+2. O Premium é liberado quando a primeira cobrança aparece aprovada, e vale até 1 mês depois dela, mais 3 dias de folga. Cada cobrança aprovada estende o período.
+3. A leitura é feita quando chega um aviso, quando o aluno abre a tela do plano e na tarefa `subscription-renewals` (a cada 6 horas com movimento e no agendamento diário). A documentação não garante aviso de cada cobrança, por isso a tarefa existe.
+4. Cobrança recusada: `PAST_DUE`, o acesso já pago continua. O aluno troca o cartão no Mercado Pago ou cancela e assina de novo.
+5. Cancelar encerra a assinatura no Mercado Pago (definitivo) e mantém o que foi pago. Se o Mercado Pago não confirmar, o app mostra erro e não marca como cancelada.
+6. Reembolso nos 7 primeiros dias: pelo e-mail de apoio; a devolução é feita no painel do Mercado Pago e o acesso acaba quando o estorno é lido.
+7. Quem já tem Premium só é cobrado quando ele acabar.
+
 ## Cobrança (Mercado Pago)
 
 Pagamento único por período, **sem renovação automática**: 1 mês ou 12 meses. A Lumina não recebe cartão nem CPF e não manda nome nem e-mail do aluno.
