@@ -73,7 +73,8 @@ export class AccountDeletionService {
         userId,
         OR: [
           { source: SubscriptionSource.ASAAS, status: { in: [SubscriptionStatus.PENDING, SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] } },
-          // Não renova sozinho: só um link ainda aberto pode gerar cobrança.
+          // A assinatura mensal continua cobrando; fora dela, só um link ainda aberto.
+          { source: SubscriptionSource.MERCADO_PAGO, providerSubscriptionId: { not: null }, status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] } },
           { source: SubscriptionSource.MERCADO_PAGO, status: SubscriptionStatus.PENDING },
         ],
       },

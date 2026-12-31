@@ -11,6 +11,12 @@ export class CheckoutDto {
   @Matches(/^[\d.\-/ ]{11,20}$/, { message: 'Informe um CPF ou CNPJ válido.' })
   cpfCnpj?: string;
 
+  @ApiPropertyOptional({ description: 'Só no mensal do Mercado Pago: e-mail da conta de quem paga, repassado e não guardado. Padrão: o e-mail do aluno.' })
+  @IsOptional()
+  @IsEmail({}, { message: 'Informe um e-mail válido.' })
+  @MaxLength(254)
+  payerEmail?: string;
+
   @ApiPropertyOptional({ enum: ['YEARLY', 'MONTHLY'], default: 'YEARLY', description: 'Anual (cartão, em até 12x, sem renovação automática) ou mensal (recorrente).' })
   @IsOptional()
   @IsIn(['YEARLY', 'MONTHLY'])

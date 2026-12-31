@@ -36,6 +36,8 @@ export interface SubscriptionView {
   currentPeriodEnd: string | null;
   canceledAt: string | null;
   founderNumber: number | null;
+  /** Assinatura que renova sozinha até o aluno cancelar. */
+  recurring?: boolean;
   /** Só no pagamento por link fixo, conferido pela equipe. */
   link?: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
 }
@@ -56,7 +58,7 @@ export interface CheckoutOffer {
   /** Provedor das cobranças novas (ausente em respostas antigas da API: Asaas). */
   provider?: PaymentProvider;
   available: boolean;
-  monthly: { priceCents: number } | null;
+  monthly: { priceCents: number; recurring?: boolean } | null;
   yearly: { priceCents: number; maxInstallments: number; installmentCents: number; savingsCents: number | null; savingsPercent: number | null } | null;
   recommended: BillingCycle | null;
 }
@@ -122,10 +124,10 @@ export function usageText(usage: UsageSnapshot): string {
 export const providerLabel = (source: string | undefined): string => (source === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Asaas');
 
 /** Preço da cobrança. No Mercado Pago as parcelas são escolhidas na página dele, às vezes com juros. */
-export function chargeText(billing: Pick<SubscriptionView, 'source' | 'billingCycle' | 'priceCents' | 'installmentCount'>): string {
+export function chargeText(billing: Pick<SubscriptionView, 'source' | 'billingCycle' | 'priceCents' | 'installmentCount' | 'recurring'>): string {
   if (billing.priceCents === null) return '';
   const yearly = billing.billingCycle === 'YEARLY';
-  if (billing.source === 'MERCADO_PAGO') return `${formatPrice(billing.priceCents)} por ${yearly ? '12 meses' : '1 mês'}`;
+  if (billing.source === 'MERCADO_PAGO' && !billing.recurring) return `${formatPrice(billing.priceCents)} por ${yearly ? '12 meses' : '1 mês'}`;
   return yearly ? installmentText(billing.priceCents, billing.installmentCount ?? 1) : `${formatPrice(billing.priceCents)} por mês`;
 }
 
@@ -146,6 +148,7 @@ export function planOriginText(me: Pick<BillingMe, 'tier' | 'source' | 'accessUn
     case 'ASAAS':
       return me.access?.status === 'CANCELED' ? `Assinatura cancelada: o Premium continua${until}.` : `Assinatura Premium ativa${until}.`;
     case 'MERCADO_PAGO':
+      if (me.access?.recurring) return me.access.status === 'CANCELED' ? `Assinatura cancelada: o Premium continua${until}.` : 'Premium ativo, com renovação mensal.';
       return `Premium ativo${until}. Ele não renova sozinho.`;
     case 'INSTITUTION':
       return `Plano institucional da sua escola${until}.`;
@@ -164,6 +167,22 @@ export function installmentText(totalCents: number, installments: number): strin
 
 /** Situação da cobrança, quando existe. */
 export function billingStatusText(billing: SubscriptionView, now: Date = new Date()): string {
+  if (billing.source === 'MERCADO_PAGO' && billing.recurring) {
+    const end = billing.currentPeriodEnd;
+    const over = !!end && new Date(end) <= now;
+    switch (billing.status) {
+      case 'PENDING':
+        return billing.invoiceUrl
+          ? 'Plano mensal aguardando o cadastro do cartão no Mercado Pago. O Premium é liberado depois da primeira cobrança.'
+          : 'Cartão cadastrado. O Premium é liberado assim que o Mercado Pago aprovar a primeira cobrança.';
+      case 'ACTIVE':
+        return end ? `Plano mensal ativo, pago até ${formatDate(end)}. Ele renova todo mês até você cancelar.` : 'Plano mensal contratado. A primeira cobrança sai quando o seu Premium atual acabar.';
+      case 'PAST_DUE':
+        return `A última cobrança não foi aprovada.${end && !over ? ` O Premium continua até ${formatDate(end)}.` : ''} Troque o cartão na sua conta do Mercado Pago ou cancele aqui e assine de novo.`;
+      case 'CANCELED':
+        return `Plano mensal cancelado: não há novas cobranças.${end && !over ? ` O que já foi pago vale até ${formatDate(end)}.` : ''}`;
+    }
+  }
   if (billing.source === 'MERCADO_PAGO') {
     const plan = billing.billingCycle === 'YEARLY' ? 'Plano anual' : 'Plano mensal';
     if (billing.status === 'PENDING' && billing.link) return linkInReview(billing) ? `${plan}: pagamento em conferência.` : `${plan} aguardando o pagamento.`;

@@ -76,6 +76,7 @@ export const TERMS_OF_USE: LegalDocument = {
       title: '6. Planos e pagamentos',
       paragraphs: [
         'Parte dos recursos é gratuita, com limites de uso. Os planos pagos são cobrados por uma intermediadora de pagamentos (Mercado Pago ou Asaas, indicada na hora de pagar), nas condições mostradas na página de planos no momento da contratação.',
+        'O plano mensal renova todo mês, com cobrança automática, até você cancelar em "Meu plano"; o que já foi pago vale até o fim do período. O plano anual não renova sozinho.',
         'Você pode cancelar a renovação quando quiser. O direito de arrependimento de 7 dias, previsto no Código de Defesa do Consumidor, vale para contratações feitas pela internet.',
       ],
     },
@@ -123,7 +124,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Cadastro: nome, sobrenome, nome de usuário, e-mail, senha (guardada só em formato criptografado) e, se você usar o login do Google, os dados básicos do seu perfil Google.',
         'Perfil de estudos (opcional): telefone, data de nascimento, escola, série, curso e universidade desejados, modalidade no Sisu e preferências de horário.',
         'Uso da plataforma: respostas a questões, simulados, redações, fotos enviadas ao scanner, cadernos, flashcards, mensagens com a LuminIA e nos grupos, além de registros técnicos de acesso (data, hora e IP), que guardamos por 6 meses, como exige o Marco Civil da Internet.',
-        'Pagamento: o CPF/CNPJ e os dados de cobrança vão direto para a intermediadora de pagamentos (Mercado Pago ou Asaas). A Lumina não guarda número de cartão nem o CPF/CNPJ.',
+        'Pagamento: o CPF/CNPJ e os dados de cobrança vão direto para a intermediadora de pagamentos (Mercado Pago ou Asaas). No plano mensal, a Lumina envia ao Mercado Pago o e-mail da conta de quem paga. A Lumina não guarda esse e-mail, o número do cartão nem o CPF/CNPJ.',
         'Lista de interessados (página de interesse, aberta pelo QR code): nome, e-mail, se você é aluno ou professor, de onde veio e a data da sua autorização.',
       ],
     },

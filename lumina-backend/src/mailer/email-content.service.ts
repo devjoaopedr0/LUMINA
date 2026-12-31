@@ -325,9 +325,10 @@ export class EmailContentService {
     }
   }
 
-  /** Mensal paga no Asaas: renova sozinha, então não "está acabando". */
+  /** Mensal com renovação automática: não "está acabando". */
   private isRecurring(sub: Subscription): boolean {
-    return sub.source === SubscriptionSource.ASAAS && sub.billingCycle === BillingCycle.MONTHLY && sub.status !== SubscriptionStatus.CANCELED;
+    const renews = sub.source === SubscriptionSource.ASAAS || (sub.source === SubscriptionSource.MERCADO_PAGO && !!sub.providerSubscriptionId);
+    return renews && sub.billingCycle === BillingCycle.MONTHLY && sub.status !== SubscriptionStatus.CANCELED;
   }
 
   private async hasLaterAccess(userId: string, sub: Subscription, now: Date): Promise<boolean> {

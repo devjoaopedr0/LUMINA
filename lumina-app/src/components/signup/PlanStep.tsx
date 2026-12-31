@@ -128,9 +128,11 @@ export function PlanStep() {
             Premium {CYCLE_LABEL[billing.billingCycle].toLowerCase()}
             {billing.priceCents ? `: ${chargeText(billing)}` : ''}
           </p>
-          {billing.link ? <LinkPaymentPanel billing={billing} onSent={() => check()} /> : (<>
+          {billing.recurring && billing.source === 'MERCADO_PAGO' && !billing.invoiceUrl ? (
+            <p role="status" className="mt-2 text-sm leading-relaxed text-graphite-500">Cartão cadastrado. Esta tela avança sozinha quando o Mercado Pago aprovar a primeira cobrança. Pode fechar e voltar depois.</p>
+          ) : billing.link ? <LinkPaymentPanel billing={billing} onSent={() => check()} /> : (<>
           <p className="mt-2 text-sm leading-relaxed text-graphite-500">
-            Assim que o {providerLabel(billing.source)} confirmar, esta tela avança sozinha. Boleto pode levar alguns dias úteis: pode fechar e voltar depois, seu cadastro continua daqui.
+            Assim que o {providerLabel(billing.source)} confirmar, esta tela avança sozinha. {billing.recurring && billing.source === 'MERCADO_PAGO' ? 'A confirmação pode demorar um pouco' : 'Boleto pode levar alguns dias úteis'}: pode fechar e voltar depois, seu cadastro continua daqui.
           </p>
           {billing.invoiceUrl ? (
             <a href={billing.invoiceUrl} target={billing.source === 'MERCADO_PAGO' ? '_self' : '_blank'} rel="noopener noreferrer" className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-graphite">

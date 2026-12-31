@@ -25,6 +25,7 @@ import { Entitlement, EntitlementsService } from './entitlements.service';
 import { addMonths } from './founder-policy';
 import { FoundersService } from './founders.service';
 import { dayPeriod, TIER_LABELS } from './plan-limits';
+import { isMercadoPagoRecurring } from './mercado-pago-recurring';
 import { MercadoPagoService } from './mercado-pago.service';
 import { isAwaitingReview, isLinkCharge, linkProgress, paymentLinkFromEnv, PaymentLinksService } from './payment-links.service';
 import { PlanUsageService } from './plan-usage.service';
@@ -66,15 +67,16 @@ export function maxInstallmentsFromEnv(raw = process.env.PLAN_YEARLY_MAX_INSTALL
 
 export interface CheckoutOffer {
   available: boolean;
-  monthly: { priceCents: number } | null;
+  /** `recurring`: renova todo mês até o aluno cancelar no app. */
+  monthly: { priceCents: number; recurring: boolean } | null;
   yearly: { priceCents: number; maxInstallments: number; installmentCents: number; savingsCents: number | null; savingsPercent: number | null } | null;
   /** Ciclo sugerido na tela: o anual quando existe. */
   recommended: 'YEARLY' | 'MONTHLY' | null;
 }
 
 /** Ofertas configuradas; a economia do anual é contra 12 meses do mensal. */
-export function checkoutOffer(isStudent: boolean, configured: boolean, monthlyCents: number | null, yearlyCents: number | null, maxInstallments: number): CheckoutOffer {
-  const monthly = monthlyCents !== null ? { priceCents: monthlyCents } : null;
+export function checkoutOffer(isStudent: boolean, configured: boolean, monthlyCents: number | null, yearlyCents: number | null, maxInstallments: number, recurring = true): CheckoutOffer {
+  const monthly = monthlyCents !== null ? { priceCents: monthlyCents, recurring } : null;
   const savings = monthlyCents !== null && yearlyCents !== null ? monthlyCents * 12 - yearlyCents : null;
   const hasSavings = savings !== null && savings > 0;
   const yearly =
@@ -112,6 +114,8 @@ export interface SubscriptionView {
   currentPeriodEnd: string | null;
   canceledAt: string | null;
   founderNumber: number | null;
+  /** Renova sozinha até ser cancelada. */
+  recurring: boolean;
   /** Só na cobrança por link fixo, que uma pessoa confere. */
   link: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
 }
@@ -121,6 +125,9 @@ function linkView(sub: Subscription): SubscriptionView['link'] {
   const { claimedAt = null, rejectedAt = null, refundRequestedAt = null } = linkProgress(sub);
   return { claimedAt, rejectedAt, refundRequestedAt };
 }
+
+/** Mensal do Asaas ou assinatura do Mercado Pago. O anual e o link fixo não renovam. */
+const isRecurring = (sub: Subscription) => (sub.source === SubscriptionSource.ASAAS && sub.billingCycle === BillingCycle.MONTHLY) || isMercadoPagoRecurring(sub);
 
 function view(sub: Subscription): SubscriptionView {
   return {
@@ -136,6 +143,7 @@ function view(sub: Subscription): SubscriptionView {
     currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
     canceledAt: sub.canceledAt?.toISOString() ?? null,
     founderNumber: sub.founderNumber,
+    recurring: isRecurring(sub),
     link: linkView(sub),
   };
 }
@@ -165,14 +173,16 @@ export class BillingService {
 
   async me(userId: string, now: Date = new Date()) {
     let billing = await this.currentPaidSubscription(userId);
-    if (billing?.status === SubscriptionStatus.PENDING) {
+    if (billing && isMercadoPagoRecurring(billing)) billing = (await this.mercadoPago?.reconcile(billing, now)) ?? billing;
+    else if (billing?.status === SubscriptionStatus.PENDING) {
       // Antes de ler o plano: o pagamento pode ter acabado de ser aprovado.
       if (billing.source === SubscriptionSource.MERCADO_PAGO && !isLinkCharge(billing)) billing = (await this.mercadoPago?.reconcile(billing, now)) ?? billing;
       else if (!billing.invoiceUrl) billing = await this.refreshInvoiceUrl(billing);
     }
     const entitlement = await this.entitlements.resolve(userId, now);
     const provider = paymentProviderFromEnv();
-    // No Mercado Pago, cada plano sai pelo link fixo dele ou, sem link, pela API.
+    // No Mercado Pago, o anual sai pelo link fixo ou, sem link, pela API; o
+    // mensal, pela API sempre que houver token (só assim dá para cancelar aqui).
     const byApi = provider === 'ASAAS' ? !!asaasConfigFromEnv() : !!this.mercadoPago?.configured();
     const manual = provider === 'MERCADO_PAGO' && !!(paymentLinkFromEnv(BillingCycle.MONTHLY) || paymentLinkFromEnv(BillingCycle.YEARLY));
     const payable = (cycle: BillingCycle) => !manual || byApi || !!paymentLinkFromEnv(cycle);
@@ -193,6 +203,7 @@ export class BillingService {
           payable(BillingCycle.MONTHLY) ? monthlyPriceCents() : null,
           payable(BillingCycle.YEARLY) ? yearlyPriceCents() : null,
           maxInstallmentsFromEnv(),
+          provider === 'ASAAS' || byApi,
         ),
       },
       renewal: billing ? this.renewalInfo(billing, now) : null,
@@ -306,19 +317,29 @@ export class BillingService {
   private async checkoutMercadoPago(user: UserWithProfile, dto: CheckoutDto, now: Date) {
     const cycle = dto.cycle === 'MONTHLY' ? BillingCycle.MONTHLY : BillingCycle.YEARLY;
     const priceCents = cycle === BillingCycle.YEARLY ? yearlyPriceCents() : monthlyPriceCents();
-    const link = this.links ? paymentLinkFromEnv(cycle) : null;
+    // Um link fixo não diz de quem é a assinatura, então não dá para cancelar por
+    // aqui: com a API configurada, o mensal nunca usa o link.
+    const recurring = cycle === BillingCycle.MONTHLY && !!this.mercadoPago?.configured();
+    const link = this.links && !recurring ? paymentLinkFromEnv(cycle) : null;
     if ((!link && !this.mercadoPago?.configured()) || priceCents === null) {
       throw new ServiceUnavailableException('Este plano ainda não está disponível. Tente novamente em breve.');
     }
     let open = await this.currentPaidSubscription(user.id);
     // Trocar de plano logo depois de pagar não pode gerar outra cobrança.
     if (open?.source === SubscriptionSource.MERCADO_PAGO && !isLinkCharge(open)) open = (await this.mercadoPago?.reconcile(open, now, true)) ?? open;
+    if (open && open.status === SubscriptionStatus.PAST_DUE && isMercadoPagoRecurring(open)) {
+      throw new ConflictException('A última cobrança da sua assinatura não foi aprovada. Troque o cartão no Mercado Pago ou cancele a assinatura aqui e assine de novo.');
+    }
     if (open && (open.status === SubscriptionStatus.ACTIVE || open.status === SubscriptionStatus.PAST_DUE) && !this.renewalInfo(open, now).canRenew) {
       throw new ConflictException('Você já tem o Premium. A renovação abre quando o seu período estiver perto do fim.');
     }
     if (open?.status === SubscriptionStatus.PENDING) {
       if (isLinkCharge(open) && isAwaitingReview(open)) throw new ConflictException('Seu pagamento está em conferência. Espere a confirmação antes de escolher outro plano.');
-      const sameWay = link ? open.invoiceUrl === link : !isLinkCharge(open);
+      if (isMercadoPagoRecurring(open) && !open.invoiceUrl) {
+        throw new ConflictException('Seu cartão já foi cadastrado e a primeira cobrança está em andamento. Espere a confirmação ou cancele antes de escolher outro plano.');
+      }
+      // A assinatura mensal é refeita: o e-mail de quem paga pode ter mudado.
+      const sameWay = !recurring && !isMercadoPagoRecurring(open) && (link ? open.invoiceUrl === link : !isLinkCharge(open));
       if (open.source === SubscriptionSource.MERCADO_PAGO && open.billingCycle === cycle && open.priceCents === priceCents && open.invoiceUrl && sameWay) {
         return { subscription: view(open) };
       }
@@ -326,6 +347,11 @@ export class BillingService {
     }
     if (link && this.links) return { subscription: view(await this.links.start(user.id, cycle, priceCents, link)) };
     if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
+    if (recurring) {
+      const { accessUntil } = await this.entitlements.resolve(user.id, now);
+      const startAt = accessUntil && accessUntil.getTime() - now.getTime() > 3_600_000 ? accessUntil : null;
+      return { subscription: view(await this.mercadoPago.startRecurring(user.id, priceCents, dto.payerEmail?.trim() || user.email, startAt)) };
+    }
     return { subscription: view(await this.mercadoPago.start(user.id, cycle, priceCents, maxInstallmentsFromEnv())) };
   }
 
@@ -345,10 +371,17 @@ export class BillingService {
   private async cancelMercadoPago(sub: Subscription, now: Date) {
     if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
     if (sub.status === SubscriptionStatus.PENDING) {
-      if ((await this.mercadoPago.reconcile(sub, now, true)).status !== SubscriptionStatus.PENDING) {
+      const current = await this.mercadoPago.reconcile(sub, now, true);
+      if (current.status === SubscriptionStatus.CANCELED) return { subscription: view(current) };
+      if (current.status !== SubscriptionStatus.PENDING) {
         throw new ConflictException('Seu pagamento acabou de ser confirmado. Atualize a página para ver o plano.');
       }
       return { subscription: view(await this.mercadoPago.discard(sub, now)) };
+    }
+    if (isMercadoPagoRecurring(sub)) {
+      const ended = await this.mercadoPago.cancelRecurring(sub, now);
+      await this.notifyCancelled(sub.userId as string, sub.id);
+      return { subscription: view(ended) };
     }
     const refunded = await this.mercadoPago.refund(sub, now);
     await this.notifyCancelled(sub.userId as string, sub.id);
@@ -408,7 +441,7 @@ export class BillingService {
     const end = sub.currentPeriodEnd;
     const paid = sub.status === SubscriptionStatus.ACTIVE || sub.status === SubscriptionStatus.PAST_DUE || sub.status === SubscriptionStatus.CANCELED;
     const mercadoPago = sub.source === SubscriptionSource.MERCADO_PAGO;
-    const recurring = !mercadoPago && sub.billingCycle === BillingCycle.MONTHLY && sub.status !== SubscriptionStatus.CANCELED;
+    const recurring = isRecurring(sub) && sub.status !== SubscriptionStatus.CANCELED;
     const windowDays = mercadoPago && sub.billingCycle === BillingCycle.MONTHLY ? MONTHLY_RENEWAL_WINDOW_DAYS : RENEWAL_WINDOW_DAYS;
     const canRenew = paid && !recurring && !!end && end.getTime() - now.getTime() <= windowDays * 86_400_000;
     return { canRenew, endsAt: end?.toISOString() ?? null };
