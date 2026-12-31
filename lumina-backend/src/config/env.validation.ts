@@ -165,6 +165,10 @@ class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
+  MERCADO_PAGO_PUBLIC_KEY?: string;
+
+  @IsOptional()
+  @IsString()
   MERCADO_PAGO_WEBHOOK_SECRET?: string;
 
   @IsOptional()

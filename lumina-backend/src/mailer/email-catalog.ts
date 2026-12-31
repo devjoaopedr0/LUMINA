@@ -64,6 +64,8 @@ export const EMAIL_CATALOG = {
   payment_refunded: essential('support'),
   subscription_cancelled: essential('support'),
   subscription_expiring: essential('support'),
+  annual_renewal_notice: essential('support'),
+  annual_renewal_off: essential('support'),
   subscription_expired: essential('support'),
   access_granted: essential('support'),
 

@@ -5,7 +5,7 @@ import { AllowDuringSignup } from '../common/decorators/allow-during-signup.deco
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserWithProfile } from '../users/users.repository';
 import { AsaasWebhookPayload } from './asaas-events';
-import { AdminGrantDto, CheckoutDto, LinkPaymentClaimDto, LinkPaymentConfirmDto } from './billing.dto';
+import { AdminGrantDto, CancelDto, ChangeCardDto, CheckoutDto, LinkPaymentClaimDto, LinkPaymentConfirmDto } from './billing.dto';
 import { BillingService } from './billing.service';
 import { EntitlementsService } from './entitlements.service';
 import { FoundersService } from './founders.service';
@@ -37,8 +37,21 @@ export class BillingController {
   @Post('cancel')
   @HttpCode(200)
   @ApiOperation({ summary: 'Cancela a recorrência; o período pago continua valendo.' })
-  cancel(@CurrentUser() user: UserWithProfile) {
-    return this.billing.cancel(user.id);
+  cancel(@CurrentUser() user: UserWithProfile, @Body() dto: CancelDto) {
+    return this.billing.cancel(user.id, undefined, dto?.refund === true);
+  }
+
+  @Post('card')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Troca o cartão da assinatura, sem mudar o plano nem as datas.' })
+  changeCard(@CurrentUser() user: UserWithProfile, @Body() dto: ChangeCardDto) {
+    return this.billing.changeCard(user.id, dto);
+  }
+
+  @Get('payments')
+  @ApiOperation({ summary: 'Cobranças da assinatura no cartão.' })
+  payments(@CurrentUser() user: UserWithProfile) {
+    return this.billing.payments(user.id);
   }
 
   @Post('link-payment')

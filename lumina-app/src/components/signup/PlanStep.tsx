@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Clock3, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { AutopayPanel } from '@/components/AutopayPanel';
 import { CheckoutForm } from '@/components/CheckoutForm';
 import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
 import { FormError } from '@/components/signup/FormError';
@@ -123,12 +124,12 @@ export function PlanStep() {
         <p role="status" className="flex items-center gap-2 rounded-2xl border border-success/20 bg-success/5 p-5 text-sm font-semibold text-graphite"><Check className="h-4 w-4 text-success" />Pagamento confirmado.</p>
       ) : billing && !choosing ? (
         <section aria-label="Pagamento pendente" className="rounded-2xl border border-surface-line bg-white p-5">
-          <h2 className="flex items-center gap-2 font-semibold text-graphite"><Clock3 className="h-5 w-5 text-primary-700" />Aguardando o pagamento</h2>
+          <h2 className="flex items-center gap-2 font-semibold text-graphite"><Clock3 className="h-5 w-5 text-primary-700" />{billing.autopay?.refused ? 'Cartão recusado' : 'Aguardando o pagamento'}</h2>
           <p className="mt-2 text-sm text-graphite">
             Premium {CYCLE_LABEL[billing.billingCycle].toLowerCase()}
             {billing.priceCents ? `: ${chargeText(billing)}` : ''}
           </p>
-          {billing.recurring && billing.source === 'MERCADO_PAGO' && !billing.invoiceUrl ? (
+          {billing.autopay?.refused && !billing.invoiceUrl ? <AutopayPanel billing={billing} publicKey={me.checkout.card?.publicKey ?? null} onChanged={() => check()} /> : billing.recurring && billing.source === 'MERCADO_PAGO' && !billing.invoiceUrl ? (
             <p role="status" className="mt-2 text-sm leading-relaxed text-graphite-500">Cartão cadastrado. Esta tela avança sozinha quando o Mercado Pago aprovar a primeira cobrança. Pode fechar e voltar depois.</p>
           ) : billing.link ? <LinkPaymentPanel billing={billing} onSent={() => check()} /> : (<>
           <p className="mt-2 text-sm leading-relaxed text-graphite-500">
@@ -143,11 +144,11 @@ export function PlanStep() {
           )}
           </>)}
           {billing.link ? null : <Button type="button" variant="outline" className="mt-3 w-full" disabled={checking} onClick={() => void check(true)}>
-            <RefreshCw className={`h-4 w-4 ${checking ? 'animate-spin' : ''}`} />Já paguei, conferir agora
+            <RefreshCw className={`h-4 w-4 ${checking ? 'animate-spin' : ''}`} />{billing.autopay?.inApp ? 'Conferir agora' : 'Já paguei, conferir agora'}
           </Button>}
           {checkedAt ? <p role="status" className="mt-3 text-center text-xs text-graphite-500">Às {checkedAt}, o pagamento ainda não tinha sido confirmado.</p> : null}
           <div className="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-2 border-t border-surface-line pt-4 text-sm">
-            {linkInReview(billing) ? null : <button type="button" disabled={busy} onClick={() => setChoosing(true)} className="font-semibold text-graphite underline">Escolher outro plano</button>}
+            {linkInReview(billing) || (billing.autopay && !billing.invoiceUrl) ? null : <button type="button" disabled={busy} onClick={() => setChoosing(true)} className="font-semibold text-graphite underline">Escolher outro plano</button>}
             <button type="button" disabled={busy} onClick={() => void cancelCharge()} className="font-medium text-graphite-500 underline">Cancelar cobrança</button>
           </div>
         </section>

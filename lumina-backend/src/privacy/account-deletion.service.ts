@@ -79,6 +79,11 @@ export class AccountDeletionService {
         ],
       },
     });
+    const yearly = paid && await this.prisma.subscription.count({
+      where: { userId, source: SubscriptionSource.MERCADO_PAGO, billingType: 'CARD', billingCycle: 'YEARLY', providerPaymentId: { not: null }, status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] } },
+    });
+    // Cancelar o anual não encerra as 12 cobranças: aqui uma pessoa precisa resolver.
+    if (yearly) throw new ConflictException('O seu plano anual ainda tem cobranças em andamento. Escreva para o apoio da Lumina para encerrar o plano e excluir a conta.');
     if (paid) throw new ConflictException('Cancele a assinatura em "Meu plano" antes de excluir a conta, para não haver novas cobranças.');
 
     const groups = await this.prisma.studyGroup.findMany({

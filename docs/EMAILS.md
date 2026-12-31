@@ -81,7 +81,9 @@ Precisa de `BREVO_API_KEY`, `RESEND_API_KEY`, da migration `20261130200000_serve
 | `payment_failed` | `PAYMENT_OVERDUE` | suporte |
 | `payment_refunded` | `PAYMENT_REFUNDED` | suporte |
 | `subscription_cancelled` | Cancelamento no app, ou `SUBSCRIPTION_DELETED` / `SUBSCRIPTION_INACTIVATED` | suporte |
-| `subscription_expiring` | Faltam 7 dias ou menos (não vale para a mensal, que renova sozinha) | suporte |
+| `subscription_expiring` | Faltam 7 dias ou menos (não vale para as que renovam sozinhas) | suporte |
+| `annual_renewal_notice` | 12ª cobrança do anual no cartão: avisa a data da renovação | suporte |
+| `annual_renewal_off` | Renovação do anual desligada: diz quantas cobranças faltam | suporte |
 | `subscription_expired` | O acesso terminou e não há outro em vigor | suporte |
 | `access_granted` | A administração liberou o Premium | suporte |
 

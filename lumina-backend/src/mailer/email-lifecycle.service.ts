@@ -144,9 +144,8 @@ export class EmailLifecycleService implements OnModuleInit, OnModuleDestroy {
           ...ends(now, new Date(now.getTime() + EXPIRING_DAYS * DAY_MS)),
           // A mensal do Asaas e a assinatura do Mercado Pago renovam sozinhas.
           NOT: {
-            billingCycle: BillingCycle.MONTHLY,
             status: { not: SubscriptionStatus.CANCELED },
-            OR: [{ source: SubscriptionSource.ASAAS }, { source: SubscriptionSource.MERCADO_PAGO, providerSubscriptionId: { not: null } }],
+            OR: [{ source: SubscriptionSource.ASAAS, billingCycle: BillingCycle.MONTHLY }, { source: SubscriptionSource.MERCADO_PAGO, providerSubscriptionId: { not: null } }],
           },
         },
         select,

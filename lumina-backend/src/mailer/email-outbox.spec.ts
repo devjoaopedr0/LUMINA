@@ -242,6 +242,16 @@ describe('conteúdo com dados reais', () => {
       expect(await run('payment_confirmed', null)).toBeNull();
     });
 
+    it('anual no cartão: avisa a renovação, conta o que falta e não diz que está acabando', async () => {
+      const yearly = (details: object, over: object = {}) => ({ status: 'ACTIVE', source: 'MERCADO_PAGO', billingType: 'CARD', billingCycle: 'YEARLY', priceCents: 35880, providerSubscriptionId: 'r', currentPeriodEnd: future, note: JSON.stringify(details), ...over });
+      expect((await run('annual_renewal_notice', yearly({ paidCount: 12, nextChargeAt: future.toISOString() })))?.paragraphs.join(' ').replace(/\s/g, ' ')).toContain('12 cobranças mensais de R$ 29,90');
+      expect(await run('annual_renewal_notice', yearly({ paidCount: 12, endAfter: 12 }))).toBeNull();
+      expect((await run('annual_renewal_off', yearly({ paidCount: 4, endAfter: 12 })))?.paragraphs.join(' ')).toContain('faltam 8 cobranças');
+      expect((await run('subscription_renewed', yearly({ paidCount: 4 })))?.title).toBe('Cobrança do mês confirmada');
+      expect((await run('subscription_renewed', yearly({ paidCount: 13 })))?.title).toBe('Assinatura renovada');
+      expect(await run('subscription_expiring', yearly({ paidCount: 4 }))).toBeNull();
+    });
+
     it('aviso de fim: não para a mensal que renova sozinha, e só se o acesso acabou mesmo', async () => {
       expect(await run('subscription_expiring', { status: 'ACTIVE', currentPeriodEnd: future })).toBeNull();
       expect(await run('subscription_expiring', { status: 'ACTIVE', billingCycle: 'YEARLY', currentPeriodEnd: future })).not.toBeNull();

@@ -16,7 +16,7 @@ export function Offer() {
             <div className="relative grid gap-10 md:grid-cols-[1.25fr_1fr] md:items-center md:gap-24">
               <div className="md:pr-6">
                 <h2 className="text-4xl leading-[1.04] font-medium text-ink lg:text-[3.4rem]">Tudo o que você precisa, em um só plano.</h2>
-                <p className="mt-4 max-w-md text-lg leading-relaxed text-ink/80">Premium para alunos: no plano anual, em até 12x no cartão, ou no mensal, que você cancela quando quiser.</p>
+                <p className="mt-4 max-w-md text-lg leading-relaxed text-ink/80">Premium para alunos: no plano anual, em 12 cobranças mensais no cartão, ou no mensal, que você cancela quando quiser.</p>
                 <a href={`${APP_URL}/signup`} className={buttonVariants({ variant: "secondary", size: "lg", className: "mt-7 bg-ink" })}>
                   Criar minha conta
                   <ArrowRight className="h-5 w-5" />
