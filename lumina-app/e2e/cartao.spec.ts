@@ -89,10 +89,60 @@ test('anual: mostra as 12 cobranças, exige o aceite e envia só o código do ca
 
   await fillCard(page);
   await pay.click();
+  await expect(page.getByRole('heading', { name: 'Cartão cadastrado' })).toBeVisible();
   await expect(page.getByText(/Plano anual contratado. O Premium é liberado assim que/)).toBeVisible();
   expect(api.calls.filter((c) => c.path === '/billing/checkout').map((c) => c.body)).toEqual([{ cycle: 'YEARLY', cardToken: 'token-de-uso-unico', cardBrand: 'visa', cardLast4: '4242', deviceId: 'aparelho-1' }]);
+  billing = yearly;
+  await expect(page.getByRole('heading', { name: 'Pagamento confirmado' })).toBeVisible({ timeout: 12_000 });
+  await page.getByRole('link', { name: 'Ver meu plano' }).click();
+  await expect(page.getByText('4 de 12')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continuar para o pagamento' })).toHaveCount(0);
 });
+
+test('pedido antigo por link não esconde o cartão: o mensal abre a mesma tela do anual', async ({ page, api }) => {
+  await fakeSdk(page);
+  await api.signIn();
+  const old = { ...yearly, status: 'PENDING', billingType: 'LINK', billingCycle: 'MONTHLY', installmentCount: null, priceCents: 3699, invoiceUrl: 'https://mpago.la/teste', currentPeriodEnd: null, recurring: false, autopay: null, link: { claimedAt: null, rejectedAt: null, refundRequestedAt: null } };
+  api.on('GET', '/billing/me', { ...me, billing: old });
+  await page.goto('/app/plano');
+  await expect(page.getByRole('link', { name: /Ir para o pagamento/ })).toBeHidden();
+  await page.getByText(/Já pagou o plano mensal pelo link antigo/).click();
+  await expect(page.getByRole('button', { name: 'Já paguei, enviar para conferência' })).toBeVisible();
+  await page.getByText('Renova todo mês; cancele quando quiser').click();
+  await page.getByRole('button', { name: 'Continuar para o pagamento' }).click();
+  await expect(page).toHaveURL(/\/app\/assinar\?plano=mensal$/);
+  for (const name of [/Cartão de crédito/, /^Pix/, /Conta do Mercado Pago/]) await expect(page.getByRole('radio', { name })).toBeVisible();
+  await expect(page.getByPlaceholder('CVV')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Pagar R\$\s36,99 e assinar/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Feedback|LuminIA/ })).toHaveCount(0);
+});
+
+for (const plan of [{ path: 'anual', cycle: 'YEARLY', price: /R\$\s358,80/, cents: 35880 }, { path: 'mensal', cycle: 'MONTHLY', price: /R\$\s36,99/, cents: 3699 }]) {
+  test(`Pix no ${plan.path}: mostra o QR, copia o código e avança quando é pago`, async ({ page, api, context }) => {
+    await fakeSdk(page);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await api.signIn();
+    let billing: object | null = null;
+    const order = { ...yearly, id: 'pix-1', status: 'PENDING', billingType: 'PIX', billingCycle: plan.cycle, installmentCount: null, priceCents: plan.cents, currentPeriodEnd: null, recurring: false, autopay: null, pix: { code: '00020126-codigo-pix-de-teste', qr: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', expiresAt: '2099-01-01T15:00:00.000Z' } };
+    api.on('GET', '/billing/me', () => ({ ...me, billing }));
+    api.on('POST', '/billing/checkout', () => { billing = order; return { subscription: order }; });
+    await page.goto(`/app/assinar?plano=${plan.path}`);
+    await page.getByRole('radio', { name: /^Pix/ }).check();
+    await expect(page.getByText(/não renova sozinho/)).toBeVisible();
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Gerar código Pix' }).click();
+    await expect(page.getByRole('img', { name: 'QR Code do Pix' })).toBeVisible();
+    await expect(page.getByText(plan.price)).toBeVisible();
+    await page.getByRole('button', { name: 'Copiar código' }).click();
+    await expect(page.getByRole('button', { name: 'Código copiado' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('00020126-codigo-pix-de-teste');
+    expect(api.calls.filter((c) => c.path === '/billing/checkout').map((c) => c.body)).toEqual([{ cycle: plan.cycle, billingType: 'PIX' }]);
+    await page.getByRole('button', { name: 'Escolher outra forma de pagamento' }).click();
+    await expect(page.getByRole('heading', { name: 'Finalizar pagamento' })).toBeVisible();
+    billing = { ...order, status: 'ACTIVE', pix: null, currentPeriodEnd: '2099-01-30T15:00:00.000Z' };
+    await expect(page.getByRole('heading', { name: 'Pagamento confirmado' })).toBeVisible({ timeout: 12_000 });
+  });
+}
 
 test('mensal: cartão recusado explica; a conta do Mercado Pago é a segunda opção', async ({ page, api }) => {
   await fakeSdk(page);

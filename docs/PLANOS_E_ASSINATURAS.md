@@ -121,7 +121,7 @@ Não usa token nem webhook. Sem link, o plano sai pela API, como na próxima se�
 Decidido em 31/12/2026: o aluno digita o cartão na Lumina uma vez e a cobrança se repete sozinha, no mensal e no anual. Liga com `MERCADO_PAGO_PUBLIC_KEY` (Public Key da mesma aplicação do Access Token, não é segredo). Sem ela, valem as seções abaixo. Não há migration: a marca fica em `billing_type = 'CARD'` e os detalhes, em `note` (JSON).
 
 - **Dados do cartão:** os campos são quadros do Mercado Pago (MercadoPago.js, *secure fields*). O navegador recebe um código de uso único e só ele vai para a nossa API. Guardamos a bandeira e os quatro últimos números.
-- **Mensal:** uma cobrança por mês até cancelar. Cancelar encerra a assinatura no Mercado Pago; o que foi pago vale até o fim. A conta do Mercado Pago continua como segunda opção na tela.
+- **Mensal:** uma cobrança por mês até cancelar. Cancelar encerra a assinatura no Mercado Pago; o que foi pago vale até o fim.
 - **Anual:** compromisso de **12 cobranças mensais** (R$ 358,80 = 12 x R$ 29,90). Cada uma libera um mês. "Cancelar" só desliga a renovação: as cobranças seguem até a 12ª e aí a API encerra a assinatura no Mercado Pago, cerca de um mês antes da cobrança seguinte. Se o encerramento falhar, `endDue` fica gravado e a rotina de renovações tenta de novo.
 - **Renovação do anual:** depois da 12ª cobrança sai o e-mail `annual_renewal_notice`; sem desligar, começa outro ano de 12 cobranças.
 - **Quando o Premium é liberado:** só depois da primeira cobrança aprovada, que o Mercado Pago faz algum tempo depois do cadastro do cartão.
@@ -129,7 +129,20 @@ Decidido em 31/12/2026: o aluno digita o cartão na Lumina uma vez e a cobrança
 - **Reembolso:** nos 7 primeiros dias depois do primeiro pagamento, `POST /billing/cancel` com `{ "refund": true }` devolve o valor, encerra a assinatura e corta o acesso.
 - **Sem resposta do Mercado Pago ao assinar:** o pedido fica em aberto e não deixa assinar de novo, para não cobrar duas vezes. A busca pela referência, a rotina ou o aviso ligam a assinatura ao pedido; se nada aparecer em 30 minutos, ele é desfeito.
 - **Excluir a conta** com o anual em andamento exige falar com o apoio.
+- **Pedido antigo por link fixo:** com o pagamento no app ligado, os links fixos não são mais oferecidos. Um pedido antigo sem aviso de pagamento fica recolhido em "Já pagou pelo link antigo?" e é trocado quando o aluno faz a compra nova.
 - **Fora desta entrega:** Pix Automático e débito (a documentação de Assinaturas não oferece no Brasil) e Google Pay (sem menção).
+
+### Tela de pagamento e formas de pagamento
+
+Endereço: `/app/assinar?plano=mensal|anual`, sem menu nem botões flutuantes. No cadastro, a mesma tela aparece dentro da etapa do plano. Os dois planos oferecem as mesmas opções:
+
+| Opção | Mensal | Anual |
+| --- | --- | --- |
+| Cartão de crédito | renova todo mês | 12 cobranças mensais |
+| Pix (QR na tela) | 1 mês, sem renovação | 12 meses à vista, sem renovação |
+| Conta do Mercado Pago | assinatura, na página deles | pagamento único na página deles, à vista ou parcelado |
+
+**Pix** (`pix-payment.ts`): `POST /billing/checkout` com `{ "billingType": "PIX" }` cria um pagamento em `/v1/payments` e devolve o código e o QR, que valem 24 horas. O Premium é liberado pela mesma conferência dos outros pagamentos (aviso ou consulta da tela). Enquanto está em aberto, `billing_type = 'PIX'` e o código fica em `note`; depois de pago, ele é apagado. Trocar de forma de pagamento ou cancelar encerra o código antigo. **A conta do Mercado Pago precisa ter uma chave Pix cadastrada**; sem ela, o app avisa e pede outra forma. Só o e-mail da conta do aluno vai para o Mercado Pago.
 
 O CSP do site está em modo de aviso; antes de passar a bloquear, liberar os endereços do Mercado Pago em `worker/security-headers.mjs`.
 

@@ -55,6 +55,11 @@ function setup(sub: any = null, charges: any[] = [], accessUntil: Date | null = 
     findCharges: vi.fn(async () => mp.charges),
     getPayment: vi.fn(async (id: string) => ({ id, status: 'approved' })),
     refundPayment: vi.fn(async () => ({})),
+    createPayment: vi.fn(async (_input: any, _key: string): Promise<any> => ({ id: 555, status: 'pending', point_of_interaction: { transaction_data: { qr_code: '000201-pix', qr_code_base64: 'QR==' } } })),
+    cancelPayment: vi.fn(async (_id: string) => ({})),
+    findPayments: vi.fn(async (): Promise<any[]> => []),
+    createPreference: vi.fn(async () => ({ id: 'pref-1', init_point: 'https://mp.test/pagar' })),
+    expirePreference: vi.fn(async () => ({})),
   };
   const enqueue = vi.fn(async (_input: any) => true);
   const entitlements = { resolve: vi.fn(async () => ({ tier: PlanTier.FREE, accessUntil, isStudent: true })) } as any;
@@ -149,6 +154,64 @@ describe('assinar com o cartão no app', () => {
     await expect(billing.checkout(student, { cycle: 'MONTHLY', ...CARD }, NOW)).rejects.toThrow('em andamento');
     expect(client.createPreapproval).not.toHaveBeenCalled();
     expect(db.sub).toBeNull();
+  });
+});
+
+describe('Pix dentro do app', () => {
+  const approved = { id: 555, status: 'approved', external_reference: SUB, transaction_amount: 358.8, currency_id: 'BRL', date_approved: NOW.toISOString(), payment_type_id: 'bank_transfer' };
+
+  it.each([['YEARLY', 358.8, '12 meses'], ['MONTHLY', 36.99, '1 mês']] as const)('%s: gera um código com o valor inteiro, sem link fixo nem assinatura', async (cycle, amount, period) => {
+    const { billing, client } = setup();
+    const { subscription } = await billing.checkout(student, { cycle, billingType: 'PIX' }, NOW);
+    expect(client.createPayment).toHaveBeenCalledWith(
+      { transaction_amount: amount, description: `Lumina Premium: ${period}`, payment_method_id: 'pix', external_reference: SUB, date_of_expiration: at(1).toISOString().replace('Z', '+00:00'), payer: { email: 'aluna@exemplo.com' } },
+      SUB,
+    );
+    expect(client.createPreapproval).not.toHaveBeenCalled();
+    expect(subscription).toMatchObject({ status: 'PENDING', billingType: 'PIX', invoiceUrl: null, link: null, recurring: false, pix: { code: '000201-pix', qr: 'QR==', expiresAt: at(1).toISOString() } });
+  });
+
+  it('pago: libera o ano na consulta e apaga o código', async () => {
+    const { billing, client, service, db } = setup();
+    await billing.checkout(student, { cycle: 'YEARLY', billingType: 'PIX' }, NOW);
+    client.findPayments.mockResolvedValue([approved]);
+    await service.reconcile(db.sub, NOW, true);
+    expect(db.sub).toMatchObject({ status: 'ACTIVE', providerPaymentId: '555', billingType: 'bank_transfer', note: null });
+    expect(db.sub.currentPeriodEnd.toISOString()).toBe('2027-12-31T15:00:00.000Z');
+    expect(client.cancelPayment).not.toHaveBeenCalled();
+  });
+
+  it('pedir de novo devolve o mesmo código; vencido ou outro plano gera outro e encerra o antigo', async () => {
+    const { billing, client } = setup();
+    await billing.checkout(student, { cycle: 'YEARLY', billingType: 'PIX' }, NOW);
+    await billing.checkout(student, { cycle: 'YEARLY', billingType: 'PIX' }, NOW);
+    expect(client.createPayment).toHaveBeenCalledTimes(1);
+    await billing.checkout(student, { cycle: 'YEARLY', billingType: 'PIX' }, at(2));
+    expect(client.createPayment).toHaveBeenCalledTimes(2);
+    expect(client.cancelPayment).toHaveBeenCalledWith('555');
+    await billing.checkout(student, { cycle: 'MONTHLY', ...CARD }, at(2));
+    expect(client.cancelPayment).toHaveBeenCalledTimes(2);
+    expect(client.createPreapproval).toHaveBeenCalledTimes(1);
+  });
+
+  it('conta sem Pix: explica e não deixa pedido aberto', async () => {
+    const { billing, client, db } = setup();
+    client.createPayment.mockRejectedValue(new MercadoPagoError('x', 400, 'Collector user without key enabled for QR render'));
+    await expect(billing.checkout(student, { cycle: 'YEARLY', billingType: 'PIX' }, NOW)).rejects.toThrow('O Pix não está disponível agora');
+    expect(db.sub).toBeNull();
+  });
+
+  it('pedido antigo por link fixo dá lugar ao pagamento novo; o que está em conferência, não', async () => {
+    const link = (note: string | null) => row({ status: 'PENDING', billingType: 'LINK', billingCycle: 'MONTHLY', priceCents: 3699, providerSubscriptionId: null, providerPaymentId: null, currentPeriodEnd: null, invoiceUrl: 'https://mpago.la/mensal', note });
+    const { billing, db } = setup(link(null));
+    await billing.checkout(student, { cycle: 'MONTHLY', ...CARD }, NOW);
+    expect(db.sub).toMatchObject({ billingType: 'CARD', billingCycle: 'MONTHLY' });
+    await expect(setup(link(JSON.stringify({ claimedAt: NOW.toISOString() }))).billing.checkout(student, { cycle: 'MONTHLY', billingType: 'PIX' }, NOW)).rejects.toThrow('em conferência');
+  });
+
+  it('anual pela página do Mercado Pago é do aluno, não o link fixo', async () => {
+    const { billing } = setup();
+    expect((await billing.checkout(student, { cycle: 'YEARLY' }, NOW)).subscription).toMatchObject({ invoiceUrl: 'https://mp.test/pagar', link: null });
   });
 });
 

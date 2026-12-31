@@ -28,6 +28,7 @@ import { FoundersService } from './founders.service';
 import { dayPeriod, TIER_LABELS } from './plan-limits';
 import { isMercadoPagoRecurring } from './mercado-pago-recurring';
 import { CardInput, MercadoPagoService } from './mercado-pago.service';
+import { isPixCharge, pixDetails, reusablePix } from './pix-payment';
 import { isAwaitingReview, isLinkCharge, linkProgress, paymentLinkFromEnv, PaymentLinksService } from './payment-links.service';
 import { PlanUsageService } from './plan-usage.service';
 
@@ -132,6 +133,8 @@ export interface SubscriptionView {
     renewalOff: boolean;
     refundUntil: string | null;
   } | null;
+  /** Só no Pix em aberto: código, imagem do QR e validade. */
+  pix: { code: string; qr: string | null; expiresAt: string } | null;
   /** Só na cobrança por link fixo, que uma pessoa confere. */
   link: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
 }
@@ -140,6 +143,11 @@ function linkView(sub: Subscription): SubscriptionView['link'] {
   if (!isLinkCharge(sub)) return null;
   const { claimedAt = null, rejectedAt = null, refundRequestedAt = null } = linkProgress(sub);
   return { claimedAt, rejectedAt, refundRequestedAt };
+}
+
+function pixView(sub: Subscription): SubscriptionView['pix'] {
+  const pix = sub.status === SubscriptionStatus.PENDING ? pixDetails(sub) : null;
+  return pix && { code: pix.code, qr: pix.qr, expiresAt: pix.expiresAt };
 }
 
 function autopayView(sub: Subscription, now: Date): SubscriptionView['autopay'] {
@@ -179,6 +187,7 @@ function view(sub: Subscription, now: Date = new Date()): SubscriptionView {
     founderNumber: sub.founderNumber,
     recurring: isRecurring(sub),
     autopay: autopayView(sub, now),
+    pix: pixView(sub),
     link: linkView(sub),
   };
 }
@@ -368,8 +377,10 @@ export class BillingService {
     const priceCents = cycle === BillingCycle.YEARLY ? yearlyPriceCents() : monthlyPriceCents();
     // Um link fixo não diz de quem é a assinatura, então não dá para cancelar por
     // aqui: com a API configurada, o mensal nunca usa o link.
-    const recurring = cycle === BillingCycle.MONTHLY && !!this.mercadoPago?.configured();
-    const link = this.links && !recurring && !card ? paymentLinkFromEnv(cycle) : null;
+    const pix = !card && dto.billingType === 'PIX' && !!this.mercadoPago?.configured();
+    const recurring = !pix && cycle === BillingCycle.MONTHLY && !!this.mercadoPago?.configured();
+    // Com o pagamento dentro do app, nada mais depende de conferência manual.
+    const link = this.links && !recurring && !card && !pix && !this.cardKey() ? paymentLinkFromEnv(cycle) : null;
     if ((!link && !this.mercadoPago?.configured()) || priceCents === null) {
       throw new ServiceUnavailableException('Este plano ainda não está disponível. Tente novamente em breve.');
     }
@@ -390,8 +401,9 @@ export class BillingService {
       if (isMercadoPagoRecurring(open) && !open.invoiceUrl) {
         throw new ConflictException('Seu cartão já foi cadastrado e a primeira cobrança está em andamento. Espere a confirmação ou cancele antes de escolher outro plano.');
       }
+      if (pix && reusablePix(open, cycle, priceCents, now)) return { subscription: view(open, now) };
       // A assinatura mensal é refeita: o e-mail de quem paga pode ter mudado.
-      const sameWay = !recurring && !card && !isMercadoPagoRecurring(open) && (link ? open.invoiceUrl === link : !isLinkCharge(open));
+      const sameWay = !recurring && !card && !pix && !isMercadoPagoRecurring(open) && (link ? open.invoiceUrl === link : !isLinkCharge(open));
       if (open.source === SubscriptionSource.MERCADO_PAGO && open.billingCycle === cycle && open.priceCents === priceCents && open.invoiceUrl && sameWay) {
         return { subscription: view(open) };
       }
@@ -399,6 +411,7 @@ export class BillingService {
     }
     if (link && this.links) return { subscription: view(await this.links.start(user.id, cycle, priceCents, link)) };
     if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
+    if (pix) return { subscription: view(await this.mercadoPago.startPix(user.id, cycle, priceCents, user.email, now), now) };
     if (recurring || card) {
       const { accessUntil } = await this.entitlements.resolve(user.id, now);
       const startAt = accessUntil && accessUntil.getTime() - now.getTime() > 3_600_000 ? accessUntil : null;
@@ -621,7 +634,7 @@ export class BillingService {
     });
     return {
       founderCampaign: await this.founders.campaign(),
-      subscriptions: rows.map((row) => ({ ...view(row), email: row.user?.email ?? null, institution: row.institution?.name ?? null, note: row.note })),
+      subscriptions: rows.map((row) => ({ ...view(row), email: row.user?.email ?? null, institution: row.institution?.name ?? null, note: isPixCharge(row) ? null : row.note })),
     };
   }
 

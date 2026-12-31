@@ -15,7 +15,7 @@ import { BILLING_TYPE_LABEL, CYCLE_LABEL, formatDate, formatPrice, installmentTe
  * de pagamento e as parcelas lá, e devolve o aluno para a Lumina no fim. No
  * mensal que renova, o e-mail precisa ser o da conta do Mercado Pago.
  */
-export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe; onCreated: (subscription: SubscriptionView) => void | Promise<void>; stacked?: boolean }) {
+export function CheckoutForm({ me, onCreated, onContinue, stacked = false }: { me: BillingMe; onCreated: (subscription: SubscriptionView) => void | Promise<void>; /** Abre a tela de pagamento; sem isto, ela aparece aqui mesmo (cadastro). */ onContinue?: (cycle: BillingCycle) => void; stacked?: boolean }) {
   const { user } = useAuth();
   const [payerEmail, setPayerEmail] = useState(user?.email ?? '');
   const [cpfCnpj, setCpfCnpj] = useState('');
@@ -46,7 +46,7 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
 
   async function subscribe(event: FormEvent) {
     event.preventDefault();
-    if (inApp) return setPaying(true);
+    if (inApp) return onContinue && selectedCycle ? onContinue(selectedCycle) : setPaying(true);
     setSubmitting(true);
     setError('');
     try {

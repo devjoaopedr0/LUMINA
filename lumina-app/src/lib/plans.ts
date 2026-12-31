@@ -50,12 +50,35 @@ export interface SubscriptionView {
     renewalOff: boolean;
     refundUntil: string | null;
   } | null;
+  /** Só no Pix em aberto. */
+  pix?: { code: string; qr: string | null; expiresAt: string } | null;
   /** Só no pagamento por link fixo, conferido pela equipe. */
   link?: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
 }
 
 /** O aluno avisou que pagou pelo link e a equipe ainda não conferiu. */
 export const linkInReview = (billing: SubscriptionView): boolean => billing.status === 'PENDING' && !!billing.link?.claimedAt && !billing.link.rejectedAt;
+
+/** Pix gerado e ainda dentro da validade. */
+export const pixOpen = (billing: SubscriptionView, now: Date = new Date()): boolean => billing.status === 'PENDING' && !!billing.pix && new Date(billing.pix.expiresAt) > now;
+
+/** Pedido que não deve atrapalhar uma compra nova: link antigo sem aviso de pagamento ou Pix vencido. */
+export const isStaleOrder = (me: BillingMe, now: Date = new Date()): boolean => {
+  const billing = me.billing;
+  if (!me.checkout.card || billing?.status !== 'PENDING') return false;
+  if (billing.link) return !linkInReview(billing) && !billing.link.rejectedAt;
+  return billing.billingType === 'PIX' && !pixOpen(billing, now);
+};
+
+/** O aluno pode escolher um plano agora. */
+export function canCheckout(me: BillingMe): boolean {
+  const billing = me.billing;
+  if (!me.isStudent || !me.checkout.available) return false;
+  if (!billing || billing.status === 'CANCELED') return true;
+  if (billing.status !== 'PENDING') return !!me.renewal?.canRenew;
+  // Cartão já cadastrado ou pagamento em conferência: esperar, para não pagar duas vezes.
+  return !linkInReview(billing) && !(billing.autopay && !billing.invoiceUrl);
+}
 
 export interface FounderCampaign {
   open: boolean;

@@ -20,6 +20,9 @@ export interface MercadoPagoPayment {
   date_approved?: string | null;
   installments?: number | null;
   payment_type_id?: string | null;
+  date_of_expiration?: string | null;
+  /** Só no Pix. */
+  point_of_interaction?: { transaction_data?: { qr_code?: string | null; qr_code_base64?: string | null } | null } | null;
 }
 
 export interface MercadoPagoPreference {
@@ -138,6 +141,16 @@ export class MercadoPagoClient {
       if (!results.length || charges.length >= (paging?.total ?? 0)) break;
     }
     return charges;
+  }
+
+  /** Cobrança direta; aqui só é usada no Pix. */
+  createPayment(input: object, idempotencyKey: string): Promise<MercadoPagoPayment> {
+    return this.request('POST', '/v1/payments', input, { 'X-Idempotency-Key': idempotencyKey }, 20_000);
+  }
+
+  /** Só funciona enquanto ninguém pagou. */
+  cancelPayment(paymentId: string): Promise<unknown> {
+    return this.request('PUT', `/v1/payments/${encodeURIComponent(paymentId)}`, { status: 'cancelled' });
   }
 
   getPayment(paymentId: string): Promise<MercadoPagoPayment> {

@@ -7,6 +7,7 @@ import { CARD_BILLING_TYPE, CardDetails, cardDetails, endOfYearCharge, isCardSub
 import { addMonths } from './founder-policy';
 import { MercadoPagoClient, MercadoPagoError, MercadoPagoPayment, mercadoPagoTokenFromEnv } from './mercado-pago.client';
 import { MercadoPagoNotification, MercadoPagoSignedRequest, mercadoPagoSignatureMatches, notifiedPaymentId, notifiedRecurring, paymentMismatch } from './mercado-pago-events';
+import { isPixCharge, PIX_BILLING_TYPE, PIX_VALID_MS, PixDetails, pixDetails } from './pix-payment';
 import { isMercadoPagoRecurring, MercadoPagoPreapproval, recurringNeedsSync, recurringState } from './mercado-pago-recurring';
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -90,6 +91,40 @@ export class MercadoPagoService {
       saved = await this.prisma.subscription.update({ where: { id: local.id }, data: { providerPreferenceId: preference.id, invoiceUrl: preference.init_point } });
     } catch (error) {
       await this.prisma.subscription.delete({ where: { id: local.id } }).catch(() => undefined);
+      throw error;
+    }
+    await this.emails?.enqueue({ kind: 'subscription_started', userId, dedupeKey: `started:${local.id}`, refs: { subscriptionId: local.id } });
+    return saved;
+  }
+
+  /** Pix com o QR na nossa tela. Pagamento único: quem libera é a mesma conferência dos outros pagamentos. */
+  async startPix(userId: string, cycle: BillingCycle, priceCents: number, payerEmail: string, now: Date): Promise<Subscription> {
+    const client = this.required();
+    const local = await this.prisma.subscription.create({
+      data: { userId, tier: PlanTier.PREMIUM, status: SubscriptionStatus.PENDING, source: SubscriptionSource.MERCADO_PAGO, billingType: PIX_BILLING_TYPE, billingCycle: cycle, priceCents },
+    });
+    let saved: Subscription;
+    try {
+      const expiresAt = new Date(now.getTime() + PIX_VALID_MS).toISOString();
+      const payment = await client.createPayment(
+        {
+          transaction_amount: priceCents / 100,
+          description: `Lumina Premium: ${cycle === BillingCycle.YEARLY ? '12 meses' : '1 mês'}`,
+          payment_method_id: 'pix',
+          external_reference: local.id,
+          date_of_expiration: expiresAt.replace('Z', '+00:00'),
+          payer: { email: payerEmail },
+        },
+        local.id,
+      );
+      const data = payment.point_of_interaction?.transaction_data;
+      if (!payment.id || !data?.qr_code) throw new MercadoPagoError('O Mercado Pago não devolveu o código Pix. Tente de novo ou use outra forma de pagamento.');
+      const details: PixDetails = { paymentId: String(payment.id), code: data.qr_code, qr: data.qr_code_base64 ?? null, expiresAt };
+      saved = await this.prisma.subscription.update({ where: { id: local.id }, data: { note: JSON.stringify(details) } });
+    } catch (error) {
+      // Ninguém viu o código: sem ele não há como pagar, então o pedido pode sumir.
+      await this.prisma.subscription.delete({ where: { id: local.id } }).catch(() => undefined);
+      if (error instanceof MercadoPagoError && !error.uncertain) throw new ServiceUnavailableException('O Pix não está disponível agora. Use outra forma de pagamento.');
       throw error;
     }
     await this.emails?.enqueue({ kind: 'subscription_started', userId, dedupeKey: `started:${local.id}`, refs: { subscriptionId: local.id } });
@@ -368,10 +403,12 @@ export class MercadoPagoService {
   async discard(sub: Subscription, now: Date): Promise<Subscription> {
     if (isMercadoPagoRecurring(sub)) return this.cancelRecurring(sub, now);
     await this.closeLink(sub, now);
-    return this.prisma.subscription.update({ where: { id: sub.id }, data: { status: SubscriptionStatus.CANCELED, canceledAt: now, invoiceUrl: null } });
+    return this.prisma.subscription.update({ where: { id: sub.id }, data: { status: SubscriptionStatus.CANCELED, canceledAt: now, invoiceUrl: null, ...(isPixCharge(sub) ? { note: null } : {}) } });
   }
 
   private async closeLink(sub: Subscription, now: Date) {
+    const pix = pixDetails(sub);
+    if (pix) await this.client()?.cancelPayment(pix.paymentId).catch((error) => this.logger.warn(`Pix ${sub.id} não foi encerrado: ${error instanceof Error ? error.message : error}`));
     if (!sub.providerPreferenceId) return;
     try {
       await this.client()?.expirePreference(sub.providerPreferenceId, now);
@@ -528,13 +565,14 @@ export class MercadoPagoService {
         invoiceUrl: null,
         billingType: payment.payment_type_id?.slice(0, 20) ?? null,
         installmentCount: yearly ? (payment.installments ?? null) : null,
+        ...(isPixCharge(sub) ? { note: null } : {}),
       },
     });
     if (!count) return null;
     const earlier = await this.prisma.subscription.count({ where: { userId, id: { not: sub.id }, providerPaymentId: { not: null } } });
     await this.emails?.enqueue({ kind: earlier ? 'subscription_renewed' : 'payment_confirmed', userId, dedupeKey: `payment:${refs.paymentId}`, refs });
-    // Evita que o mesmo link seja pago outra vez.
-    await this.closeLink(sub, now);
+    // Evita que o mesmo link seja pago outra vez. O Pix só pode ser pago uma vez.
+    if (!isPixCharge(sub)) await this.closeLink(sub, now);
     return null;
   }
 }
