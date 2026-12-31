@@ -5,7 +5,7 @@ const FAQ_ITEMS = [
   {
     question: "A Lumina é gratuita?",
     answer:
-      "Para alunos, a Lumina é por assinatura: o Premium inclui cronograma, banco de questões, simulados ilimitados, 8 correções de redação por mês, 100 mensagens por dia para a LuminIA e flashcards gerados por IA, no plano anual em até 12x no cartão ou no mensal. Para escolas e cursinhos, o plano é sob consulta.",
+      "Para alunos, a Lumina é por assinatura: o Premium inclui cronograma, banco de questões, simulados ilimitados, 8 correções de redação por mês, 100 mensagens por dia para a LuminIA e flashcards gerados por IA, no plano anual, em 12 cobranças mensais no cartão, ou no mensal. Para escolas e cursinhos, o plano é sob consulta.",
   },
   {
     question: "Como funciona o scanner inteligente?",
@@ -30,7 +30,7 @@ const FAQ_ITEMS = [
   {
     question: "Posso cancelar quando quiser?",
     answer:
-      "Pode. O mensal você cancela em \"Meu plano\" quando quiser, sem multa, e o que já foi pago vale até o fim do período. O anual não renova sozinho e tem reembolso integral se você cancelar nos 7 primeiros dias.",
+      "Pode. O mensal você cancela em \"Meu plano\" quando quiser, sem multa, e o que já foi pago vale até o fim do período. O anual é um compromisso de 12 cobranças mensais: se você cancelar no meio, elas continuam até a última e o plano só não renova. Nos dois, há reembolso integral nos 7 primeiros dias.",
   },
 ];
 

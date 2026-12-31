@@ -1,9 +1,9 @@
 /**
- * Cliente mínimo do Mercado Pago (Checkout Pro):
+ * Cliente mínimo do Mercado Pago (Checkout Pro e Assinaturas):
  * https://www.mercadopago.com.br/developers/pt/reference
  *
- * A Lumina cria um link de pagamento por aluno (preferência) e nunca recebe
- * dados de cartão nem CPF. O ambiente (teste ou produção) é o da credencial.
+ * A Lumina nunca recebe o número do cartão nem o CPF: ou o aluno paga na página
+ * deles, ou o navegador troca o cartão por um código de uso único. O ambiente (teste ou produção) é o da credencial.
  */
 import { HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { MercadoPagoCharge, MercadoPagoPreapproval } from './mercado-pago-recurring';
@@ -28,8 +28,18 @@ export interface MercadoPagoPreference {
 }
 
 export class MercadoPagoError extends HttpException {
-  constructor(message: string, readonly upstreamStatus?: number) {
+  constructor(message: string, readonly upstreamStatus?: number, readonly upstreamMessage = '') {
     super(message, HttpStatus.BAD_GATEWAY);
+  }
+
+  /** Sem resposta ou com erro deles, a operação pode ter sido feita mesmo assim. */
+  get uncertain(): boolean {
+    return this.upstreamStatus === undefined || this.upstreamStatus >= 500;
+  }
+
+  /** O cartão (ou o código dele) foi recusado; nada foi criado. */
+  get cardRefused(): boolean {
+    return !this.uncertain && /card|cvv|cc_|token|payment.?method/i.test(this.upstreamMessage);
   }
 }
 
@@ -72,7 +82,7 @@ export class MercadoPagoClient {
       const message = (data as { message?: string })?.message;
       this.logger.warn(`Mercado Pago ${method} ${route} → ${response.status}: ${String(message ?? '').slice(0, 200)}`);
       // A mensagem da API é técnica e em inglês: fica só no log.
-      throw new MercadoPagoError('O Mercado Pago não aceitou a operação. Tente de novo em instantes.', response.status);
+      throw new MercadoPagoError('O Mercado Pago não aceitou a operação. Tente de novo em instantes.', response.status, String(message ?? '').slice(0, 200));
     }
     return data as T;
   }
@@ -89,9 +99,20 @@ export class MercadoPagoClient {
     });
   }
 
-  /** Assinatura mensal: o aluno cadastra o cartão na página do Mercado Pago. */
-  createPreapproval(input: object): Promise<MercadoPagoPreapproval> {
-    return this.request('POST', '/preapproval', input, {}, 20_000);
+  /** Assinatura: com `card_token_id` já nasce autorizada; sem ele, o cartão é cadastrado na página deles. */
+  createPreapproval(input: object, headers: Record<string, string> = {}): Promise<MercadoPagoPreapproval> {
+    return this.request('POST', '/preapproval', input, headers, 20_000);
+  }
+
+  updatePreapproval(id: string, input: object, headers: Record<string, string> = {}): Promise<MercadoPagoPreapproval> {
+    return this.request('PUT', `/preapproval/${encodeURIComponent(id)}`, input, headers, 20_000);
+  }
+
+  /** Assinatura criada com uma referência nossa. O filtro é refeito aqui: não dá para confiar só no deles. */
+  async findPreapproval(externalReference: string): Promise<MercadoPagoPreapproval | null> {
+    const query = new URLSearchParams({ external_reference: externalReference, sort: 'date_created:desc', limit: '50' });
+    const { results = [] } = await this.request<{ results?: MercadoPagoPreapproval[] }>('GET', `/preapproval/search?${query}`);
+    return results.find((one) => one.external_reference === externalReference) ?? null;
   }
 
   getPreapproval(id: string): Promise<MercadoPagoPreapproval> {

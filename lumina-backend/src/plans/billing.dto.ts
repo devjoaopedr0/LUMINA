@@ -1,10 +1,49 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 export const CHECKOUT_BILLING_TYPES = ['PIX', 'BOLETO', 'CREDIT_CARD', 'UNDEFINED'] as const;
 export type CheckoutBillingType = (typeof CHECKOUT_BILLING_TYPES)[number];
 
-export class CheckoutDto {
+/** O que o navegador recebe do Mercado Pago no lugar do cartão. O número e o código nunca passam aqui. */
+export class CardDto {
+  @ApiPropertyOptional({ description: 'Bandeira do cartão, para mostrar na tela.', example: 'visa' })
+  @IsOptional()
+  @Matches(/^[a-z_]{2,20}$/, { message: 'Bandeira inválida.' })
+  cardBrand?: string;
+
+  @ApiPropertyOptional({ description: 'Quatro últimos números, para mostrar na tela.', example: '1234' })
+  @IsOptional()
+  @Matches(/^\d{4}$/, { message: 'Final do cartão inválido.' })
+  cardLast4?: string;
+
+  @ApiPropertyOptional({ description: 'Identificação do aparelho criada pelo Mercado Pago contra fraude.' })
+  @IsOptional()
+  @Matches(/^[\w.:-]{1,200}$/, { message: 'Identificação do aparelho inválida.' })
+  deviceId?: string;
+}
+
+const CARD_TOKEN = /^[\w-]{8,100}$/;
+const cardTokenMessage = 'Digite os dados do cartão de novo.';
+
+export class ChangeCardDto extends CardDto {
+  @ApiProperty({ description: 'Código de uso único que o Mercado Pago cria no navegador.' })
+  @Matches(CARD_TOKEN, { message: cardTokenMessage })
+  cardToken!: string;
+}
+
+export class CancelDto {
+  @ApiPropertyOptional({ description: 'Desistir com reembolso integral (7 primeiros dias): o acesso acaba na hora.' })
+  @IsOptional()
+  @IsBoolean()
+  refund?: boolean;
+}
+
+export class CheckoutDto extends CardDto {
+  @ApiPropertyOptional({ description: 'Código de uso único do cartão digitado no app. Sem ele, o pagamento é na página do provedor.' })
+  @IsOptional()
+  @Matches(CARD_TOKEN, { message: cardTokenMessage })
+  cardToken?: string;
+
   @ApiPropertyOptional({ description: 'CPF ou CNPJ de quem paga. Obrigatório só no Asaas, para onde é repassado; não é guardado.', example: '123.456.789-09' })
   @IsOptional()
   @IsString()

@@ -98,10 +98,10 @@ describe('registro de acessos', () => {
 });
 
 describe('exclusão da conta', () => {
-  const build = (user: object | null, extra: { paid?: number; groups?: Array<{ name: string }>; allowed?: boolean } = {}) => {
+  const build = (user: object | null, extra: { paid?: number; yearly?: number; groups?: Array<{ name: string }>; allowed?: boolean } = {}) => {
     const prisma = {
       user: { findUnique: vi.fn(async () => user) },
-      subscription: { count: vi.fn(async () => extra.paid ?? 0) },
+      subscription: { count: vi.fn(async ({ where }: any) => (where.billingType ? extra.yearly : extra.paid) ?? 0) },
       studyGroup: { findMany: vi.fn(async () => extra.groups ?? []) },
       $transaction: vi.fn(async () => undefined),
     };
@@ -121,6 +121,7 @@ describe('exclusão da conta', () => {
     ['administração', { ...student, accountType: 'ADMIN' }, {}, 'atendimento'],
     ['sem a palavra', student, {}, 'EXCLUIR'],
     ['assinatura paga', student, { paid: 1 }, 'Cancele a assinatura'],
+    ['anual com cobranças em andamento', student, { paid: 1, yearly: 1 }, 'Escreva para o apoio'],
     ['dono de grupo com membros', student, { groups: [{ name: 'Física 3º A' }] }, 'Física 3º A'],
     ['muitas tentativas', student, { allowed: false }, 'Muitas tentativas'],
     ['conta já excluída', { ...student, deletedAt: new Date() }, {}, 'não encontrada'],

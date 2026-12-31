@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Crown, Loader2, ShieldCheck } from 'lucide-react';
+import { CardCheckout } from '@/components/CardCheckout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,8 +9,9 @@ import { getAccessToken } from '@/lib/auth';
 import { BILLING_TYPE_LABEL, CYCLE_LABEL, formatDate, formatPrice, installmentText, maskCpfCnpj, type BillingCycle, type SubscriptionView } from '@/lib/plans';
 
 /**
- * Escolha do plano e criação da cobrança (perfil e cadastro). O pagamento em
- * si acontece na página do provedor. No Mercado Pago, ele pede o CPF, a forma
+ * Escolha do plano e criação da cobrança (perfil e cadastro). Com a chave
+ * pública do Mercado Pago, o cartão é digitado aqui mesmo (CardCheckout). Sem
+ * ela, o pagamento acontece na página do provedor. No Mercado Pago, ele pede o CPF, a forma
  * de pagamento e as parcelas lá, e devolve o aluno para a Lumina no fim. No
  * mensal que renova, o e-mail precisa ser o da conta do Mercado Pago.
  */
@@ -22,13 +24,15 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
   const [installments, setInstallments] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [paying, setPaying] = useState(false);
 
   const offer = me.checkout;
   const mercadoPago = offer.provider === 'MERCADO_PAGO';
   // O anual é a oferta principal: vem selecionado quando está configurado.
   const selectedCycle: BillingCycle | null = cycle ?? offer.recommended ?? null;
   const renews = !!offer.monthly && (offer.monthly.recurring ?? !mercadoPago);
-  const askPayerEmail = mercadoPago && renews && selectedCycle === 'MONTHLY';
+  const inApp = !!offer.card;
+  const askPayerEmail = !inApp && mercadoPago && renews && selectedCycle === 'MONTHLY';
   const maxInstallments = offer.yearly?.maxInstallments ?? 12;
   const selectedInstallments = installments ?? maxInstallments;
   const priceLabel =
@@ -42,6 +46,7 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
 
   async function subscribe(event: FormEvent) {
     event.preventDefault();
+    if (inApp) return setPaying(true);
     setSubmitting(true);
     setError('');
     try {
@@ -64,6 +69,8 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
     }
   }
 
+  if (paying && inApp && selectedCycle) return <CardCheckout me={me} cycle={selectedCycle} onBack={() => setPaying(false)} onCreated={onCreated} />;
+
   return (
     <form onSubmit={(e) => void subscribe(e)} className="space-y-5">
       <fieldset>
@@ -79,10 +86,12 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
               </span>
               <span className="block text-lg font-bold">Anual</span>
               <span className="mt-1 block text-2xl font-bold">
-                {mercadoPago ? formatPrice(offer.yearly.priceCents) : `${offer.yearly.maxInstallments}x de ${formatPrice(offer.yearly.installmentCents)}`}
+                {inApp ? `${formatPrice(offer.card?.yearlyChargeCents ?? null)}/mês` : mercadoPago ? formatPrice(offer.yearly.priceCents) : `${offer.yearly.maxInstallments}x de ${formatPrice(offer.yearly.installmentCents)}`}
               </span>
               <span className="mt-1 block text-sm text-graphite-500">
-                {mercadoPago
+                {inApp
+                  ? `12 cobranças mensais no cartão (${formatPrice(offer.yearly.priceCents)} no ano)`
+                  : mercadoPago
                   ? `12 meses de Premium${offer.yearly.maxInstallments > 1 ? `, em até ${offer.yearly.maxInstallments}x no cartão` : ''}`
                   : `${formatPrice(offer.yearly.priceCents)} por 12 meses, no cartão`}
               </span>
@@ -165,12 +174,12 @@ export function CheckoutForm({ me, onCreated, stacked = false }: { me: BillingMe
 
       <Button type="submit" className={stacked ? 'h-auto min-h-12 w-full whitespace-normal py-3' : undefined} disabled={submitting || !selectedCycle}>
         {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crown className="h-4 w-4" />}
-        {me.renewal?.canRenew ? 'Renovar' : 'Assinar'} {selectedCycle ? CYCLE_LABEL[selectedCycle].toLowerCase() : ''}: {priceLabel}
+        {inApp ? 'Continuar para o pagamento' : <>{me.renewal?.canRenew ? 'Renovar' : 'Assinar'} {selectedCycle ? CYCLE_LABEL[selectedCycle].toLowerCase() : ''}: {priceLabel}</>}
       </Button>
       <p className="flex items-start gap-2 text-xs text-graphite-500">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
-          {askPayerEmail ? (
+          {inApp ? 'Você confere as datas e os valores na próxima tela, antes de pagar.' : askPayerEmail ? (
             <>
               Você cadastra o cartão na página do Mercado Pago; a Lumina não recebe os dados dele. A cobrança de {formatPrice(offer.monthly?.priceCents ?? null)} se repete todo mês até você cancelar em "Meu plano", e o que já foi pago vale até o fim do período.
               {me.tier !== 'FREE' && me.accessUntil ? ` Como você já tem Premium, a primeira cobrança sai em ${formatDate(me.accessUntil)}.` : ''}

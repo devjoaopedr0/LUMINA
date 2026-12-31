@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import {
   PLAN_COMPARISON,
+  addMonthsTo,
   billingStatusText,
+  cardText,
+  isValidCpfCnpj,
   chargeText,
   providerLabel,
   formatPrice,
@@ -65,5 +68,19 @@ assert.match(billingStatusText(mp, new Date('2027-01-10T00:00:00.000Z')), /Plano
 assert.equal(billingStatusText(mp, new Date('2027-02-10T00:00:00.000Z')), 'Plano mensal terminou em 30/01/2027.');
 assert.equal(providerLabel('MERCADO_PAGO'), 'Mercado Pago');
 assert.equal(providerLabel(undefined), 'Asaas');
+
+// Cartão no app: anual em 12 cobranças, com renovação que dá para desligar.
+const autopay = { inApp: true, card: { brand: 'visa', last4: '4242' }, chargeCents: 2990, nextChargeAt: null, paidCount: 4, totalCharges: 12, refused: false, renewalOff: false, refundUntil: null };
+const yearlyCard = { ...(mp as object), billingCycle: 'YEARLY', priceCents: 35880, recurring: true, autopay } as never;
+const inJanuary = new Date('2027-01-10T00:00:00.000Z');
+assert.equal(chargeText(yearlyCard).replace(/\s/g, ' '), '12 cobranças de R$ 29,90 por ano (R$ 358,80)');
+assert.match(billingStatusText(yearlyCard, inJanuary), /renova por mais um ano se você não desligar/);
+assert.match(billingStatusText({ ...(yearlyCard as object), autopay: { ...autopay, renewalOff: true } } as never, inJanuary), /termina depois da última das 12 cobranças/);
+assert.equal(cardText(autopay.card), 'Visa final 4242');
+assert.equal(cardText(null), '');
+assert.equal(addMonthsTo(new Date(2027, 0, 31), 1).getDate(), 28);
+assert.equal(addMonthsTo(new Date(2026, 11, 31), 12).getFullYear(), 2027);
+for (const valid of ['529.982.247-25', '11.222.333/0001-81']) assert.equal(isValidCpfCnpj(valid), true);
+for (const invalid of ['529.982.247-24', '111.111.111-11', '11.222.333/0001-80', '123']) assert.equal(isValidCpfCnpj(invalid), false);
 
 console.log('planos: ok');

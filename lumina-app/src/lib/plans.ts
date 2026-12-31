@@ -38,6 +38,18 @@ export interface SubscriptionView {
   founderNumber: number | null;
   /** Assinatura que renova sozinha até o aluno cancelar. */
   recurring?: boolean;
+  /** Cobrança automática do Mercado Pago (ausente em respostas antigas da API). */
+  autopay?: {
+    inApp: boolean;
+    card: { brand: string | null; last4: string | null } | null;
+    chargeCents: number | null;
+    nextChargeAt: string | null;
+    paidCount: number;
+    totalCharges: number | null;
+    refused: boolean;
+    renewalOff: boolean;
+    refundUntil: string | null;
+  } | null;
   /** Só no pagamento por link fixo, conferido pela equipe. */
   link?: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
 }
@@ -61,6 +73,8 @@ export interface CheckoutOffer {
   monthly: { priceCents: number; recurring?: boolean } | null;
   yearly: { priceCents: number; maxInstallments: number; installmentCents: number; savingsCents: number | null; savingsPercent: number | null } | null;
   recommended: BillingCycle | null;
+  /** Presente quando o cartão é digitado no app. */
+  card?: { publicKey: string; yearlyChargeCents: number | null; yearlyCharges: number } | null;
 }
 
 export interface BillingMe {
@@ -106,6 +120,23 @@ export function formatPrice(cents: number | null): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+/** Mesmo dia, `months` depois; em mês mais curto, o último dia dele. */
+export function addMonthsTo(date: Date, months: number): Date {
+  const result = new Date(date);
+  result.setDate(1);
+  result.setMonth(result.getMonth() + months);
+  result.setDate(Math.min(date.getDate(), new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate()));
+  return result;
+}
+
+const CARD_BRAND: Record<string, string> = { visa: 'Visa', master: 'Mastercard', elo: 'Elo', amex: 'American Express', hipercard: 'Hipercard' };
+
+/** "Visa final 4242". */
+export function cardText(card: { brand: string | null; last4: string | null } | null | undefined): string {
+  if (!card?.last4) return '';
+  return `${CARD_BRAND[card.brand ?? ''] ?? 'Cartão'} final ${card.last4}`;
+}
+
 export const CYCLE_LABEL: Record<BillingCycle, string> = { YEARLY: 'Anual', MONTHLY: 'Mensal' };
 
 export function formatDate(iso: string | null): string {
@@ -124,8 +155,9 @@ export function usageText(usage: UsageSnapshot): string {
 export const providerLabel = (source: string | undefined): string => (source === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Asaas');
 
 /** Preço da cobrança. No Mercado Pago as parcelas são escolhidas na página dele, às vezes com juros. */
-export function chargeText(billing: Pick<SubscriptionView, 'source' | 'billingCycle' | 'priceCents' | 'installmentCount' | 'recurring'>): string {
+export function chargeText(billing: Pick<SubscriptionView, 'source' | 'billingCycle' | 'priceCents' | 'installmentCount' | 'recurring' | 'autopay'>): string {
   if (billing.priceCents === null) return '';
+  if (billing.autopay?.totalCharges && billing.autopay.chargeCents) return `12 cobranças de ${formatPrice(billing.autopay.chargeCents)} por ano (${formatPrice(billing.priceCents)})`;
   const yearly = billing.billingCycle === 'YEARLY';
   if (billing.source === 'MERCADO_PAGO' && !billing.recurring) return `${formatPrice(billing.priceCents)} por ${yearly ? '12 meses' : '1 mês'}`;
   return yearly ? installmentText(billing.priceCents, billing.installmentCount ?? 1) : `${formatPrice(billing.priceCents)} por mês`;
@@ -148,6 +180,7 @@ export function planOriginText(me: Pick<BillingMe, 'tier' | 'source' | 'accessUn
     case 'ASAAS':
       return me.access?.status === 'CANCELED' ? `Assinatura cancelada: o Premium continua${until}.` : `Assinatura Premium ativa${until}.`;
     case 'MERCADO_PAGO':
+      if (me.access?.autopay?.totalCharges && me.access.status !== 'CANCELED') return me.access.autopay.renewalOff ? 'Premium ativo no plano anual, sem renovação para o próximo ano.' : 'Premium ativo no plano anual.';
       if (me.access?.recurring) return me.access.status === 'CANCELED' ? `Assinatura cancelada: o Premium continua${until}.` : 'Premium ativo, com renovação mensal.';
       return `Premium ativo${until}. Ele não renova sozinho.`;
     case 'INSTITUTION':
@@ -165,8 +198,31 @@ export function installmentText(totalCents: number, installments: number): strin
   return `${installments}x de ${formatPrice(Math.ceil(totalCents / installments))} (${formatPrice(totalCents)} no ano)`;
 }
 
+/** Assinatura com o cartão cadastrado no app. */
+function cardStatusText(billing: SubscriptionView, autopay: NonNullable<SubscriptionView['autopay']>, now: Date): string {
+  const end = billing.currentPeriodEnd;
+  const valid = !!end && new Date(end) > now;
+  const yearly = billing.billingCycle === 'YEARLY';
+  const plan = yearly ? 'Plano anual' : 'Plano mensal';
+  switch (billing.status) {
+    case 'PENDING':
+      return autopay.refused ? `${plan}: a primeira cobrança não foi aprovada.` : `${plan} contratado. O Premium é liberado assim que o Mercado Pago aprovar a primeira cobrança.`;
+    case 'ACTIVE':
+      if (!end) return `${plan} contratado. A primeira cobrança sai quando o seu Premium atual acabar.`;
+      if (!yearly) return `Plano mensal ativo, pago até ${formatDate(end)}. Ele renova todo mês até você cancelar.`;
+      return autopay.renewalOff
+        ? `Plano anual ativo, com a renovação desligada. Ele termina depois da última das ${autopay.totalCharges} cobranças.`
+        : `Plano anual ativo, pago até ${formatDate(end)}. Ele renova por mais um ano se você não desligar a renovação.`;
+    case 'PAST_DUE':
+      return `A última cobrança não foi aprovada.${valid ? ` O Premium continua até ${formatDate(end)}.` : ' O Premium volta quando ela for paga.'}`;
+    case 'CANCELED':
+      return `${plan} ${yearly ? 'encerrado' : 'cancelado'}: não há novas cobranças.${valid ? ` O que já foi pago vale até ${formatDate(end)}.` : ''}`;
+  }
+}
+
 /** Situação da cobrança, quando existe. */
 export function billingStatusText(billing: SubscriptionView, now: Date = new Date()): string {
+  if (billing.autopay?.inApp) return cardStatusText(billing, billing.autopay, now);
   if (billing.source === 'MERCADO_PAGO' && billing.recurring) {
     const end = billing.currentPeriodEnd;
     const over = !!end && new Date(end) <= now;
@@ -227,4 +283,18 @@ export function maskCpfCnpj(value: string): string {
     .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
     .replace(/\.(\d{3})(\d)/, '.$1/$2')
     .replace(/(\d{4})(\d)/, '$1-$2');
+}
+
+/** Dígitos verificadores de CPF (11) ou CNPJ (14). */
+export function isValidCpfCnpj(value: string): boolean {
+  const digits = value.replace(/\D/g, '');
+  if ((digits.length !== 11 && digits.length !== 14) || /^(\d)\1+$/.test(digits)) return false;
+  const cpf = digits.length === 11;
+  const check = (length: number) => {
+    let sum = 0;
+    for (let i = 0; i < length; i++) sum += Number(digits[i]) * (cpf ? length + 1 - i : ((length - 1 - i) % 8) + 2);
+    const rest = (sum * (cpf ? 10 : 1)) % 11;
+    return cpf ? rest % 10 : rest < 2 ? 0 : 11 - rest;
+  };
+  return check(digits.length - 2) === Number(digits.at(-2)) && check(digits.length - 1) === Number(digits.at(-1));
 }

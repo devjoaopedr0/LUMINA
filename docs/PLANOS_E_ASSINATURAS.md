@@ -116,7 +116,24 @@ Regras (`payment-links.service.ts`):
 
 Não usa token nem webhook. Sem link, o plano sai pela API, como na próxima seção, com liberação automática. A cobrança por link se identifica por `billing_type = 'LINK'`; o andamento fica em `note` (JSON). Sem migration.
 
-## Mensal recorrente (Mercado Pago)
+## Cartão dentro do app (Mercado Pago)
+
+Decidido em 31/12/2026: o aluno digita o cartão na Lumina uma vez e a cobrança se repete sozinha, no mensal e no anual. Liga com `MERCADO_PAGO_PUBLIC_KEY` (Public Key da mesma aplicação do Access Token, não é segredo). Sem ela, valem as seções abaixo. Não há migration: a marca fica em `billing_type = 'CARD'` e os detalhes, em `note` (JSON).
+
+- **Dados do cartão:** os campos são quadros do Mercado Pago (MercadoPago.js, *secure fields*). O navegador recebe um código de uso único e só ele vai para a nossa API. Guardamos a bandeira e os quatro últimos números.
+- **Mensal:** uma cobrança por mês até cancelar. Cancelar encerra a assinatura no Mercado Pago; o que foi pago vale até o fim. A conta do Mercado Pago continua como segunda opção na tela.
+- **Anual:** compromisso de **12 cobranças mensais** (R$ 358,80 = 12 x R$ 29,90). Cada uma libera um mês. "Cancelar" só desliga a renovação: as cobranças seguem até a 12ª e aí a API encerra a assinatura no Mercado Pago, cerca de um mês antes da cobrança seguinte. Se o encerramento falhar, `endDue` fica gravado e a rotina de renovações tenta de novo.
+- **Renovação do anual:** depois da 12ª cobrança sai o e-mail `annual_renewal_notice`; sem desligar, começa outro ano de 12 cobranças.
+- **Quando o Premium é liberado:** só depois da primeira cobrança aprovada, que o Mercado Pago faz algum tempo depois do cadastro do cartão.
+- **Cobrança recusada:** o acesso vale até o fim do que foi pago (com 3 dias de folga). O aluno troca o cartão em "Meu plano" (`POST /billing/card`).
+- **Reembolso:** nos 7 primeiros dias depois do primeiro pagamento, `POST /billing/cancel` com `{ "refund": true }` devolve o valor, encerra a assinatura e corta o acesso.
+- **Sem resposta do Mercado Pago ao assinar:** o pedido fica em aberto e não deixa assinar de novo, para não cobrar duas vezes. A busca pela referência, a rotina ou o aviso ligam a assinatura ao pedido; se nada aparecer em 30 minutos, ele é desfeito.
+- **Excluir a conta** com o anual em andamento exige falar com o apoio.
+- **Fora desta entrega:** Pix Automático e débito (a documentação de Assinaturas não oferece no Brasil) e Google Pay (sem menção).
+
+O CSP do site está em modo de aviso; antes de passar a bloquear, liberar os endereços do Mercado Pago em `worker/security-headers.mjs`.
+
+## Mensal recorrente pela página do Mercado Pago
 
 Decidido em 30/12/2026: o mensal renova até o aluno cancelar **dentro da Lumina**. Por isso ele usa a API de Assinaturas (`/preapproval`), que precisa de `MERCADO_PAGO_ACCESS_TOKEN`. Com o token, `MERCADO_PAGO_MONTHLY_LINK` é ignorado; o anual continua no link fixo, se houver.
 
@@ -193,6 +210,7 @@ Variáveis em `lumina-backend/.env` (ver `.env.example`):
 | `PAYMENT_PROVIDER` | `MERCADO_PAGO` (padrão) ou `ASAAS` |
 | `MERCADO_PAGO_MONTHLY_LINK` / `MERCADO_PAGO_YEARLY_LINK` | Links criados no painel do Mercado Pago; com eles, a liberação é manual |
 | `MERCADO_PAGO_ACCESS_TOKEN` | Access Token da aplicação |
+| `MERCADO_PAGO_PUBLIC_KEY` | Public Key da mesma aplicação; liga o cartão dentro do app |
 | `MERCADO_PAGO_WEBHOOK_SECRET` | Assinatura secreta dos Webhooks |
 | `ASAAS_API_KEY` | Chave da API (`$aact_hmlg_…` no sandbox, `$aact_prod_…` em produção) |
 | `ASAAS_ENVIRONMENT` | `sandbox` (padrão) ou `production` |

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Check, Crown, ExternalLink, Gift, Loader2 } from 'lucide-react';
+import { AutopayPanel } from '@/components/AutopayPanel';
 import { CheckoutForm } from '@/components/CheckoutForm';
 import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
 import { Button } from '@/components/ui/Button';
@@ -81,14 +82,15 @@ export function PlanSection() {
     if (subscription.invoiceUrl && !subscription.link) window.open(subscription.invoiceUrl, '_blank', 'noopener,noreferrer');
   }
 
-  async function cancel() {
+  async function cancel(refund = false) {
     setCanceling(true);
     setError('');
     try {
-      const result = await apiBillingCancel(token());
+      const result = await apiBillingCancel(token(), refund);
       setConfirmCancel(false);
       await load();
       if (result.refundRequested) setNotice('Pedido de reembolso recebido. A equipe da Lumina vai devolver o valor pelo Mercado Pago.');
+      if (result.renewalOff) setNotice('Renovação desligada. As cobranças deste ano continuam até a última e o plano não renova.');
       if (result.refunded) setNotice('Plano cancelado e reembolso pedido. No cartão, o estorno pode levar até 10 dias úteis.');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Não foi possível cancelar.');
@@ -99,14 +101,18 @@ export function PlanSection() {
 
   const billing = me?.billing ?? null;
   const offer = me?.checkout ?? null;
+  const autopay = billing?.autopay ?? null;
   const canSubscribe =
-    !!me?.isStudent && !!offer?.available && !(billing && linkInReview(billing)) && (!billing || billing.status === 'CANCELED' || billing.status === 'PENDING' || !!me.renewal?.canRenew);
+    !!me?.isStudent && !(autopay && billing?.status === 'PENDING' && !billing.invoiceUrl) && !!offer?.available && !(billing && linkInReview(billing)) && (!billing || billing.status === 'CANCELED' || billing.status === 'PENDING' || !!me.renewal?.canRenew);
   const mercadoPago = billing?.source === 'MERCADO_PAGO';
   const ended = mercadoPago && !!billing?.currentPeriodEnd && new Date(billing.currentPeriodEnd) <= new Date();
   const byLink = !!billing?.link;
   const recurring = mercadoPago && !!billing?.recurring;
   // A assinatura pode ser cancelada mesmo depois do fim do período: a cobrança ainda pode voltar.
-  const paying = billing && !billing.link?.refundRequestedAt && billing.status !== 'CANCELED' && (!ended || recurring);
+  // Anual no cartão já em cobrança: cancelar só desliga a renovação.
+  const yearlyInProgress = !!autopay?.totalCharges && autopay.paidCount > 0;
+  const refundable = autopay?.refundUntil ?? null;
+  const paying = billing && !(yearlyInProgress && autopay?.renewalOff && !refundable) && !billing.link?.refundRequestedAt && billing.status !== 'CANCELED' && (!ended || recurring);
 
   return (
     <section id="plano" ref={sectionRef} aria-labelledby="plano-titulo" className="mt-10 scroll-mt-6 border-t border-surface-line pt-10">
@@ -114,7 +120,7 @@ export function PlanSection() {
           <h2 id="plano-titulo" className="text-2xl font-semibold text-graphite">Meu plano</h2>
           <p className="mt-2 max-w-3xl text-sm text-graphite-500">
             Veja o que está incluído no seu plano, quanto você já usou e, se quiser, assine o Premium.
-            O pagamento acontece na página segura do {providerLabel(me?.checkout.provider)}: a Lumina não recebe dados do seu cartão.
+            {me?.checkout.card ? 'Os dados do cartão vão direto para o Mercado Pago: a Lumina não recebe o número nem o código.' : `O pagamento acontece na página segura do ${providerLabel(me?.checkout.provider)}: a Lumina não recebe dados do seu cartão.`}
           </p>
         </header>
 
@@ -193,6 +199,7 @@ export function PlanSection() {
                     Seu Premium {ended ? 'terminou' : 'termina'} em {formatDate(me.renewal.endsAt)}. Renove abaixo para {ended ? 'voltar a usar' : 'não perder o acesso'}.
                   </p>
                 ) : null}
+                {autopay && !billing.invoiceUrl ? <AutopayPanel billing={billing} publicKey={me.checkout.card?.publicKey ?? null} onChanged={load} /> : null}
                 {byLink && billing.status === 'PENDING' ? <div className="max-w-xl"><LinkPaymentPanel billing={billing} onSent={load} /></div> : null}
                 <div className="mt-5 flex flex-wrap gap-3">
                   {!byLink && billing.invoiceUrl && billing.status !== 'CANCELED' ? (
@@ -207,14 +214,18 @@ export function PlanSection() {
                   ) : null}
                   {paying && !confirmCancel ? (
                     <Button variant="outline" onClick={() => setConfirmCancel(true)}>
-                      Cancelar assinatura
+                      {yearlyInProgress && !refundable ? 'Desligar a renovação' : 'Cancelar assinatura'}
                     </Button>
                   ) : null}
                 </div>
                 {confirmCancel ? (
                   <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
                     <p>
-                      {recurring
+                      {yearlyInProgress
+                        ? `O plano anual tem ${autopay?.totalCharges} cobranças, e ${autopay?.paidCount === 1 ? '1 já foi feita' : `${autopay?.paidCount} já foram feitas`}. ${autopay?.renewalOff ? 'A renovação já está desligada.' : 'Ao desligar a renovação, as que faltam continuam e o plano termina depois da última.'}${refundable ? ` Até ${formatDate(refundable)}, você também pode desistir: devolvemos o valor inteiro, não há novas cobranças e o Premium acaba na hora.` : ''}`
+                        : recurring && refundable
+                        ? `Você pode encerrar a assinatura e usar o que já pagou até ${formatDate(billing.currentPeriodEnd)}. Até ${formatDate(refundable)}, também pode receber o valor inteiro de volta; nesse caso o Premium acaba na hora.`
+                        : recurring
                         ? `A assinatura será encerrada e não haverá novas cobranças.${billing.currentPeriodEnd && !ended ? ` O que já foi pago continua valendo até ${formatDate(billing.currentPeriodEnd)}.` : ''}${billing.status === 'PENDING' ? '' : ` Para pedir reembolso nos 7 primeiros dias, escreva para ${LEGAL_ENTITY.contactEmail}.`}`
                         : mercadoPago
                         ? billing.status === 'PENDING'
@@ -228,9 +239,10 @@ export function PlanSection() {
                         : `A recorrência será encerrada e cobranças em aberto serão removidas.${billing.currentPeriodEnd ? ` O que já foi pago continua valendo até ${formatDate(billing.currentPeriodEnd)}.` : ''}`}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-3">
-                      <Button variant="secondary" size="sm" onClick={() => void cancel()} disabled={canceling}>
-                        {canceling ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Confirmar cancelamento
-                      </Button>
+                      {yearlyInProgress && autopay?.renewalOff ? null : <Button variant="secondary" size="sm" onClick={() => void cancel()} disabled={canceling}>
+                        {canceling ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{yearlyInProgress ? 'Desligar a renovação' : 'Confirmar cancelamento'}
+                      </Button>}
+                      {refundable ? <Button variant="outline" size="sm" onClick={() => void cancel(true)} disabled={canceling}>Desistir e receber o dinheiro de volta</Button> : null}
                       <Button variant="ghost" size="sm" onClick={() => setConfirmCancel(false)} disabled={canceling}>
                         Manter assinatura
                       </Button>

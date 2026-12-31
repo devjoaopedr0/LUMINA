@@ -11,7 +11,7 @@
  * — a LGPD pede identificação e canal do controlador — e troque a data da
  * versão para todos aceitarem de novo. O texto deve passar por revisão jurídica.
  */
-export const CURRENT_TERMS_VERSION = '2026-11-17';
+export const CURRENT_TERMS_VERSION = '2026-12-31';
 
 export const LEGAL_ENTITY: { name?: string; cnpj?: string; address?: string; contactEmail?: string } = {
   contactEmail: 'luminaeduapp.startup@gmail.com',
@@ -76,8 +76,11 @@ export const TERMS_OF_USE: LegalDocument = {
       title: '6. Planos e pagamentos',
       paragraphs: [
         'Parte dos recursos é gratuita, com limites de uso. Os planos pagos são cobrados por uma intermediadora de pagamentos (Mercado Pago ou Asaas, indicada na hora de pagar), nas condições mostradas na página de planos no momento da contratação.',
-        'O plano mensal renova todo mês, com cobrança automática, até você cancelar em "Meu plano"; o que já foi pago vale até o fim do período. O plano anual não renova sozinho.',
-        'Você pode cancelar a renovação quando quiser. O direito de arrependimento de 7 dias, previsto no Código de Defesa do Consumidor, vale para contratações feitas pela internet.',
+        'O plano mensal renova todo mês, com cobrança automática, até você cancelar em "Meu plano"; o que já foi pago vale até o fim do período.',
+        'O plano anual pago com o cartão cadastrado na Lumina é um compromisso de 12 meses, cobrado em 12 parcelas mensais automáticas, com o valor de cada uma e o total mostrados antes da contratação. Se você cancelar durante o ano, as cobranças que faltam continuam até a 12ª, o Premium segue ativo enquanto elas forem pagas e o plano não renova. Sem o cancelamento, ele renova por mais 12 meses nas mesmas condições; avisamos por e-mail depois da 12ª cobrança. Você pode desligar a renovação em "Meu plano" a qualquer momento.',
+        'O plano anual pago de uma vez, na página do Mercado Pago ou do Asaas, não renova sozinho.',
+        'Se uma cobrança não for aprovada, o Premium vale até o fim do período já pago e volta quando ela for paga. Você pode trocar o cartão em "Meu plano".',
+        'Nos 7 primeiros dias depois do primeiro pagamento, você pode desistir e receber o valor inteiro de volta, como prevê o Código de Defesa do Consumidor. Nesse caso, não há novas cobranças e o Premium acaba na hora.',
       ],
     },
     {
@@ -124,7 +127,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Cadastro: nome, sobrenome, nome de usuário, e-mail, senha (guardada só em formato criptografado) e, se você usar o login do Google, os dados básicos do seu perfil Google.',
         'Perfil de estudos (opcional): telefone, data de nascimento, escola, série, curso e universidade desejados, modalidade no Sisu e preferências de horário.',
         'Uso da plataforma: respostas a questões, simulados, redações, fotos enviadas ao scanner, cadernos, flashcards, mensagens com a LuminIA e nos grupos, além de registros técnicos de acesso (data, hora e IP), que guardamos por 6 meses, como exige o Marco Civil da Internet.',
-        'Pagamento: o CPF/CNPJ e os dados de cobrança vão direto para a intermediadora de pagamentos (Mercado Pago ou Asaas). No plano mensal, a Lumina envia ao Mercado Pago o e-mail da conta de quem paga. A Lumina não guarda esse e-mail, o número do cartão nem o CPF/CNPJ.',
+        'Pagamento: o CPF/CNPJ e os dados de cobrança vão direto para a intermediadora de pagamentos (Mercado Pago ou Asaas). Quando você digita o cartão dentro da Lumina, os campos são do próprio Mercado Pago, que também recebe uma identificação do seu aparelho para prevenir fraudes. Nas assinaturas, a Lumina envia ao Mercado Pago o seu e-mail ou o de quem paga. A Lumina guarda só a bandeira e os quatro últimos números do cartão, nunca o número completo, o código de segurança nem o CPF/CNPJ.',
         'Lista de interessados (página de interesse, aberta pelo QR code): nome, e-mail, se você é aluno ou professor, de onde veio e a data da sua autorização.',
       ],
     },

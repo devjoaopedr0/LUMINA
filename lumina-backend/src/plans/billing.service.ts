@@ -19,14 +19,15 @@ import { EmailService } from '../mailer/email.service';
 import { UserWithProfile } from '../users/users.repository';
 import { AsaasClient, asaasConfigFromEnv } from './asaas.client';
 import { applyAsaasEvent, asaasReferenceOf, AsaasWebhookPayload } from './asaas-events';
-import { AdminGrantDto, CheckoutDto, LinkPaymentClaimDto } from './billing.dto';
+import { AdminGrantDto, CardDto, CheckoutDto, LinkPaymentClaimDto } from './billing.dto';
+import { cardDetails, chargeCentsOf, isCardSubscription, isYearlyCommitment, mercadoPagoPublicKeyFromEnv, refundUntil, yearlyChargeCents, YEARLY_CHARGES } from './card-subscription';
 import { isValidCpfCnpj, onlyDigits } from './cpf-cnpj';
 import { Entitlement, EntitlementsService } from './entitlements.service';
 import { addMonths } from './founder-policy';
 import { FoundersService } from './founders.service';
 import { dayPeriod, TIER_LABELS } from './plan-limits';
 import { isMercadoPagoRecurring } from './mercado-pago-recurring';
-import { MercadoPagoService } from './mercado-pago.service';
+import { CardInput, MercadoPagoService } from './mercado-pago.service';
 import { isAwaitingReview, isLinkCharge, linkProgress, paymentLinkFromEnv, PaymentLinksService } from './payment-links.service';
 import { PlanUsageService } from './plan-usage.service';
 
@@ -116,6 +117,21 @@ export interface SubscriptionView {
   founderNumber: number | null;
   /** Renova sozinha até ser cancelada. */
   recurring: boolean;
+  /** Só nas assinaturas recorrentes do Mercado Pago. */
+  autopay: {
+    /** Cartão digitado no app (e não na página do Mercado Pago). */
+    inApp: boolean;
+    card: { brand: string | null; last4: string | null } | null;
+    chargeCents: number | null;
+    nextChargeAt: string | null;
+    /** Cobranças feitas; no anual, também quantas o ano tem. */
+    paidCount: number;
+    totalCharges: number | null;
+    refused: boolean;
+    /** Anual: o ano em curso continua, mas não renova. */
+    renewalOff: boolean;
+    refundUntil: string | null;
+  } | null;
   /** Só na cobrança por link fixo, que uma pessoa confere. */
   link: { claimedAt: string | null; rejectedAt: string | null; refundRequestedAt: string | null } | null;
 }
@@ -126,10 +142,28 @@ function linkView(sub: Subscription): SubscriptionView['link'] {
   return { claimedAt, rejectedAt, refundRequestedAt };
 }
 
-/** Mensal do Asaas ou assinatura do Mercado Pago. O anual e o link fixo não renovam. */
-const isRecurring = (sub: Subscription) => (sub.source === SubscriptionSource.ASAAS && sub.billingCycle === BillingCycle.MONTHLY) || isMercadoPagoRecurring(sub);
+function autopayView(sub: Subscription, now: Date): SubscriptionView['autopay'] {
+  const inApp = isCardSubscription(sub);
+  if (!inApp && !isMercadoPagoRecurring(sub)) return null;
+  const details = cardDetails(sub);
+  const paidCount = details.paidCount ?? 0;
+  return {
+    inApp,
+    card: details.card ?? null,
+    chargeCents: chargeCentsOf(sub),
+    nextChargeAt: details.nextChargeAt ?? null,
+    paidCount,
+    totalCharges: isYearlyCommitment(sub) ? (details.endAfter ?? Math.floor(Math.max(0, paidCount - 1) / YEARLY_CHARGES) * YEARLY_CHARGES + YEARLY_CHARGES) : null,
+    refused: !!details.refused,
+    renewalOff: !!details.endAfter,
+    refundUntil: refundUntil(sub, now)?.toISOString() ?? null,
+  };
+}
 
-function view(sub: Subscription): SubscriptionView {
+/** Mensal do Asaas ou assinatura do Mercado Pago. O anual em pagamento único e o link fixo não renovam. */
+const isRecurring = (sub: Subscription) => (sub.source === SubscriptionSource.ASAAS && sub.billingCycle === BillingCycle.MONTHLY) || isMercadoPagoRecurring(sub) || isCardSubscription(sub);
+
+function view(sub: Subscription, now: Date = new Date()): SubscriptionView {
   return {
     id: sub.id,
     tier: sub.tier,
@@ -144,9 +178,13 @@ function view(sub: Subscription): SubscriptionView {
     canceledAt: sub.canceledAt?.toISOString() ?? null,
     founderNumber: sub.founderNumber,
     recurring: isRecurring(sub),
+    autopay: autopayView(sub, now),
     link: linkView(sub),
   };
 }
+
+const cardInput = (dto: CardDto & { cardToken?: string }): CardInput | null =>
+  dto.cardToken ? { token: dto.cardToken, brand: dto.cardBrand ?? null, last4: dto.cardLast4 ?? null, ...(dto.deviceId ? { deviceId: dto.deviceId } : {}) } : null;
 
 @Injectable()
 export class BillingService {
@@ -169,6 +207,11 @@ export class BillingService {
     return config ? new AsaasClient(config) : null;
   }
 
+  /** Chave pública do Mercado Pago quando dá para digitar o cartão no app. */
+  private cardKey(): string | null {
+    return paymentProviderFromEnv() === 'MERCADO_PAGO' && this.mercadoPago?.configured() ? mercadoPagoPublicKeyFromEnv() : null;
+  }
+
   // ------------------------------------------------------------ aluno
 
   async me(userId: string, now: Date = new Date()) {
@@ -186,14 +229,16 @@ export class BillingService {
     const byApi = provider === 'ASAAS' ? !!asaasConfigFromEnv() : !!this.mercadoPago?.configured();
     const manual = provider === 'MERCADO_PAGO' && !!(paymentLinkFromEnv(BillingCycle.MONTHLY) || paymentLinkFromEnv(BillingCycle.YEARLY));
     const payable = (cycle: BillingCycle) => !manual || byApi || !!paymentLinkFromEnv(cycle);
+    const publicKey = this.cardKey();
+    const yearly = yearlyPriceCents();
     return {
       tier: entitlement.tier,
       tierLabel: TIER_LABELS[entitlement.tier],
       source: entitlement.source,
       accessUntil: entitlement.accessUntil?.toISOString() ?? null,
       isStudent: entitlement.isStudent,
-      access: entitlement.subscription ? view(entitlement.subscription) : null,
-      billing: billing ? view(billing) : null,
+      access: entitlement.subscription ? view(entitlement.subscription, now) : null,
+      billing: billing ? view(billing, now) : null,
       usage: await this.usage.usage(userId, entitlement, now),
       checkout: {
         provider,
@@ -205,6 +250,8 @@ export class BillingService {
           maxInstallmentsFromEnv(),
           provider === 'ASAAS' || byApi,
         ),
+        // Com isto, o app pede o cartão nele mesmo. A chave é pública por natureza.
+        card: publicKey ? { publicKey, yearlyChargeCents: yearly === null ? null : yearlyChargeCents(yearly), yearlyCharges: YEARLY_CHARGES } : null,
       },
       renewal: billing ? this.renewalInfo(billing, now) : null,
       founderCampaign: await this.founders.campaign(now),
@@ -315,12 +362,14 @@ export class BillingService {
   }
 
   private async checkoutMercadoPago(user: UserWithProfile, dto: CheckoutDto, now: Date) {
+    const card = cardInput(dto);
+    if (card && !this.cardKey()) throw new ServiceUnavailableException('O pagamento com cartão no app não está disponível agora.');
     const cycle = dto.cycle === 'MONTHLY' ? BillingCycle.MONTHLY : BillingCycle.YEARLY;
     const priceCents = cycle === BillingCycle.YEARLY ? yearlyPriceCents() : monthlyPriceCents();
     // Um link fixo não diz de quem é a assinatura, então não dá para cancelar por
     // aqui: com a API configurada, o mensal nunca usa o link.
     const recurring = cycle === BillingCycle.MONTHLY && !!this.mercadoPago?.configured();
-    const link = this.links && !recurring ? paymentLinkFromEnv(cycle) : null;
+    const link = this.links && !recurring && !card ? paymentLinkFromEnv(cycle) : null;
     if ((!link && !this.mercadoPago?.configured()) || priceCents === null) {
       throw new ServiceUnavailableException('Este plano ainda não está disponível. Tente novamente em breve.');
     }
@@ -328,18 +377,21 @@ export class BillingService {
     // Trocar de plano logo depois de pagar não pode gerar outra cobrança.
     if (open?.source === SubscriptionSource.MERCADO_PAGO && !isLinkCharge(open)) open = (await this.mercadoPago?.reconcile(open, now, true)) ?? open;
     if (open && open.status === SubscriptionStatus.PAST_DUE && isMercadoPagoRecurring(open)) {
-      throw new ConflictException('A última cobrança da sua assinatura não foi aprovada. Troque o cartão no Mercado Pago ou cancele a assinatura aqui e assine de novo.');
+      throw new ConflictException('A última cobrança da sua assinatura não foi aprovada. Troque o cartão em "Meu plano" para continuar.');
     }
     if (open && (open.status === SubscriptionStatus.ACTIVE || open.status === SubscriptionStatus.PAST_DUE) && !this.renewalInfo(open, now).canRenew) {
       throw new ConflictException('Você já tem o Premium. A renovação abre quando o seu período estiver perto do fim.');
     }
     if (open?.status === SubscriptionStatus.PENDING) {
       if (isLinkCharge(open) && isAwaitingReview(open)) throw new ConflictException('Seu pagamento está em conferência. Espere a confirmação antes de escolher outro plano.');
+      if (isCardSubscription(open) && !open.providerSubscriptionId) {
+        throw new ConflictException('Ainda estamos confirmando a sua assinatura com o Mercado Pago. Espere alguns minutos antes de tentar de novo, para não pagar duas vezes.');
+      }
       if (isMercadoPagoRecurring(open) && !open.invoiceUrl) {
         throw new ConflictException('Seu cartão já foi cadastrado e a primeira cobrança está em andamento. Espere a confirmação ou cancele antes de escolher outro plano.');
       }
       // A assinatura mensal é refeita: o e-mail de quem paga pode ter mudado.
-      const sameWay = !recurring && !isMercadoPagoRecurring(open) && (link ? open.invoiceUrl === link : !isLinkCharge(open));
+      const sameWay = !recurring && !card && !isMercadoPagoRecurring(open) && (link ? open.invoiceUrl === link : !isLinkCharge(open));
       if (open.source === SubscriptionSource.MERCADO_PAGO && open.billingCycle === cycle && open.priceCents === priceCents && open.invoiceUrl && sameWay) {
         return { subscription: view(open) };
       }
@@ -347,12 +399,32 @@ export class BillingService {
     }
     if (link && this.links) return { subscription: view(await this.links.start(user.id, cycle, priceCents, link)) };
     if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
-    if (recurring) {
+    if (recurring || card) {
       const { accessUntil } = await this.entitlements.resolve(user.id, now);
       const startAt = accessUntil && accessUntil.getTime() - now.getTime() > 3_600_000 ? accessUntil : null;
+      if (card) return { subscription: view(await this.mercadoPago.startCard(user.id, cycle, priceCents, card, dto.payerEmail?.trim() || user.email, startAt, now), now) };
       return { subscription: view(await this.mercadoPago.startRecurring(user.id, priceCents, dto.payerEmail?.trim() || user.email, startAt)) };
     }
     return { subscription: view(await this.mercadoPago.start(user.id, cycle, priceCents, maxInstallmentsFromEnv())) };
+  }
+
+  /** Assinatura recorrente do Mercado Pago em aberto. */
+  private async openRecurring(userId: string): Promise<Subscription> {
+    const open = await this.currentPaidSubscription(userId);
+    if (!open || !isMercadoPagoRecurring(open)) throw new NotFoundException('Você não tem uma assinatura no cartão.');
+    return open;
+  }
+
+  async changeCard(userId: string, dto: CardDto & { cardToken: string }, now: Date = new Date()) {
+    if (!this.mercadoPago || !this.cardKey()) throw new ServiceUnavailableException('A troca do cartão no app não está disponível agora.');
+    const open = await this.openRecurring(userId);
+    if (open.status === SubscriptionStatus.CANCELED) throw new ConflictException('Esta assinatura já foi cancelada.');
+    return { subscription: view(await this.mercadoPago.changeCard(open, cardInput(dto) as CardInput, now), now) };
+  }
+
+  async payments(userId: string) {
+    if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
+    return this.mercadoPago.payments(await this.openRecurring(userId));
   }
 
   /** O aluno avisa que pagou pelo link fixo. */
@@ -368,7 +440,7 @@ export class BillingService {
     return { subscription: view(await this.links.requestRefund(sub, now)), refundRequested: true };
   }
 
-  private async cancelMercadoPago(sub: Subscription, now: Date) {
+  private async cancelMercadoPago(sub: Subscription, now: Date, refund: boolean) {
     if (!this.mercadoPago) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
     if (sub.status === SubscriptionStatus.PENDING) {
       const current = await this.mercadoPago.reconcile(sub, now, true);
@@ -379,6 +451,22 @@ export class BillingService {
       return { subscription: view(await this.mercadoPago.discard(sub, now)) };
     }
     if (isMercadoPagoRecurring(sub)) {
+      if (refund) {
+        // O número de cobranças precisa estar em dia antes de devolver dinheiro.
+        const current = await this.mercadoPago.reconcile(sub, now, true);
+        if (!refundUntil(current, now) || !current.providerPaymentId) {
+          throw new ConflictException('O reembolso integral vale só nos 7 primeiros dias depois do primeiro pagamento.');
+        }
+        const returned = await this.mercadoPago.withdraw(current, now);
+        await this.notifyCancelled(sub.userId as string, sub.id);
+        return { subscription: view(returned, now), refunded: true };
+      }
+      // Anual já em cobrança: são 12, e cancelar só desliga a renovação.
+      if (isYearlyCommitment(sub) && sub.providerPaymentId) {
+        const kept = await this.mercadoPago.turnOffRenewal(await this.mercadoPago.reconcile(sub, now, true), now);
+        await this.emails?.enqueue({ kind: 'annual_renewal_off', userId: sub.userId as string, dedupeKey: `annual-off:${sub.id}`, refs: { subscriptionId: sub.id } });
+        return { subscription: view(kept, now), renewalOff: true };
+      }
       const ended = await this.mercadoPago.cancelRecurring(sub, now);
       await this.notifyCancelled(sub.userId as string, sub.id);
       return { subscription: view(ended) };
@@ -390,16 +478,18 @@ export class BillingService {
 
   /**
    * Mensal: encerra a recorrência; o que já foi pago vale até o fim.
-   * Anual: sem pagamento, remove a cobrança; pago há até 7 dias, estorna tudo
+   * Anual no cartão (Mercado Pago): desliga a renovação; as 12 cobranças seguem.
+   * Com `refund`, nos 7 primeiros dias, devolve o valor e encerra na hora.
+   * Anual em pagamento único: sem pagamento, remove a cobrança; pago há até 7 dias, estorna tudo
    * (direito de arrependimento); depois disso não há o que cancelar, porque o
    * anual não renova sozinho.
    */
-  async cancel(userId: string, now: Date = new Date()) {
+  async cancel(userId: string, now: Date = new Date(), refund = false) {
     const open = await this.currentPaidSubscription(userId);
     if (!open) throw new NotFoundException('Você não tem assinatura ativa para cancelar.');
     if (open.status === SubscriptionStatus.CANCELED) throw new ConflictException('Esta assinatura já foi cancelada.');
     if (isLinkCharge(open)) return this.cancelLink(open, now);
-    if (open.source === SubscriptionSource.MERCADO_PAGO) return this.cancelMercadoPago(open, now);
+    if (open.source === SubscriptionSource.MERCADO_PAGO) return this.cancelMercadoPago(open, now, refund);
     const asaas = this.asaas();
     if (!asaas) throw new ServiceUnavailableException('O provedor de pagamento não está configurado.');
 

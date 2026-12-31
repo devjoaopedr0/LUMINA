@@ -3119,11 +3119,18 @@ export const apiContributeCommunity = (token: string, payload: { examId: string;
 // ------------------------------------------------------------ planos
 export type { BillingMe, CheckoutBillingType, SubscriptionView } from "@/lib/plans";
 
+/** O que o Mercado Pago devolve no navegador no lugar do cartão. */
+export interface CardPayload { cardToken: string; cardBrand?: string; cardLast4?: string; deviceId?: string }
+export interface BillingPayment { id: string; date: string | null; amountCents: number; status: 'PAID' | 'REFUNDED' | 'REFUSED' | 'PENDING' }
+
 export const apiBillingMe = (token: string): Promise<BillingMe> => request('/billing/me', { headers: authHeaders(token) });
-export const apiBillingCheckout = (token: string, payload: { cpfCnpj?: string; cycle: BillingCycle; installments?: number; billingType?: CheckoutBillingType; payerEmail?: string }): Promise<{ subscription: SubscriptionView }> =>
+export const apiBillingCheckout = (token: string, payload: { cpfCnpj?: string; cycle: BillingCycle; installments?: number; billingType?: CheckoutBillingType; payerEmail?: string } & Partial<CardPayload>): Promise<{ subscription: SubscriptionView }> =>
   request('/billing/checkout', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
-export const apiBillingCancel = (token: string): Promise<{ subscription: SubscriptionView; refunded?: boolean; refundRequested?: boolean }> =>
-  request('/billing/cancel', { method: 'POST', headers: authHeaders(token) });
+export const apiBillingCancel = (token: string, refund = false): Promise<{ subscription: SubscriptionView; refunded?: boolean; refundRequested?: boolean; renewalOff?: boolean }> =>
+  request('/billing/cancel', { method: 'POST', headers: authHeaders(token), ...(refund ? { body: JSON.stringify({ refund }) } : {}) });
+export const apiBillingChangeCard = (token: string, payload: CardPayload): Promise<{ subscription: SubscriptionView }> =>
+  request('/billing/card', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
+export const apiBillingPayments = (token: string): Promise<BillingPayment[]> => request('/billing/payments', { headers: authHeaders(token) });
 export const apiBillingClaimLink = (token: string, payload: { payerName: string; operation?: string }): Promise<{ subscription: SubscriptionView }> =>
   request('/billing/link-payment', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(payload) });
 

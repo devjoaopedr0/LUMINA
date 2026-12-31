@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { BillingCycle, PlanTier, Subscription, SubscriptionSource, SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { brtDayEnd, brtDayStart } from '../notifications/notification-rules';
+import { cardDetails, chargeCentsOf, isYearlyCommitment, YEARLY_CHARGES } from '../plans/card-subscription';
 import { EntitlementsService } from '../plans/entitlements.service';
 import { EmailKind, EmailRefs } from './email-catalog';
 import { EmailService } from './email.service';
@@ -252,6 +253,14 @@ export class EmailContentService {
       case 'subscription_renewed': {
         if (!hasAccess) return null;
         const renewed = kind === 'subscription_renewed';
+        const paidCount = cardDetails(sub).paidCount ?? 0;
+        if (renewed && isYearlyCommitment(sub) && paidCount % YEARLY_CHARGES !== 1) {
+          return {
+            subject: 'Cobrança do mês confirmada', preheader: 'Obrigado por estudar com a Lumina.', title: 'Cobrança do mês confirmada',
+            paragraphs: [hello, 'A cobrança deste mês do seu plano anual foi confirmada.'],
+            facts, cta, note: 'Este e-mail não substitui a nota fiscal nem o comprovante de pagamento.',
+          };
+        }
         return {
           subject: renewed ? 'Sua assinatura foi renovada' : 'Pagamento confirmado', preheader: 'Obrigado por estudar com a Lumina.',
           title: renewed ? 'Assinatura renovada' : 'Pagamento confirmado',
@@ -302,6 +311,33 @@ export class EmailContentService {
           paragraphs: [hello, 'A equipe da Lumina liberou o Premium na sua conta, sem cobrança.'],
           facts, cta,
         };
+      case 'annual_renewal_notice': {
+        const { nextChargeAt, endAfter } = cardDetails(sub);
+        if (sub.status === SubscriptionStatus.CANCELED || endAfter) return null;
+        const charge = chargeCentsOf(sub);
+        return {
+          subject: 'Seu plano anual vai renovar', preheader: 'Veja a data e como desligar a renovação.', title: 'Seu plano anual vai renovar',
+          paragraphs: [
+            hello, 'As 12 cobranças do seu plano anual foram feitas. Obrigado por estudar com a Lumina.',
+            `Ele renova por mais 12 meses${nextChargeAt ? ` em ${date(new Date(nextChargeAt))}` : ' na próxima cobrança'}, com 12 cobranças mensais${charge ? ` de ${money(charge)}` : ''}.`,
+            'Se não quiser renovar, desligue a renovação em "Meu plano" antes dessa data.',
+          ],
+          cta,
+        };
+      }
+      case 'annual_renewal_off': {
+        const { paidCount = 0, endAfter } = cardDetails(sub);
+        if (!endAfter) return null;
+        const left = Math.max(0, endAfter - paidCount);
+        return {
+          subject: 'A renovação do seu plano anual foi desligada', preheader: 'O plano não renova no ano que vem.', title: 'Renovação desligada',
+          paragraphs: [
+            hello, 'O seu plano anual não vai renovar.',
+            left ? `Ainda ${left === 1 ? 'falta 1 cobrança' : `faltam ${left} cobranças`} deste ano, como combinado na contratação. O Premium continua enquanto elas forem pagas.` : 'Todas as cobranças deste ano já foram feitas e não haverá outras.',
+          ],
+          cta,
+        };
+      }
       case 'subscription_expiring':
         if (!hasAccess || this.isRecurring(sub) || (await this.hasLaterAccess(userId, sub, now))) return null;
         return {
@@ -325,10 +361,10 @@ export class EmailContentService {
     }
   }
 
-  /** Mensal com renovação automática: não "está acabando". */
+  /** Assinatura com cobrança automática: não "está acabando". */
   private isRecurring(sub: Subscription): boolean {
-    const renews = sub.source === SubscriptionSource.ASAAS || (sub.source === SubscriptionSource.MERCADO_PAGO && !!sub.providerSubscriptionId);
-    return renews && sub.billingCycle === BillingCycle.MONTHLY && sub.status !== SubscriptionStatus.CANCELED;
+    const renews = (sub.source === SubscriptionSource.ASAAS && sub.billingCycle === BillingCycle.MONTHLY) || (sub.source === SubscriptionSource.MERCADO_PAGO && !!sub.providerSubscriptionId);
+    return renews && sub.status !== SubscriptionStatus.CANCELED;
   }
 
   private async hasLaterAccess(userId: string, sub: Subscription, now: Date): Promise<boolean> {
@@ -341,7 +377,7 @@ export class EmailContentService {
     const paid = sub.source === SubscriptionSource.ASAAS || sub.source === SubscriptionSource.MERCADO_PAGO;
     return [
       { label: 'Plano', value: paid ? `Premium ${sub.billingCycle === BillingCycle.YEARLY ? 'anual' : 'mensal'}` : 'Premium' },
-      ...(paid && sub.priceCents ? [{ label: 'Valor do plano', value: money(sub.priceCents) }] : []),
+      ...(paid && sub.priceCents ? [{ label: 'Valor do plano', value: isYearlyCommitment(sub) ? `${YEARLY_CHARGES} cobranças de ${money(chargeCentsOf(sub) as number)}` : money(sub.priceCents) }] : []),
       ...(sub.currentPeriodEnd && sub.status !== SubscriptionStatus.PENDING ? [{ label: 'Acesso até', value: date(sub.currentPeriodEnd) }] : []),
     ];
   }
