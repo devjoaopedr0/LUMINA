@@ -369,6 +369,11 @@ const ANSWER_KEYS: Record<string, AnswerKeyLink[]> = {
   'https://www.comvest.unicamp.br/wp-content/uploads/2022/09/CQ_F2_2022_DIA-2_CE_T.pdf': [{ label: 'Prova comentada, com as respostas esperadas', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2022/09/CQ_F2_2022_DIA-2_CE_T.pdf' }],
   'https://www.comvest.unicamp.br/wp-content/uploads/2022/09/CQ_F2_2022_DIA-2_CH_A.pdf': [{ label: 'Prova comentada, com as respostas esperadas', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2022/09/CQ_F2_2022_DIA-2_CH_A.pdf' }],
   // UNICAMP 2021
+  'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Cien-Bio-Saude-BIO-QUI_2021.pdf': [{ label: 'Prova comentada, com as respostas esperadas', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Cien-Bio-Saude-BIO-QUI_2021.pdf' }],
+  'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Cien-Ex-Tecn-FIS-QUI.pdf': [{ label: 'Prova comentada, com as respostas esperadas', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Cien-Ex-Tecn-FIS-QUI.pdf' }],
+  'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Cien-Humanas-Artes-HIS-GEO_2021.pdf': [{ label: 'Prova comentada, com as respostas esperadas', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Cien-Humanas-Artes-HIS-GEO_2021.pdf' }],
+  'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Inter-Cien-Humanas-Natureza-Matematica.pdf': [{ label: 'Prova comentada, com as respostas esperadas', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Inter-Cien-Humanas-Natureza-Matematica.pdf' }],
+  'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Literaturas-Ling-Portuguesa-INGLES.pdf': [{ label: 'Prova comentada, com as respostas esperadas', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2021/09/F2-Comentada-Literaturas-Ling-Portuguesa-INGLES.pdf' }],
   'https://www.comvest.unicamp.br/vest2021/F1/f12021E_G.pdf': [{ label: 'Gabarito oficial', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2021/01/DIA1_gabarito_2021.pdf' }],
   'https://www.comvest.unicamp.br/vest2021/F1/f12021Q_Z.pdf': [{ label: 'Gabarito oficial', url: 'https://www.comvest.unicamp.br/wp-content/uploads/2021/01/DIA2_gabarito_2020.pdf' }],
   // UNICAMP 2020
