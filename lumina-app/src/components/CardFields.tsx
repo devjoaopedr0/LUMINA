@@ -41,7 +41,8 @@ export const CardFields = forwardRef<CardFieldsHandle, { publicKey: string }>(fu
         if (gone || !box) return;
         // Dentro do quadro o nosso CSS não vale: as cores do tema vão junto.
         const theme = getComputedStyle(document.documentElement);
-        const style = { fontSize: '14px', height: '46px', color: theme.getPropertyValue('--color-graphite').trim(), placeholderColor: theme.getPropertyValue('--color-graphite-400').trim() };
+        // O tamanho do texto do app muda com a tela e com a preferência do aluno; o quadro acompanha.
+        const style = { fontSize: `${Math.round(parseFloat(getComputedStyle(box).fontSize))}px`, height: `${Math.round(box.clientHeight)}px`, color: theme.getPropertyValue('--color-graphite').trim(), placeholderColor: theme.getPropertyValue('--color-graphite-400').trim() };
         const placeholders: Record<SecureFieldName, string> = { cardNumber: '0000 0000 0000 0000', expirationDate: 'MM/AA', securityCode: 'CVV' };
         for (const field of FIELD_NAMES) {
           const one = mp.fields.create(field, { placeholder: placeholders[field], style });
@@ -113,7 +114,7 @@ export const CardFields = forwardRef<CardFieldsHandle, { publicKey: string }>(fu
         id={`${prefix}-${field}`}
         role="group"
         aria-labelledby={`${prefix}-${field}-label`}
-        className={`mt-2 h-12 overflow-hidden rounded-xl border bg-white px-4 transition-colors ${errors[field] ? 'border-red-500' : focused === field ? 'border-primary-600 ring-2 ring-primary/30' : 'border-surface-line'}`}
+        className={`mt-2 h-12 overflow-hidden text-sm rounded-xl border bg-white px-4 transition-colors ${errors[field] ? 'border-red-500' : focused === field ? 'border-primary-600 ring-2 ring-primary/30' : 'border-surface-line'}`}
       />
       <Problem>{errors[field]}</Problem>
     </div>

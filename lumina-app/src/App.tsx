@@ -37,6 +37,7 @@ const ErrorNotebookPage = lazy(() => import("@/pages/ErrorNotebook").then((m) =>
 const ReviewCenterPage = lazy(() => import("@/pages/ReviewCenterPage").then((m) => ({ default: m.ReviewCenterPage })));
 const FlashcardsPage = lazy(() => import("@/pages/FlashcardsPage").then((m) => ({ default: m.FlashcardsPage })));
 const StudySchedulePage = lazy(() => import("@/pages/StudySchedulePage").then((m) => ({ default: m.StudySchedulePage })));
+const CheckoutPage = lazy(() => import("@/pages/CheckoutPage").then((m) => ({ default: m.CheckoutPage })));
 const Profile = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.Profile })));
 const EveReviewPage = lazy(() => import("@/pages/EveReviewPage").then((m) => ({ default: m.EveReviewPage })));
 const AchievementsPage = lazy(() => import("@/pages/AchievementsPage").then((m) => ({ default: m.AchievementsPage })));
@@ -73,6 +74,8 @@ const ClassRoomPage = lazy(() => import("@/pages/ClassRoomPage").then((m) => ({ 
 
 
 function App() {
+  // Na tela de pagamento, nada flutua sobre os campos do cartão.
+  const paying = useLocation().pathname === "/app/assinar";
   return (
     <AuthProvider>
       <PreferencesProvider>
@@ -85,6 +88,7 @@ function App() {
         <Route path="/app/provas/gerar" element={<ProtectedRoute><ExamGeneratorPage /></ProtectedRoute>} />
         <Route path="/app/grupos" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
         <Route path="/app/grupos/denuncias" element={<ProtectedRoute><GroupReportsAdmin /></ProtectedRoute>} />
+        <Route path="/app/assinar" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
         <Route path="/app/pagamentos" element={<ProtectedRoute><LinkPaymentsAdmin /></ProtectedRoute>} />
         <Route path="/app/custos-ia" element={<ProtectedRoute><AiCostsAdmin /></ProtectedRoute>} />
         <Route path="/app/beta" element={<ProtectedRoute><BetaAdmin /></ProtectedRoute>} />
@@ -229,11 +233,15 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
-      <Suspense fallback={null}>
-        <AiChatWidget />
-        <FeedbackButton />
-      </Suspense>
-      <GlobalNotificationBell />
+      {paying ? null : (
+        <>
+          <Suspense fallback={null}>
+            <AiChatWidget />
+            <FeedbackButton />
+          </Suspense>
+          <GlobalNotificationBell />
+        </>
+      )}
       <RoomPresenceBar />
       <ClassPresenceBar />
       </PreferencesProvider>

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Check, Crown, ExternalLink, Gift, Loader2 } from 'lucide-react';
 import { AutopayPanel } from '@/components/AutopayPanel';
 import { CheckoutForm } from '@/components/CheckoutForm';
 import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
+import { PixPanel } from '@/components/PixPanel';
+import { StaleOrder } from '@/components/StaleOrder';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { LEGAL_ENTITY } from '@/content/legal';
@@ -14,9 +16,11 @@ import {
   FEATURE_LABEL,
   PLAN_COMPARISON,
   billingStatusText,
+  canCheckout,
   chargeText,
   formatDate,
-  linkInReview,
+  isStaleOrder,
+  pixOpen,
   planOriginText,
   providerLabel,
   usageRatio,
@@ -29,6 +33,7 @@ const token = () => getAccessToken() ?? '';
 /** O plano dentro de "Perfil e plano". O endereço /app/plano leva a esta seção. */
 export function PlanSection() {
   const { hash } = useLocation();
+  const navigate = useNavigate();
   const sectionRef = useRef<HTMLElement>(null);
   const [me, setMe] = useState<BillingMe | null>(null);
   const [loading, setLoading] = useState(true);
@@ -99,11 +104,11 @@ export function PlanSection() {
     }
   }
 
-  const billing = me?.billing ?? null;
+  const stale = !!me && isStaleOrder(me);
+  const billing = stale ? null : me?.billing ?? null;
   const offer = me?.checkout ?? null;
   const autopay = billing?.autopay ?? null;
-  const canSubscribe =
-    !!me?.isStudent && !(autopay && billing?.status === 'PENDING' && !billing.invoiceUrl) && !!offer?.available && !(billing && linkInReview(billing)) && (!billing || billing.status === 'CANCELED' || billing.status === 'PENDING' || !!me.renewal?.canRenew);
+  const canSubscribe = !!me && canCheckout(me);
   const mercadoPago = billing?.source === 'MERCADO_PAGO';
   const ended = mercadoPago && !!billing?.currentPeriodEnd && new Date(billing.currentPeriodEnd) <= new Date();
   const byLink = !!billing?.link;
@@ -119,7 +124,7 @@ export function PlanSection() {
         <header className="mb-6">
           <h2 id="plano-titulo" className="text-2xl font-semibold text-graphite">Meu plano</h2>
           <p className="mt-2 max-w-3xl text-sm text-graphite-500">
-            Veja o que está incluído no seu plano, quanto você já usou e, se quiser, assine o Premium.
+            Veja o que está incluído no seu plano, quanto você já usou e, se quiser, assine o Premium.{' '}
             {me?.checkout.card ? 'Os dados do cartão vão direto para o Mercado Pago: a Lumina não recebe o número nem o código.' : `O pagamento acontece na página segura do ${providerLabel(me?.checkout.provider)}: a Lumina não recebe dados do seu cartão.`}
           </p>
         </header>
@@ -185,6 +190,8 @@ export function PlanSection() {
               </ul>
             </Card>
 
+            {stale && me.billing?.link ? <StaleOrder billing={me.billing} onSent={load} /> : null}
+
             {billing ? (
               <Card className="bg-white p-6 sm:p-8">
                 <h3 className="text-xl font-bold">Assinatura Premium</h3>
@@ -201,6 +208,7 @@ export function PlanSection() {
                 ) : null}
                 {autopay && !billing.invoiceUrl ? <AutopayPanel billing={billing} publicKey={me.checkout.card?.publicKey ?? null} onChanged={load} /> : null}
                 {byLink && billing.status === 'PENDING' ? <div className="max-w-xl"><LinkPaymentPanel billing={billing} onSent={load} /></div> : null}
+                {pixOpen(billing) ? <div className="max-w-lg"><PixPanel billing={billing} /></div> : null}
                 <div className="mt-5 flex flex-wrap gap-3">
                   {!byLink && billing.invoiceUrl && billing.status !== 'CANCELED' ? (
                     <a
@@ -229,7 +237,7 @@ export function PlanSection() {
                         ? `A assinatura será encerrada e não haverá novas cobranças.${billing.currentPeriodEnd && !ended ? ` O que já foi pago continua valendo até ${formatDate(billing.currentPeriodEnd)}.` : ''}${billing.status === 'PENDING' ? '' : ` Para pedir reembolso nos 7 primeiros dias, escreva para ${LEGAL_ENTITY.contactEmail}.`}`
                         : mercadoPago
                         ? billing.status === 'PENDING'
-                          ? byLink ? 'O pedido será cancelado. Se você já pagou, avise antes de cancelar.' : 'O link de pagamento será encerrado. Se você já pagou, espere a confirmação.'
+                          ? byLink ? 'O pedido será cancelado. Se você já pagou, avise antes de cancelar.' : billing.pix ? 'O código Pix deixa de valer. Se você já pagou, espere a confirmação.' : 'O link de pagamento será encerrado. Se você já pagou, espere a confirmação.'
                           : byLink ? 'Nos 7 primeiros dias você pode pedir o reembolso integral. A equipe devolve o valor pelo Mercado Pago, e então o Premium acaba.'
                           : 'Nos 7 primeiros dias o valor é devolvido por inteiro e o Premium acaba na hora. Depois disso não há o que cancelar: o plano não renova sozinho.'
                         : billing.billingCycle === 'YEARLY'
@@ -285,7 +293,7 @@ export function PlanSection() {
 
               {canSubscribe && offer ? (
                 <div className="mt-6">
-                  <CheckoutForm me={me} onCreated={openInvoice} />
+                  <CheckoutForm me={me} onCreated={openInvoice} onContinue={(cycle) => navigate(`/app/assinar?plano=${cycle === 'YEARLY' ? 'anual' : 'mensal'}`)} />
                 </div>
               ) : null}
 

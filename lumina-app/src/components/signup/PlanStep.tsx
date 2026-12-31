@@ -3,12 +3,14 @@ import { Check, Clock3, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { AutopayPanel } from '@/components/AutopayPanel';
 import { CheckoutForm } from '@/components/CheckoutForm';
 import { LinkPaymentPanel } from '@/components/LinkPaymentPanel';
+import { PixPanel } from '@/components/PixPanel';
+import { StaleOrder } from '@/components/StaleOrder';
 import { FormError } from '@/components/signup/FormError';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, apiAcceptInvite, apiBillingCancel, apiBillingMe, apiPendingInvite, apiSignupAdvance, apiSignupProfile, type BillingMe, type PendingInvite } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth';
-import { CYCLE_LABEL, PLAN_COMPARISON, chargeText, linkInReview, providerLabel } from '@/lib/plans';
+import { CYCLE_LABEL, PLAN_COMPARISON, chargeText, isStaleOrder, linkInReview, pixOpen, providerLabel } from '@/lib/plans';
 import { useSignupProfiles } from '@/lib/use-signup-profiles';
 import type { SignupProfile } from '@/lib/signup-flow';
 
@@ -107,7 +109,8 @@ export function PlanStep() {
     );
   }
 
-  const billing = waiting ? me.billing : null;
+  const stale = isStaleOrder(me);
+  const billing = waiting && !stale ? me.billing : null;
   const confirmed = me.tier !== 'FREE';
   return (
     <div className="space-y-6">
@@ -131,7 +134,7 @@ export function PlanStep() {
           </p>
           {billing.autopay?.refused && !billing.invoiceUrl ? <AutopayPanel billing={billing} publicKey={me.checkout.card?.publicKey ?? null} onChanged={() => check()} /> : billing.recurring && billing.source === 'MERCADO_PAGO' && !billing.invoiceUrl ? (
             <p role="status" className="mt-2 text-sm leading-relaxed text-graphite-500">Cartão cadastrado. Esta tela avança sozinha quando o Mercado Pago aprovar a primeira cobrança. Pode fechar e voltar depois.</p>
-          ) : billing.link ? <LinkPaymentPanel billing={billing} onSent={() => check()} /> : (<>
+          ) : pixOpen(billing) ? <PixPanel billing={billing} /> : billing.link ? <LinkPaymentPanel billing={billing} onSent={() => check()} /> : (<>
           <p className="mt-2 text-sm leading-relaxed text-graphite-500">
             Assim que o {providerLabel(billing.source)} confirmar, esta tela avança sozinha. {billing.recurring && billing.source === 'MERCADO_PAGO' ? 'A confirmação pode demorar um pouco' : 'Boleto pode levar alguns dias úteis'}: pode fechar e voltar depois, seu cadastro continua daqui.
           </p>
@@ -154,6 +157,7 @@ export function PlanStep() {
         </section>
       ) : (
         <>
+          {stale && me.billing?.link ? <StaleOrder billing={me.billing} onSent={() => check()} /> : null}
           <ul className="grid gap-2 rounded-2xl border border-surface-line bg-white p-5 text-sm sm:grid-cols-2">
             {PLAN_COMPARISON.map((row) => (
               <li key={row.key} className="flex items-start gap-2">
@@ -183,7 +187,7 @@ export function PlanStep() {
         </>
       )}
 
-      {!waiting && !confirmed && others.length ? (
+      {!billing && !confirmed && others.length ? (
         <p className="border-t border-surface-line pt-5 text-sm text-graphite-500">
           Não é aluno?
           {others.map((profile, index) => (

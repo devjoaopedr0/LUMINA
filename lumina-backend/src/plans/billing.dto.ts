@@ -68,7 +68,7 @@ export class CheckoutDto extends CardDto {
   @Max(12)
   installments?: number;
 
-  @ApiPropertyOptional({ enum: CHECKOUT_BILLING_TYPES, default: 'UNDEFINED', description: 'Só no mensal. UNDEFINED deixa o aluno escolher na página do Asaas; o anual é sempre no cartão.' })
+  @ApiPropertyOptional({ enum: CHECKOUT_BILLING_TYPES, default: 'UNDEFINED', description: 'No Mercado Pago, PIX gera o código para pagar no app; os outros valores são ignorados. No Asaas, só vale no mensal: UNDEFINED deixa o aluno escolher na página dele.' })
   @IsOptional()
   @IsIn(CHECKOUT_BILLING_TYPES)
   billingType?: CheckoutBillingType;
