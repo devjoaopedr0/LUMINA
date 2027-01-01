@@ -8,6 +8,7 @@ import { Audience } from "@/components/sections/Audience";
 import { Offer } from "@/components/sections/Offer";
 import { HowItWorks } from "@/components/sections/HowItWorks";
 import { Faq } from "@/components/sections/Faq";
+import { Community } from "@/components/sections/Community";
 import { FinalCta } from "@/components/sections/FinalCta";
 
 function App() {
@@ -22,6 +23,7 @@ function App() {
         <Offer />
         <HowItWorks />
         <Faq />
+        <Community />
         <FinalCta />
       </main>
       <Footer />

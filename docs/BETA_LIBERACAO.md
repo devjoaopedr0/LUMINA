@@ -50,7 +50,7 @@ Além das do [DEPLOY_CLOUDFLARE.md](DEPLOY_CLOUDFLARE.md#variante-api-na-vercel-
 | `EMAIL_ENABLED`, `EMAIL_PROVIDER` e a chave | E-mails de aviso, além de verificação e senha | Só verificação e senha (`limited`) |
 | `BETA_METRICS_EXCLUDE_DOMAINS` | Tira as contas de teste das métricas do beta | Padrão `lumina.dev,lumina.app,lumina.internal` |
 | `FEEDBACK_EMAIL_TO` | Caixa que recebe o feedback | Botão recusa com aviso e o texto continua no formulário |
-| `VITE_DISCORD_INVITE_URL` (build do app) | Convite do Discord no menu e no feedback; só `https://discord.gg/...` ou `https://discord.com/...` | Nada aparece |
+| `VITE_DISCORD_INVITE_URL` (build do app) | Convite do Discord no menu e no feedback; só `https://discord.gg/...` ou `https://discord.com/...` | No site publicado, usa o convite de `scripts/build-web.mjs` |
 
 Nunca use `VITE_*` para chaves: o que começa com `VITE_` vai para o navegador.
 
