@@ -1,7 +1,7 @@
 import { Mail } from "lucide-react";
 import type { ComponentType } from "react";
 import { Logo } from "@/components/Logo";
-import { APP_URL, CONTACT_EMAIL, SOCIAL_LINKS } from "@/lib/config";
+import { APP_URL, CONTACT_EMAIL, DISCORD_URL, SOCIAL_LINKS } from "@/lib/config";
 import { InstagramIcon, YoutubeIcon, LinkedinIcon } from "@/components/SocialIcons";
 
 type FooterLink = { label: string; href: string };
@@ -21,6 +21,7 @@ const COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
     title: "Suporte",
     links: [
       { label: "Perguntas frequentes", href: "#faq" },
+      ...(DISCORD_URL ? [{ label: "Comunidade no Discord", href: DISCORD_URL }] : []),
       // Sem a caixa de e-mail configurada, o link não aparece.
       ...(CONTACT_EMAIL ? [{ label: "Contato", href: `mailto:${CONTACT_EMAIL}` }] : []),
     ],
@@ -74,7 +75,11 @@ export function Footer() {
               <ul className="mt-4 flex flex-col gap-3">
                 {col.links.map((link) => (
                   <li key={link.label}>
-                    <a href={link.href} className="text-sm text-white/70 transition-colors hover:text-white">
+                    <a
+                      href={link.href}
+                      {...(link.href === DISCORD_URL ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                      className="text-sm text-white/70 transition-colors hover:text-white"
+                    >
                       {link.label}
                     </a>
                   </li>

@@ -13,6 +13,8 @@ const out = join(root, 'dist-web');
 // A API na Vercel roda como função: salas por consulta e arquivos grandes em partes.
 // Com a API num servidor sempre ligado, defina VITE_API_SERVERLESS=false no build.
 const env = { ...process.env, VITE_SINGLE_DOMAIN: 'true', VITE_API_SERVERLESS: process.env.VITE_API_SERVERLESS || 'true' };
+// Convite público da comunidade (não expira). Trocou o convite? Mude aqui.
+env.VITE_DISCORD_INVITE_URL ||= 'https://discord.gg/7ekuHjkcND';
 // Um `.env` local ou uma variável esquecida trocaria o domínio único por outro endereço.
 for (const name of ['VITE_API_URL', 'VITE_APP_URL', 'VITE_LANDING_URL']) env[name] = '';
 
